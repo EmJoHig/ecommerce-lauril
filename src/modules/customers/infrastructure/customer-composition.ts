@@ -10,7 +10,11 @@ export function getCustomerService(): CustomerService {
   const env = getServerEnv();
   return new CustomerService(
     new PrismaCustomerRepository(getPrisma()),
-    createEmailSender(env),
+    {
+      // Validate email configuration only when an operation actually sends mail.
+      sendPasswordReset: (input) => createEmailSender(env).sendPasswordReset(input),
+      sendContactMessage: (input) => createEmailSender(env).sendContactMessage(input),
+    },
     env.BCRYPT_COST,
     env.CUSTOMER_SESSION_TTL_DAYS,
     env.PASSWORD_RESET_TTL_MINUTES,
