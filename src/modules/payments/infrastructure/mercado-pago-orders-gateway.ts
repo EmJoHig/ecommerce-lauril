@@ -177,10 +177,16 @@ export class MercadoPagoOrdersGateway implements PaymentGateway {
     const parsed = refundResponseSchema.safeParse(response);
     if (!parsed.success) throw invalidResponse();
     const refunds = parsed.data.transactions?.refunds ?? [];
-    const ids = [...new Set(refunds.map((refund) => refund.id).filter((id): id is string => Boolean(id)))];
+    // Orders may return the cumulative refund list, not just this POST's refund.
+    // Exclude IDs observed before submitting; amount alone cannot identify it.
+    const previousIds = new Set(input.previousProviderRefundIds ?? []);
+    const candidates = refunds.filter((refund) => !refund.id || !previousIds.has(refund.id));
+    const candidate = candidates.length === 1 ? candidates[0]! : null;
+    const providerRefundId = candidate?.id && decimalStringToCents(candidate.amount) === input.amountInCents
+      ? candidate.id : null;
     return {
-      providerRefundId: ids.length === 1 ? ids[0]! : null,
-      providerStatus: parsed.data.status_detail ?? parsed.data.status ?? refunds.at(-1)?.status ?? null,
+      providerRefundId,
+      providerStatus: parsed.data.status_detail ?? parsed.data.status ?? candidate?.status ?? null,
     };
   }
 

@@ -73,10 +73,10 @@ export class RequestPaymentRefund {
     if (refund.kind !== kind || refund.amountInCents !== requested) {
       throw new ConflictError("Ya existe otra solicitud de reembolso activa para este pago.");
     }
-    return this.submit(refund, now);
+    return this.submit(refund, now, external.refunds?.flatMap((item) => item.providerRefundId ? [item.providerRefundId] : []));
   }
 
-  private async submit(refund: PaymentRefund, now: Date): Promise<PaymentRefund> {
+  private async submit(refund: PaymentRefund, now: Date, previousProviderRefundIds?: ReadonlyArray<string>): Promise<PaymentRefund> {
     if (refund.status === "REQUIRES_REVIEW") throw new ConflictError("El reembolso requiere revisión antes de reintentarlo.");
     if (refund.status === "SUBMITTED") return refund;
     try {
@@ -86,6 +86,7 @@ export class RequestPaymentRefund {
         kind: refund.kind,
         amountInCents: refund.amountInCents,
         paymentTransactionId: refund.paymentTransactionId,
+        ...(previousProviderRefundIds !== undefined ? { previousProviderRefundIds } : {}),
       });
       return this.refunds.updateStatus({
         id: refund.id,

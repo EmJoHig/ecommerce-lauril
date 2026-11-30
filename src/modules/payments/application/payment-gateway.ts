@@ -41,6 +41,7 @@ export type RefundOrderInput = Readonly<{
   kind: "FULL" | "PARTIAL";
   amountInCents: bigint;
   paymentTransactionId: string | null;
+  previousProviderRefundIds?: ReadonlyArray<string>;
 }>;
 
 export type ExternalRefundResult = Readonly<{
