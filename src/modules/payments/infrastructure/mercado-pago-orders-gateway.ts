@@ -1,3 +1,4 @@
+import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { moneyToDecimalString } from "@/shared/domain/money";
 import type {
@@ -184,15 +185,30 @@ export class MercadoPagoOrdersGateway implements PaymentGateway {
   }
 
   private async request(path: string, init: RequestInit): Promise<unknown> {
+    const correlation = {
+      event: "payment.provider_http", requestId: randomUUID(), method: init.method,
+      operation: path === "/v1/orders" ? "checkout" : path.endsWith("/refund") ? "refund" : "state",
+      resourceSha256: path === "/v1/orders" ? null : createHash("sha256").update(decodeURIComponent(path.split("/")[3]!)).digest("hex"),
+      keySha256: new Headers(init.headers).has("X-Idempotency-Key")
+        ? createHash("sha256").update(new Headers(init.headers).get("X-Idempotency-Key")!).digest("hex") : null,
+    };
+    const started = performance.now();
+    // Logging must never change a financial operation's outcome. No headers/body/URL.
+    const report = (phase: string, status: number | null = null) => {
+      try { console.info(JSON.stringify({ ...correlation, phase, status, elapsedMs: Math.round(performance.now() - started) })); } catch { /* transport remains authoritative */ }
+    };
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
+      report("dispatch");
       const response = await this.fetchFn(`${this.baseUrl}${path}`, { ...init, signal: controller.signal });
+      report("response", response.status);
       const text = await readLimitedText(response);
       if (!response.ok) throw httpError(response.status, providerErrorCode(text));
       try { return JSON.parse(text) as unknown; }
       catch { throw invalidResponse(); }
     } catch (error) {
+      report("failed");
       if (error instanceof PaymentGatewayError) throw error;
       if (controller.signal.aborted) {
         throw new PaymentGatewayError("TIMEOUT", "Mercado Pago no respondió a tiempo.");
