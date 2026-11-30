@@ -36,6 +36,7 @@
     "db:fixtures:phase7:cleanup": "tsx scripts/phase7-development-fixtures.ts cleanup",
     "db:expire-orders": "tsx scripts/expire-pending-orders.ts",
     "db:reconcile-payments": "tsx scripts/reconcile-payments.ts",
+    "validate:b1:reg03": "tsx scripts/validate-b1-reg03.ts",
     "db:studio": "prisma studio",
     "postinstall": "prisma generate"
   },

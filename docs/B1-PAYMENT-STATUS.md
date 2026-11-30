@@ -631,18 +631,19 @@ horarios argentinos y estados, 10/10**. Se conservan como evidencia informada po
 el propietario, no reproducida en este Goal. La documentación histórica anterior
 permanece como antecedente; no ordena repetir pruebas ni desplegar nuevamente.
 
-**Avance de regresión dirigida: 2/10. REG-02 aprobado para clasificación y
-reconciliación según evidencia del propietario (PASOS 25B/26); REG-09 conserva
-10/10.** OBS-16 continúa pendiente de validación en staging. La aprobación de
-REG-02 no demuestra que pueda retomarse el checkout ni habilita producción.
+**Avance de regresión dirigida: 3/10. REG-01, REG-02 y REG-09 aprobados para los
+escenarios informados por el propietario; REG-09 conserva 10/10.** PASOS 27–38,
+sobre `69acd91`, validan el defecto original OBS-16 para created/null y
+waiting_retry. Created/created, procesamiento, revisión y bloqueos no contrastados
+siguen pendientes. No habilita producción ni demuestra otro intento tras rechazo terminal.
 
 ### Matriz vigente y responsabilidades
 
 | ID | Escenario | Estado |
 | --- | --- | --- |
-| REG-01 | Pago aprobado y reintento | Pendiente |
+| REG-01 | Pago aprobado y reintento | Aprobado en el escenario integrado informado (PASOS 30–37); nuevo intento tras rechazo terminal sólo con cobertura simulada previa |
 | REG-02 | Clasificación created / null | Aprobado (PASOS 25B/26) |
-| REG-03 | Reembolso sin webhook | Pendiente |
+| REG-03 | Reembolso sin webhook | Pendiente de evidencia integrada; ensayo local aislado en GOAL-B1-02 |
 | REG-04 | Webhook y reconciliación concurrentes | Pendiente |
 | REG-05 | Reembolsos parciales acumulativos | Pendiente |
 | REG-06 | Acreditación tardía y auto-reembolso | Pendiente |
@@ -900,3 +901,183 @@ Registrar commit efectivamente desplegado, hora UTC, pedido y evidencia sanitiza
 esta comprobación real. REG-02 aprobado no sustituye dicha regresión. Los demás
 bloqueantes productivos se conservan; GOAL-B1-01 permanece completado. No se creó
 un nuevo Goal, no se hicieron commits, push ni deploy en esta tarea.
+
+## GOAL-B1-02 — Recuperación financiera REG-03
+
+### Contrato vigente y procedencia — 30/11/2026
+
+Objetivo completo: preparar y conducir la validación de un refund local conocido
+mediante GET autoritativo sin depender del webhook, sin segundo POST, conservando
+identidad, acumulado/saldo, historial, SALE e inventario. No confundir completar
+la herramienta local con aprobar REG-03 o cerrar el Goal financiero.
+
+El propietario aprobó el diagnóstico y autorizó implementación, pruebas,
+documentación y commits locales acotados en B1. No autorizó push, deploy, acceso
+remoto, escrituras en bases existentes, refunds externos, consumo de #10031,
+reconciliación global de staging ni intervención sobre webhooks reales. #10021
+permanece reservado para REG-05. GOAL-B1-01 no se reabre; B2/C1 quedan fuera.
+
+Evidencia **informada**, no reproducida: release staging
+`b1-20261130T170831Z`, commit `69acd91f11928c07ffc9f901601b2ef53bbeff97`,
+PID 1093243, Build ID `tQYwL30reqxWort-hxa8z`, PASOS 27–38. #10029/#10030
+cancelados por expiración, dos reservas liberadas, cero SALE. #10031 pagado por
+450000 centavos ARS, una transacción rechazada y una acreditada, mismo intento y
+recurso tras waiting_retry, una SALE de -1 y una transición a PAID, cero refunds.
+BAT-012 quedó en físico 98, reservado 0, versión 9. Acreditación UTC
+2026-11-30T17:31:07.246Z anterior al vencimiento 17:32:16.980Z.
+
+REG-01 aprobado para ese escenario; `b1-payment-status.test.ts` y
+`payment-attempt-concurrency.test.ts` ya cubren de forma simulada un intento nuevo
+tras rechazo terminal, variante no demostrada por #10031. OBS-16: defecto original
+validado; complementos created/created, procesamiento/revisión y cualquier bloqueo
+no contrastado siguen pendientes. El texto histórico anterior conserva su fecha.
+
+### Diagnóstico y solución local
+
+El comando operativo existente no filtra por pedido y puede confirmar ventas de
+otros candidatos. Tampoco cuenta cada HTTP saliente. No hay un mecanismo existente
+para garantizar que un webhook real no confirme antes de tomar la evidencia.
+No se modifica ese comando ni la composición productiva.
+
+`npm run validate:b1:reg03` levanta su propio mongod efímero (replica set de un
+nodo, loopback, puerto y directorio nuevos) y un servidor HTTP simulador local.
+No acepta URI, pedido, endpoint ni credenciales como argumentos; rechaza variables
+externas de DB/pagos y NODE_ENV=production, no carga dotenv y pasa una URI propia
+explícita a Prisma. Comprueba el PID del mongod antes de iniciar el replica set.
+Necesita mongod y mongosh ya instalados en PATH; no instala servicios ni descarga
+dependencias. No se conecta a un MongoDB preexistente, ni siquiera local.
+
+El fixture contiene sólo datos sintéticos. Se crean pedido PENDING_PAYMENT y
+reserva inicial; la aprobación, SALE y cambios financieros pasan por el finalizador,
+RequestPaymentRefund y los adaptadores Prisma reales. El gateway real serializa
+y normaliza respuestas HTTP del simulador. Se genera un FULL de 450000 centavos
+con ID LAB-REFUND; no es #10031 ni una operación de Mercado Pago.
+
+El simulador confirma externamente su única operación y no envía notificaciones.
+Así se obtiene de forma determinista SUBMITTED local con ID conocido y acumulado
+local cero, frente a GET procesado con acumulado total. No hay webhooks reales
+desactivados, interceptados ni retenidos. Se espera la gracia real de cinco minutos;
+no se cambia el reloj, timestamps ni checkpoint. El checkpoint sólo lo administra
+el repositorio real mediante el ciclo normal del reconciliador.
+
+La selección real se envuelve con una guarda: antes de cualquier GET/finalización
+cada candidato debe pertenecer al intento/pedido sintético y ser refund followup;
+una discrepancia aborta. La base nueva contiene una única solicitud. No se invoca
+el script operativo global. El transporte permite un solo POST inicial y únicamente
+GET en reconciliación; fija origen/ruta y rechaza redirects. Cuenta intentos de
+HTTP y los compara con los recibidos por el simulador: una operación externa única
+por sí sola no demuestra un único POST.
+
+Snapshots por lista permitida, importes como strings decimales de centavos,
+huella SHA-256 de idempotencia, métodos/rutas/fase, resúmenes y logs por intento
+se escriben en `tmp/b1-reg03/run-*/evidence.json`. No se guardan headers, claves,
+tokens, cuerpos personales ni excepciones crudas. Registra HEAD, working tree
+sucio/limpio, huellas de scripts y diff de lógica/schema/package para trazabilidad.
+En error devuelve exit 1 y evidencia fallida; cierra servidor, cliente y proceso
+propios. Borra sólo su directorio Mongo generado después de verificar la ruta;
+conserva evidencia y log técnico local. SIGINT/SIGTERM solicitan aborto y limpieza;
+una terminación forzada del proceso/SO puede impedirla. No existe reversión
+financiera porque el simulador no mueve dinero.
+
+### Aceptación y niveles de evidencia
+
+| Criterio | Evidencia local exigida | Evidencia integrada pendiente |
+| --- | --- | --- |
+| 1. Solicitud y operación identificables | Solicitud creada por caso de uso, ID externo persistido y GET coincidente | IDs genuinos del proveedor de prueba |
+| 2. Recuperación autoritativa | SUBMITTED previo, GET procesado, log del job y CONFIRMED posterior | Mismo recorrido con Mercado Pago |
+| 3. Cero segundo POST | Guarda activa, ledger de cliente y servidor, 1 POST inicial/0 en seguimiento | Trazabilidad completa de transporte externo |
+| 4. Identidad original | Mismo refund, recurso, importe y hash de clave | Correlación genuina original |
+| 5. Saldo | 450000 = 450000 + 0 | Lecturas reales consistentes |
+| 6. Inventario y SALE | Snapshots idénticos antes/después | Comparación del entorno autorizado |
+| 7. No duplicación | Una solicitud, auditoría, transición y operación; segunda corrida estable | Idempotencia real del proveedor |
+| 8. Incertidumbre | Cobertura simulada previa de ID ausente/distinto y guardas nuevas | Casos inciertos no se fuerzan aquí; REG-07 pendiente |
+| 9. Evidencia | JSON sanitizado y reproducible, revisión y hora UTC | Evidencia integrada revisada por propietario |
+| 10. Límites | Nivel explícito, reg03Approved=false | Aceptación final sin extrapolar niveles |
+
+1. **Unitario/simulado:** guardas de configuración/transporte y pruebas previas;
+   no demuestra persistencia ni servicios externos.
+2. **Integración con persistencia aislada:** este runner, transacciones MongoDB y
+   adaptadores reales, proveedor HTTP simulado. No demuestra índices productivos,
+   concurrencia bajo carga ni entrega de notificaciones de Mercado Pago.
+3. **Integrado con Mercado Pago de prueba:** pendiente, sin autorización financiera
+   ni ejecución en esta etapa. Un webhook simulado desde el panel no acredita por
+   sí solo un refund genuino y recuperable.
+4. **Operativo en staging:** pendiente; exige versión/configuración/alcance aprobados
+   y evidencia del entorno. Un éxito local no cambia la matriz a aprobado.
+
+### Notificaciones de prueba y próxima intervención
+
+Consulta oficial del 30/11/2026:
+[Checkout Pro Orders: notificaciones](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/notifications).
+Documenta URL HTTPS según entorno Prueba/Producción, simulación y consulta por GET
+de recursos no notificados. No documenta una pausa selectiva determinista por
+refund. Separar entornos no demuestra que cambiar la URL de prueba actual deje
+intacto staging: puede compartir aplicación/configuración.
+
+Alternativa externa a evaluar, no implementada ni autorizada: una aplicación/cuenta
+de pruebas exclusiva con pedidos nuevos y configuración separada, verificando que
+no comparte notificaciones con staging/producción. Antes de cualquier operación
+deberán aprobarse aislamiento, recepción de notificaciones, trazabilidad y presupuesto
+de prueba; no usar capturadores de terceros con datos sensibles. No se promete
+control temporal de entrega sin validar esa capacidad. La opción segura actual
+es el simulador local; otra opción es aprovechar una solicitud conocida pendiente
+que ocurra naturalmente, sin provocar ni repetir refunds para obtenerla.
+
+El propietario sólo necesita decidir/aportar una vez esa separación y la autorización
+del siguiente nivel. No necesita ejecutar comandos repetitivos en el VPS para este
+ensayo. #10031 sigue candidato condicional FULL: dos pagos externos impiden elegir
+PARTIAL inequívoco con el adaptador actual; revalidar datos antes de consumirlo.
+No se solicita ni habilita su consumo aquí.
+
+### Reutilización y condiciones de parada
+
+| REG | Reutilizable después | Evidencia que no reemplaza |
+| --- | --- | --- |
+| 04 | Mongo efímero, transporte y snapshots; añadir barreras en otro alcance | Carrera con webhook auténtico/proveedor real |
+| 05 | Casos de uso y contabilidad; ampliar simulador para PARTIAL | Refunds parciales externos; conservar #10021 |
+| 06 | Fixture y finalizador para carreras de expiración | Acreditación tardía/refund real; sólo con autorización |
+| 07 | Guarda de POST y ledger; añadir fallos controlados locales | Resultado incierto e idempotencia externa |
+| 08 | Replica set local para pruebas dirigidas futuras | Índices/locks/explain y costo real en staging; no requiere refund externo |
+| 10 | JSON único, motivos de revisión y salida automática | Responsable, control diario y aprobación del procedimiento; puede reutilizar operaciones existentes |
+
+No se implementan estos escenarios ahora. Detener ante configuración externa,
+fallo de inicio/limpieza, destino/ruta/candidato inesperado, segundo POST, ID ambiguo,
+saldo incorrecto, historial duplicado, cambios de stock o SALE. No editar datos,
+fechas ni checkpoint para continuar. Todos los bloqueantes productivos enumerados
+en «Continuación y bloqueantes productivos» siguen abiertos salvo evidencia
+específica; no se corrigen observaciones ajenas ni vulnerabilidades aquí.
+
+### Resultado local comprobado y evaluación de cierre
+
+Aplicada `.agents/skills/cerrar-goal/SKILL.md`: alcance local implementado y
+verificado; **GOAL-B1-02 financiero pendiente, REG-03 no aprobado, avance 3/10**.
+La aprobación del diagnóstico autoriza esta herramienta, no el siguiente nivel.
+
+- Cuatro pruebas nuevas de seguridad/transporte aprobadas en
+  `tests/b1-reg03-lab.test.ts`; no se repitieron suites previamente aprobadas.
+- Dos ensayos de integración aislada aprobados (corrida inicial y versión final).
+  Total local: cuatro casos Vitest y dos ejecuciones del escenario, dentro del
+  límite de diez. MongoDB 7.0.9 local, Node v24.18.1; no equivalen a Atlas/staging.
+- Typecheck final y ESLint sólo de los tres archivos TypeScript nuevos aprobados;
+  `git diff --check` satisfactorio. El primer typecheck detectó tipos ProcessEnv
+  incompatibles con la definición de NODE_ENV de Next; se corrigieron antes del
+  resultado final. No se ejecutaron suite completa ni build.
+- [Evidencia final sanitizada](evidence/b1-reg03-local-20261130.json), ejecución
+  2026-11-30T17:54:20.219Z–17:59:26.244Z: 4 GET, 1 POST inicial, 0 POST de
+  reconciliación. SUBMITTED con ID conocido pasó a CONFIRMED, 450000 centavos
+  reembolsados/saldo 0; misma identidad/huella de clave, una auditoría y transición
+  de refund, cero eventos de webhook. SALE -1 e inventario 99/0/versión 1 intactos.
+  Corrida posterior scanned=0, snapshot idéntico, cleanupOk=true; carpeta Mongo
+  temporal eliminada. Se comprobaron las huellas de los scripts contra el JSON.
+- La evidencia se obtuvo sobre HEAD base `69acd91` con cambios locales aún sin
+  commit; sourceDirty=true y huellas permiten identificar la versión ejecutada.
+  El commit local contiene esos scripts y este artefacto; no atribuir la ejecución
+  al código sin modificar del HEAD base. No hubo push, deploy ni acceso a servicios
+  reales. #10031/#10021 permanecen intactos; B2/C1 fuera del diff.
+
+Los bloqueantes de reproducibilidad y conteo están resueltos **en el laboratorio
+local**. Siguen pendientes a nivel externo: confirmar aplicación/cuenta de prueba
+exclusiva sin solapamiento de notificaciones y aprobar una operación de prueba,
+su observabilidad y procedimiento integrado. No hay comandos VPS que el propietario
+deba repetir ahora. Hasta esa decisión/evidencia, no continuar con refunds externos,
+no consumir pedidos y no cerrar el Goal ni los bloqueantes productivos anteriores.

@@ -224,6 +224,16 @@ starvation anterior queda corregido, sin cursor manual ni almacenamiento local.
 REFUND RECONCILIATION: **implementada para solicitudes locales abiertas**.
 Devoluciones sin solicitud local y correlaciones insuficientes: **control manual**.
 
+GOAL-B1-02 incorpora `npm run validate:b1:reg03` como ensayo exclusivamente local:
+persistencia MongoDB nueva/efímera y proveedor HTTP simulado con el gateway real.
+Reproduce un refund conocido SUBMITTED sin confirmación local y lo recupera por
+GET, con bloqueo de POST en seguimiento y evidencia estructurada. No cambia este
+flujo operativo, no utiliza credenciales ni pedidos reales y no aprueba REG-03.
+Un refund directo sin solicitud local, un POST incierto sin ID y uno conocido
+pendiente siguen siendo escenarios distintos.
+[Contrato y límites](B1-PAYMENT-STATUS.md#goal-b1-02--recuperación-financiera-reg-03),
+[ejecución local](OPERATIONS.md#ensayo-local-aislado-de-reg-03).
+
 ### Revisión manual de pagos y reembolsos
 
 Mientras el volumen sea bajo, el operador revisa diariamente en Mercado Pago los

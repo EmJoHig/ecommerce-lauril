@@ -276,6 +276,35 @@ variables o carga de configuración) de `"execution_failed"` sin revelar valores
 Importar el script no ejecuta el job: sólo el entrypoint CLI o una llamada explícita
 a `runReconciliationJob` lo inicia.
 
+### Ensayo local aislado de REG-03
+
+Desde el worktree B1, con mongod y mongosh instalados en PATH:
+
+```bash
+npm run validate:b1:reg03
+```
+
+No requiere acceso al VPS, variables de pagos ni URI de base de datos. No carga
+dotenv; rechaza configuración externa de DB/pagos, argumentos y modo producción.
+Crea un mongod propio en loopback y un simulador HTTP local, solicita un FULL
+ficticio por los casos de uso existentes y confirma sólo ese intento mediante
+reconciliación. Espera los cinco minutos reales de gracia; no alterar timestamps
+ni checkpoint para acelerarlo. No invocar `db:reconcile-payments` como sustituto.
+
+Salida: ruta única `tmp/b1-reg03/run-*/evidence.json`, status passed/failed,
+cleanupOk y reg03Approved=false. Un éxito exige 1 POST inicial, 0 POST de
+reconciliación, GET correlacionado, identidad/acumulado/saldo correctos y SALE e
+inventario intactos; exit 1 ante inconsistencia o limpieza fallida. El runner cierra
+sus recursos y elimina únicamente su carpeta Mongo temporal verificada. La evidencia
+queda disponible para revisión; no compartir mongo.log sin inspección previa.
+Una terminación forzada puede dejar su proceso/directorio: comprobar el PID propio
+y ruta del ensayo antes de cualquier limpieza manual, sin tocar otros mongod.
+
+No tiene modo externo y no consume pedidos existentes. El resultado es integración
+local con MongoDB y proveedor simulado, nunca aprobación de REG-03 ni de staging.
+Ficha, riesgos, niveles y siguiente autorización:
+[GOAL-B1-02](B1-PAYMENT-STATUS.md#goal-b1-02--recuperación-financiera-reg-03).
+
 ### Ciclos y checkpoint persistente
 
 El comando normal sin argumentos crea o lee un único checkpoint con ID
