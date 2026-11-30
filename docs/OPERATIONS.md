@@ -221,14 +221,19 @@ la siguiente corrida alcanza las otras 50 aprobaciones.
 El webhook es el mecanismo primario. Proponemos una corrida cada **10 minutos**,
 con gracia de **5 minutos**, páginas de **25** y máximo **100** intentos secuenciales
 por corrida. Es una red de seguridad, evita competir con startPayment y no agrega
-tráfico cada minuto. A lo sumo realiza 100 GET por corrida, más los auto-refunds
-tardíos que determine la lógica existente. Usa configuración Mercado Pago/DB
+tráfico cada minuto. A lo sumo realiza 100 GET por corrida. El job no envía POST
+de refunds: prepara la operación local de pago tardío y sigue solicitudes abiertas.
+Usa configuración Mercado Pago/DB
 existente, sin variables nuevas. El modelo nuevo requiere la sincronización de
 schema indicada abajo antes de la activación futura.
 
-Selecciona `CREATED/PENDING` de Mercado Pago por `(updatedAt, id)` ascendente.
-Excluye terminales y `REQUIRES_REVIEW`. No puede recuperar automáticamente un
-intento sin recurso externo: registra skip sin cambiarlo. Consultar las garantías
+Selecciona intentos de Mercado Pago `CREATED/PENDING` o con refund local
+`CREATED/SUBMITTED/REQUIRES_REVIEW`, con `updatedAt < cycleCutoff`, por
+`(updatedAt, id)` ascendente. Los estados terminales/revisión sólo participan si
+hay solicitud local abierta, en seguimiento sin nuevas ventas ni solicitudes
+externas. No barre todos los históricos ni detecta necesariamente refunds
+iniciados sólo en Mercado Pago. No puede recuperar automáticamente un intento
+sin recurso externo: registra skip sin cambiarlo. Consultar las garantías
 y limitaciones en [PAYMENTS.md](PAYMENTS.md#reconciliación-periódica-de-mercado-pago).
 
 Ejecución manual en el entorno elegido y con su configuración ya verificada:
@@ -238,9 +243,12 @@ npm run db:reconcile-payments
 ```
 
 Requiere `MONGODB_URI`, `MERCADO_PAGO_ENABLED=true`, `MERCADO_PAGO_ACCESS_TOKEN`
-y `APP_URL` existentes. No es dry-run: puede confirmar ventas y solicitar el
-auto-refund tardío existente. Las pruebas de desarrollo ejecutan el script con
-DB/gateway simulados, nunca contra producción.
+y `APP_URL` existentes. No es dry-run: puede confirmar ventas, preparar un
+auto-refund FULL local y confirmar refunds conocidos mediante GET. El envío
+inicial del auto-refund exige webhook auténtico o intervención autorizada con la
+operación/clave persistidas; el job no lo envía. La ejecución remota corresponde
+al propietario con autorización específica. Las pruebas de desarrollo ejecutan
+el script con DB/gateway simulados, nunca contra producción.
 
 Cada intento emite JSON con `source: "reconciliation"`, `paymentAttemptId`,
 `outcome` y, cuando corresponde, `reasonCode`. No registra PII, tokens, firmas,

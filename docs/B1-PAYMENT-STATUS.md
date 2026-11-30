@@ -614,3 +614,185 @@ correlación y posterior recuperación con evidencia. Medir consulta relacional 
 checkpoint entre corridas; comprobar que históricos sin refund abierto no generan GET.
 
 No se recomienda declarar cierre productivo basándose sólo en MP-01 a MP-08.
+
+## Continuidad de la regresión financiera B1 — GOAL-B1-01
+
+### Referencia y procedencia de las evidencias
+
+Base: worktree `.worktrees/b1-integration`, rama `codex/b1-integration`, commit
+`008264ea069d4c98f60cc8b1634db2b2caf19b3a`. Al iniciar este Goal se comprobó
+localmente la ruta, rama, HEAD y working tree limpio. Fecha documental: 30/11/2026.
+
+La matriz siguiente fue suministrada por el propietario desde el ChatGPT Director.
+También informó como aprobados: **441 pruebas automatizadas locales**, **MP-01 a
+MP-08**, **PASO 21: preparación del release**, **PASO 22: activación de staging**,
+**PASO 23: verificación posterior** y **REG-09: presentación, reembolsos, importes,
+horarios argentinos y estados, 10/10**. Se conservan como evidencia informada por
+el propietario, no reproducida en este Goal. La documentación histórica anterior
+permanece como antecedente; no ordena repetir pruebas ni desplegar nuevamente.
+
+**Avance de regresión dirigida: 1/10. REG-02 no está aprobado.** Completar este Goal
+documental no modifica ese avance ni habilita producción.
+
+### Matriz vigente y responsabilidades
+
+| ID | Escenario | Estado |
+| --- | --- | --- |
+| REG-01 | Pago aprobado y reintento | Pendiente |
+| REG-02 | Clasificación created / null | Etapa actual |
+| REG-03 | Reembolso sin webhook | Pendiente |
+| REG-04 | Webhook y reconciliación concurrentes | Pendiente |
+| REG-05 | Reembolsos parciales acumulativos | Pendiente |
+| REG-06 | Acreditación tardía y auto-reembolso | Pendiente |
+| REG-07 | Timeout y recuperación financiera | Pendiente |
+| REG-08 | Índices y rendimiento MongoDB | Pendiente |
+| REG-09 | Estados, presentación y horarios | Aprobado 10/10 |
+| REG-10 | Procedimiento operativo de recuperación | Pendiente |
+
+Codex prepara localmente y analiza evidencia sanitizada. Las validaciones manuales
+en staging y todas las operaciones en VPS, Atlas o Mercado Pago corresponden al
+propietario. Esta ficha no autoriza nuevas operaciones remotas, financieras,
+despliegues ni ejecuciones del reconciliador.
+
+| REG | Validación local reutilizable | Evidencia integrada pendiente / aceptación a contrastar |
+| --- | --- | --- |
+| REG-01 | Clasificación, reintentos y deduplicación. | Reintento técnico con mismo recurso/clave; aprobación con una sola transición y SALE por inventario/pedido. Nuevo intento tras rechazo/cancelación según política vigente. |
+| REG-02 | Matriz created/null e integridad. | Caso nominal PENDING con reserva vigente, cero SALE y datos coherentes; variantes detalladas abajo. |
+| REG-03 | Seguimiento de refunds locales abiertos. | Confirmación por GET de refund conocido sin nuevo POST; acumulado correcto, SALE e inventario intactos. Sin solicitud local corresponde control manual. |
+| REG-04 | Intercalaciones webhook/job y guardas simuladas. | Concurrencia real sin duplicación de venta/operación ni degradación de estados. |
+| REG-05 | Acumulados, saldo y formulario obsoleto. | Original = reembolsado + saldo; último parcial o FULL del saldo completa el total, sin restock. |
+| REG-06 | Carrera expiración/acreditación y recuperación. | Si gana expiración: CANCELLED, reserva liberada, cero SALE y una operación FULL. Job prepara sin POST; envío inicial por webhook auténtico o intervención autorizada. |
+| REG-07 | Timeout, POST demorado y snapshots atrasados. | Misma operación/clave; confirmación con correlación suficiente. Sin ID/evidencia suficiente permanece revisión, sin reenvío ciego. |
+| REG-08 | Contratos de selección y checkpoint simulados. | Propietario comprueba índices/locks, carreras reales, explain y latencia. Volumen y umbral de rendimiento requieren aprobación técnica previa. |
+| REG-09 | Cobertura existente de presentación y horarios. | Conservar 10/10; repetir sólo aspectos afectados por cambios posteriores o evidencia contradictoria. |
+| REG-10 | Procedimiento y salidas operativas simuladas. | Responsable, control diario, escalamiento y cierre con nueva lectura consistente; aprobación funcional/financiera pendiente. |
+
+Los criterios detallados corresponden al plan técnico aprobado para preparar la
+regresión; no son evidencias de ejecución ni autorizaciones financieras. Cualquier
+criterio adicional no documentado se propondrá para aprobación antes de cerrar
+un REG. Sigue pendiente aprobar responsables/procedimientos para refunds inciertos,
+reservas inconsistentes, estados avanzados, históricos y correcciones puntuales.
+No asociar refunds sólo por importe ni reenviarlos para averiguar si se procesaron.
+
+### Herramientas existentes y límites de la cobertura
+
+Reutilizar `tests/b1-financial-hardening.test.ts`, `tests/b1-payment-status.test.ts`
+y `tests/f14d-payment-flows.test.ts` para clasificación, reintentos, importes y
+expiración; `tests/b1-refund-recovery.test.ts`,
+`tests/mercado-pago-reconciliation.test.ts` y
+`tests/reconcile-payments-script.test.ts` para recuperación, concurrencia,
+checkpoint y salidas operativas. Las pruebas existentes de webhook, gateway y
+concurrencia de intentos complementan integridad y deduplicación.
+
+El fixture `tests/helpers/payment-race-fixture.ts` serializa transacciones:
+no demuestra aislamiento/locks reales de MongoDB ni idempotencia efectiva de
+Mercado Pago. No se repiten los 441 casos para cerrar documentación. Un futuro
+Goal correctivo seleccionará como máximo 10 tests dirigidos, contando expansiones
+parametrizadas y sin dividir ejecuciones para eludir el límite de AGENTS.md.
+
+Los scripts `db:reconcile-payments` y `db:expire-orders` ya existen. Su ejecución
+remota se reserva al propietario mediante un procedimiento aprobado; no se ejecutan
+en este Goal. Especificación:
+[PAYMENTS.md](PAYMENTS.md#reconciliación-periódica-de-mercado-pago).
+Runbook: [OPERATIONS.md](OPERATIONS.md#reconciliación-de-pagos).
+
+### Ficha de GOAL-B1-01
+
+**Estado: completado documentalmente el 30/11/2026.** Revisión del diff realizada;
+`git diff --check` satisfactorio. Sólo los dos documentos autorizados modificados;
+sin tests ni operaciones externas. Una ronda de edición y una de corrección del
+diff. La evidencia remota permanece pendiente y el avance sigue en 1/10.
+
+- **Objetivo:** dejar preparado y revisable el expediente de REG-02 y la continuidad
+  documental de B1, sin ejecutar operaciones financieras.
+- **Autorización:** propietario aprobó la primera etapa documental; sólo
+  `docs/B1-PAYMENT-STATUS.md` y `docs/OPERATIONS.md` pueden modificarse.
+- **Alcance y entregables:** matriz exacta, procedencia de antecedentes, ficha del
+  Goal, procedimiento/checklist de REG-02, bloqueantes y próxima acción humana;
+  corregir la descripción desactualizada del reconciliador en OPERATIONS.
+- **Aceptación documental:** diff sólo en esos dos documentos, identificadores y
+  títulos conservados, REG-09 10/10 y avance 1/10 intactos, REG-02 no aprobado,
+  separación entre observación remota y cobertura local, y `git diff --check`
+  satisfactorio. La evidencia remota pendiente no impide completar este Goal.
+- **Presupuesto:** una ronda de edición y como máximo una ronda de corrección del
+  diff. Revisión documental y Git de lectura; sin tests, build ni lint.
+- **Límites:** AGENTS.md intacto; sin código, esquema, dependencias, infraestructura,
+  B2/C1, conexiones externas, operaciones financieras, reconciliador, commit,
+  push, merge o deploy. No activar Goals posteriores automáticamente.
+- **Parada:** rama/base discrepante, cambios locales en conflicto, contradicción
+  técnica sin resolver o necesidad de ampliar alcance. Registrar el pendiente y
+  solicitar la decisión; no improvisar correcciones financieras.
+- **Intervención humana:** propietario ejecuta PASO 24 y aporta evidencia sanitizada;
+  las decisiones y operaciones posteriores requieren su intervención específica.
+- **Cierre:** se acredita mediante revisión del diff y comprobación de formato;
+  completar esta ficha no cierra REG-02 ni ningún bloqueante productivo.
+
+Las fichas futuras se agregan aquí con los mismos campos, sin archivos paralelos
+de instrucciones. Cada evidencia por REG debe identificar commit desplegado,
+entorno, hora UTC, resultado esperado/observado, procedencia y referencia privada
+sanitizada. No incluir tokens, claves, cookies, firmas ni payloads personales
+completos. Conservar antecedentes sin inventar fechas, IDs ni resultados faltantes.
+
+### PASO 24 — Inicio de REG-02
+
+**Próxima acción concreta del propietario:**
+
+1. Ingresar a `https://staging.tecnoclean.shop`.
+2. Agregar una unidad de Limón, SKU `BAT-012`.
+3. Completar el checkout con datos de prueba.
+4. Avanzar hasta la pantalla de Mercado Pago.
+5. No efectuar el pago todavía.
+6. Informar el número de pedido generado.
+
+La navegación crea pedido/reserva e intento de pago: es una operación manual de
+prueba del propietario, no una lectura ejecutable por Codex. Detenerse ante entorno
+o cuenta incorrectos, importe inesperado o pago ya efectuado. No crear pedidos
+adicionales ni pagar para forzar estados. Si se abandona el caso, no borrar registros
+ni editar stock: tratar cancelación/expiración mediante el flujo existente y la
+intervención autorizada que corresponda.
+
+#### Checklist de aceptación de REG-02
+
+1. **Precondiciones:** identificar pedido de PASO 24, entorno y commit desplegado;
+   confirmar reserva vigente al observar el caso. Usar datos de prueba.
+2. **Caso nominal documentado:** GET autoritativo con `created`, detalle `null`
+   (o `created` como variante diferenciada), cero transacciones, importe pagado
+   cero y recurso, referencia, moneda e importe esperado coherentes. Debe conservar
+   intento PENDING, pedido PENDING_PAYMENT, reserva y cero SALE, sin cambio físico
+   de stock. Llegar a la pantalla de MP no demuestra este estado por sí solo.
+3. **Variantes locales documentadas:** detalle desconocido, transacciones presentes
+   o cantidad no informada y discrepancias de referencia/moneda/importes requieren
+   revisión sin venta. Reutilizar los casos parametrizados de
+   `b1-financial-hardening.test.ts`; no alterar datos remotos para provocarlos ni
+   contarlos como nuevos casos integrados aprobados por la cobertura previa.
+4. **Evidencia pendiente del propietario:** número de pedido; hora UTC y commit del
+   entorno; extracto sanitizado del estado autoritativo y de pedido/intento,
+   reserva, stock y SALE suficiente para contrastar el caso, sin secretos/PII.
+   Las lecturas remotas posteriores se prepararán como procedimiento puntual,
+   sin autorizar ahora comandos, consultas o jobs adicionales.
+5. **Resolución:** si devuelve otro estado, falta evidencia, expiró la reserva o
+   hay contradicciones, registrar resultado y mantener pendiente. No forzar estados
+   ni inferir aprobación. Cerrar REG-02 requiere evidencia suficiente y aceptación
+   del resultado; este Goal sólo prepara el expediente.
+
+### Continuación y bloqueantes productivos
+
+Tras contrastar REG-02, continuar con REG-01; después REG-03 a REG-08 y REG-10
+mediante Goals acotados y autorizados por separado. No repetir MP-01 a MP-08,
+PASOS 21–23 ni REG-09 por defecto. Un defecto reproducible requiere un Goal
+correctivo independiente y sólo revalidar escenarios afectados. Todo procedimiento
+para VPS debe cumplir AGENTS.md: objetivo, comandos exactos y directorio, resultado
+esperado, riesgos/parada y reversión cuando corresponda, separando lectura de mutación.
+
+Siguen abiertos, sin nueva evidencia de resolución, los bloqueantes de la tabla
+anterior de pendientes productivos: GET/identidad de refund y concurrencia real;
+índices/locks MongoDB; costo de selección relacional; refunds inciertos sin ID,
+envío inicial sin webhook, reservas inconsistentes y pedidos avanzados; control
+aprobado de refunds sólo externos; históricos 404/sin recurso inciertos; riesgo
+runtime brace-expansion/source-map-js; tooling vulnerable si está expuesto; seis
+E2E públicos y aspectos de retorno/horarios remotos aún no cubiertos por evidencia
+específica. REG-09 10/10 se conserva: el pendiente histórico de UX/horarios no se
+cierra por inferencia ni exige repetir esa aprobación; se deben identificar los
+aspectos remotos faltantes y aportar evidencia específica. No intervenir en B2/C1
+para resolver estos pendientes. Las mejoras pospuestas OBS-14/15 y mantenimiento
+de dependencias conservan su clasificación; no se implementan aquí.
