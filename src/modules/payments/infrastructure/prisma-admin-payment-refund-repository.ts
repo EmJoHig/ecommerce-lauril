@@ -31,14 +31,26 @@ export class PrismaAdminPaymentRefundRepository implements AdminPaymentRefundRep
     } : null;
   }
 
-  async acquireWithAudit(refund: PaymentRefund, orderId: string, actorUserId: string): Promise<PaymentRefund> {
+  async acquireWithAudit(refund: PaymentRefund, orderId: string, actorUserId: string, expectedRefundedAmountInCents: bigint): Promise<PaymentRefund> {
     try {
       return await this.prisma.$transaction(async (tx) => {
         const active = await tx.paymentRefund.findFirst({
-          where: { paymentAttemptId: refund.paymentAttemptId, status: { in: ["CREATED", "SUBMITTED"] } },
+          where: { paymentAttemptId: refund.paymentAttemptId, status: { in: ["CREATED", "SUBMITTED", "REQUIRES_REVIEW"] } },
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
         });
         if (active) return mapPaymentRefund(active);
+        const orderLock = await tx.order.updateMany({
+          where: { id: orderId, status: { in: ["PAID", "PARTIALLY_REFUNDED"] } },
+          data: { updatedAt: refund.createdAt },
+        });
+        const attemptLock = await tx.paymentAttempt.updateMany({
+          where: { id: refund.paymentAttemptId, orderId, status: { in: ["APPROVED", "PARTIALLY_REFUNDED"] },
+            refundedAmountInCents: expectedRefundedAmountInCents },
+          data: { updatedAt: refund.createdAt },
+        });
+        if (orderLock.count !== 1 || attemptLock.count !== 1) {
+          throw new ConflictError("El pago cambió; revisá el saldo antes de solicitar otro reembolso.");
+        }
         const created = await tx.paymentRefund.create({ data: refund });
         await tx.auditLog.create({ data: {
           actorUserId,

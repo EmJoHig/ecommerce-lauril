@@ -16,6 +16,7 @@ export class RequestPaymentRefund {
     orderId: string;
     actorUserId: string;
     amountInCents: bigint | null;
+    expectedRemainingInCents?: bigint;
   }>, now = new Date()) {
     const payment = await this.adminRefunds.findRefundablePayment(input.orderId);
     if (!payment) throw new NotFoundError("No se encontró un pago reembolsable para el pedido.");
@@ -36,15 +37,23 @@ export class RequestPaymentRefund {
     const refundableProviderState = external.providerStatus === "processed"
       && ["accredited", "partially_refunded"].includes(external.providerStatusDetail ?? "");
     if (!refundableProviderState
+      || external.provider !== payment.attempt.provider
+      || external.currency !== "ARS" || external.currency !== payment.attempt.currency
       || external.providerResourceId !== payment.attempt.providerResourceId
       || external.externalReference !== mercadoPagoExternalReference(payment.orderNumber, payment.attempt.attemptNumber)
       || external.currency !== payment.currency
       || payment.attempt.amountInCents !== payment.totalInCents
       || external.totalAmountInCents !== payment.attempt.amountInCents
-      || external.refundedAmountInCents === null) {
+      || external.totalPaidAmountInCents !== payment.attempt.amountInCents
+      || external.refundedAmountInCents === null
+      || external.refundedAmountInCents < 0n
+      || external.refundedAmountInCents !== payment.attempt.refundedAmountInCents) {
       throw new ConflictError("El estado autoritativo del pago requiere revisión.");
     }
     const remaining = payment.attempt.amountInCents - external.refundedAmountInCents;
+    if (input.expectedRemainingInCents !== undefined && input.expectedRemainingInCents !== remaining) {
+      throw new ConflictError("El saldo cambió. Actualizá el pedido antes de solicitar otro reembolso.");
+    }
     if (remaining <= 0n) throw new ValidationError("El pago ya no posee importe reembolsable.");
     const requested = input.amountInCents ?? remaining;
     if (requested <= 0n) throw new ValidationError("El importe del reembolso debe ser positivo.");
@@ -60,7 +69,7 @@ export class RequestPaymentRefund {
       kind,
       amountInCents: requested,
       paymentTransactionId: kind === "PARTIAL" ? external.paymentTransactionId : null,
-    }, now), payment.orderId, input.actorUserId);
+    }, now), payment.orderId, input.actorUserId, external.refundedAmountInCents);
     if (refund.kind !== kind || refund.amountInCents !== requested) {
       throw new ConflictError("Ya existe otra solicitud de reembolso activa para este pago.");
     }
@@ -68,6 +77,7 @@ export class RequestPaymentRefund {
   }
 
   private async submit(refund: PaymentRefund, now: Date): Promise<PaymentRefund> {
+    if (refund.status === "REQUIRES_REVIEW") throw new ConflictError("El reembolso requiere revisión antes de reintentarlo.");
     if (refund.status === "SUBMITTED") return refund;
     try {
       const result = await this.gateway.refundOrder({

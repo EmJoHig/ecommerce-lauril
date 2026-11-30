@@ -13,5 +13,5 @@ export type RefundablePayment = Readonly<{
 
 export interface AdminPaymentRefundRepository {
   findRefundablePayment(orderId: string): Promise<RefundablePayment | null>;
-  acquireWithAudit(refund: PaymentRefund, orderId: string, actorUserId: string): Promise<PaymentRefund>;
+  acquireWithAudit(refund: PaymentRefund, orderId: string, actorUserId: string, expectedRefundedAmountInCents: bigint): Promise<PaymentRefund>;
 }

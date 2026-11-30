@@ -8,6 +8,7 @@ import type {
 import { mapPaymentAttempt } from "./prisma-payment-attempt-repository";
 import { mapPaymentEvent } from "./prisma-payment-event-repository";
 import { mapPaymentRefund } from "./prisma-payment-refund-repository";
+import { ConflictError } from "@/shared/domain/errors";
 
 type Transaction = Parameters<Parameters<PrismaClient["$transaction"]>[0]>[0];
 
@@ -39,10 +40,13 @@ function createTransaction(tx: Transaction): PaymentConfirmationTransaction {
       return row ? mapPaymentAttempt(row) : null;
     },
     findActiveRefund: async (paymentAttemptId) => {
-      const row = await tx.paymentRefund.findFirst({
-        where: { paymentAttemptId, status: { in: ["CREATED", "SUBMITTED"] } },
+      const rows = await tx.paymentRefund.findMany({
+        where: { paymentAttemptId, status: { in: ["CREATED", "SUBMITTED", "REQUIRES_REVIEW"] } },
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: 2,
       });
+      if (rows.length > 1) throw new ConflictError("Hay varias solicitudes de reembolso sin resolver; requieren revisión.");
+      const row = rows[0];
       return row ? mapPaymentRefund(row) : null;
     },
     findLateRefundInReview: async (input) => {
@@ -57,8 +61,8 @@ function createTransaction(tx: Transaction): PaymentConfirmationTransaction {
       await tx.paymentRefund.create({ data: refund });
     },
     updateRefund: async (input) => {
-      await tx.paymentRefund.update({
-        where: { id: input.id },
+      await tx.paymentRefund.updateMany({
+        where: { id: input.id, ...(input.status === "CONFIRMED" ? {} : { status: { in: ["CREATED", "SUBMITTED"] } }) },
         data: {
           status: input.status,
           ...(input.providerRefundId !== undefined ? { providerRefundId: input.providerRefundId } : {}),
@@ -68,6 +72,12 @@ function createTransaction(tx: Transaction): PaymentConfirmationTransaction {
           ...(input.confirmedAt !== undefined ? { confirmedAt: input.confirmedAt } : {}),
         },
       });
+      if (input.status === "SUBMITTED" && input.providerRefundId) {
+        await tx.paymentRefund.updateMany({
+          where: { id: input.id, status: "REQUIRES_REVIEW", OR: [{ providerRefundId: null }, { providerRefundId: { isSet: false } }] },
+          data: { providerRefundId: input.providerRefundId, ...(input.submittedAt ? { submittedAt: input.submittedAt } : {}) },
+        });
+      }
     },
     findOrder: async (id): Promise<PaymentConfirmationOrder | null> => {
       const row = await tx.order.findUnique({

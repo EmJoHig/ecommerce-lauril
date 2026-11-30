@@ -41,6 +41,18 @@ async function setup() {
 }
 
 describe("reconcile script with isolated database/provider doubles only", () => {
+  it("revisión financiera imprime resumen y exige atención aunque no haya errores HTTP", async () => {
+    const { f } = await setup();
+    f.gateway.getPaymentState.mockResolvedValue({
+      provider: "MERCADO_PAGO", providerResourceId: "MP-RACE-1", providerStatus: "unknown", providerStatusDetail: null,
+      externalReference: "lauril-order-10001-attempt-1", currency: "ARS", totalAmountInCents: 4600n,
+      totalPaidAmountInCents: 0n, approvedAt: null, rejectedAt: null, refundedAmountInCents: 0n, paymentTransactionId: null,
+    });
+    const { runReconciliationJob } = await import("../scripts/reconcile-payments");
+    await runReconciliationJob();
+    expect(process.exitCode).toBe(1);
+    expect(JSON.parse(vi.mocked(console.info).mock.calls.at(-1)![0])).toMatchObject({ status: "partial", requiresReview: 1, failed: 0 });
+  });
   it("entrypoint directo ejecuta una única corrida simulada", async () => {
     const { f, disconnect } = await setup();
     process.argv = ["node", "scripts/reconcile-payments.ts"];

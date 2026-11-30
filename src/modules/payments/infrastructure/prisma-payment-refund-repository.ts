@@ -30,15 +30,15 @@ export class PrismaPaymentRefundRepository implements PaymentRefundRepository {
 
   async findActiveByAttemptId(paymentAttemptId: string): Promise<PaymentRefund | null> {
     const row = await this.prisma.paymentRefund.findFirst({
-      where: { paymentAttemptId, status: { in: ["CREATED", "SUBMITTED"] } },
+      where: { paymentAttemptId, status: { in: ["CREATED", "SUBMITTED", "REQUIRES_REVIEW"] } },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     });
     return row ? mapPaymentRefund(row) : null;
   }
 
   async updateStatus(input: Parameters<PaymentRefundRepository["updateStatus"]>[0]): Promise<PaymentRefund> {
-    return mapPaymentRefund(await this.prisma.paymentRefund.update({
-      where: { id: input.id },
+    await this.prisma.paymentRefund.updateMany({
+      where: { id: input.id, ...(input.status === "CONFIRMED" ? {} : { status: { in: ["CREATED", "SUBMITTED"] } }) },
       data: {
         status: input.status,
         ...(input.providerRefundId !== undefined ? { providerRefundId: input.providerRefundId } : {}),
@@ -47,7 +47,14 @@ export class PrismaPaymentRefundRepository implements PaymentRefundRepository {
         ...(input.submittedAt !== undefined ? { submittedAt: input.submittedAt } : {}),
         ...(input.confirmedAt !== undefined ? { confirmedAt: input.confirmedAt } : {}),
       },
-    }));
+    });
+    if (input.status === "SUBMITTED" && input.providerRefundId) {
+      await this.prisma.paymentRefund.updateMany({
+        where: { id: input.id, status: "REQUIRES_REVIEW", OR: [{ providerRefundId: null }, { providerRefundId: { isSet: false } }] },
+        data: { providerRefundId: input.providerRefundId, ...(input.submittedAt ? { submittedAt: input.submittedAt } : {}) },
+      });
+    }
+    return mapPaymentRefund(await this.prisma.paymentRefund.findUniqueOrThrow({ where: { id: input.id } }));
   }
 }
 

@@ -20,10 +20,12 @@ export class FinalizeMercadoPagoPayment {
   ) {}
 
   async execute(attemptId: string, external: ExternalPaymentState, now: Date,
-    eventId: string | null = null, expectedUpdatedAt?: Date): Promise<PaymentWebhookOutcome> {
+    eventId: string | null = null, expectedUpdatedAt?: Date,
+    reconciliation?: Readonly<{ refundFollowup: boolean }>): Promise<PaymentWebhookOutcome> {
     const result = await this.unitOfWork.run((transaction) =>
-      finalizeAuthoritativeState(transaction, eventId, attemptId, external, now, expectedUpdatedAt));
+      finalizeAuthoritativeState(transaction, eventId, attemptId, external, now, expectedUpdatedAt, reconciliation));
     if (!("lateRefund" in result)) return result;
+    if (reconciliation) return { kind: "requires_review", reasonCode: "late_payment_refund_submission_required", orderNumber: result.orderNumber };
     return this.submitLateRefund(eventId, attemptId, result.lateRefund, result.orderNumber, now);
   }
 
@@ -34,6 +36,13 @@ export class FinalizeMercadoPagoPayment {
     orderNumber: bigint,
     now: Date,
   ): Promise<PaymentWebhookOutcome> {
+    if (refund.status === "SUBMITTED" || refund.status === "REQUIRES_REVIEW") {
+      await this.unitOfWork.run(async (transaction) => {
+        await finishEvent(transaction, eventId, attemptId, now);
+      });
+      return { kind: "requires_review", reasonCode: refund.status === "SUBMITTED"
+        ? "late_payment_refund_submitted" : "late_payment_refund_requires_review", orderNumber };
+    }
     try {
       const external = await this.gateway.refundOrder({
         providerResourceId: refund.providerResourceId,
@@ -62,7 +71,7 @@ export class FinalizeMercadoPagoPayment {
       await this.unitOfWork.run(async (transaction) => {
         await transaction.updateRefund({ id: refund.id, status: "REQUIRES_REVIEW", failureCode });
         const current = await transaction.findAttempt(attemptId);
-        if (current) await transaction.updateAttempt({
+        if (current && current.status !== "REFUNDED") await transaction.updateAttempt({
           id: current.id,
           status: "REQUIRES_REVIEW",
           providerStatus: current.providerStatus ?? "processed",
@@ -94,6 +103,7 @@ async function finalizeAuthoritativeState(
   external: ExternalPaymentState,
   now: Date,
   expectedUpdatedAt?: Date,
+  reconciliation?: Readonly<{ refundFollowup: boolean }>,
 ): Promise<PaymentWebhookOutcome | Readonly<{ lateRefund: PaymentRefund; orderNumber: bigint }>> {
   if (eventId !== null) {
     const event = await transaction.findEvent(eventId);
@@ -105,7 +115,8 @@ async function finalizeAuthoritativeState(
   if (!attempt) throw new ConflictError("No se encontró el intento de pago asociado.");
   // Recheck eligibility inside every transaction retry, after the provider GET.
   // A webhook or another reconciliation may have committed a newer state.
-  if (expectedUpdatedAt && (!["CREATED", "PENDING"].includes(attempt.status)
+  const followupRefund = reconciliation?.refundFollowup ? await transaction.findActiveRefund(attempt.id) : null;
+  if (expectedUpdatedAt && ((reconciliation?.refundFollowup ? !followupRefund : !["CREATED", "PENDING"].includes(attempt.status))
     || attempt.updatedAt.getTime() !== expectedUpdatedAt.getTime())) {
     return { kind: "ignored", reasonCode: "candidate_changed" };
   }
@@ -123,6 +134,14 @@ async function finalizeAuthoritativeState(
     return { kind: "requires_review", reasonCode: integrityReason ?? "paid_amount_mismatch", orderNumber: order.number };
   }
 
+  // A GET started before another confirmation can finish afterwards. Never
+  // decrease an already confirmed cumulative refund or create another late refund.
+  if (attempt.refundedAmountInCents > 0n && external.refundedAmountInCents !== null
+    && external.refundedAmountInCents < attempt.refundedAmountInCents) {
+    if (!(await finishEvent(transaction, eventId, attempt.id, now))) throw new ConflictError("El evento cambió.");
+    return { kind: "ignored", reasonCode: "stale_refund_snapshot", orderNumber: order.number };
+  }
+
   if ((state === "partially_refunded" || state === "refunded") && external.refundedAmountInCents === null) {
     await finishReview(transaction, eventId, attempt, external, now);
     return { kind: "requires_review", reasonCode: "refund_amount_unavailable", orderNumber: order.number };
@@ -131,13 +150,35 @@ async function finalizeAuthoritativeState(
     await finishReview(transaction, eventId, attempt, external, now);
     return { kind: "requires_review", reasonCode: "refund_amount_exceeds_payment", orderNumber: order.number };
   }
+  if (external.refundedAmountInCents !== null && external.refundedAmountInCents < 0n) {
+    await finishReview(transaction, eventId, attempt, external, now);
+    return { kind: "requires_review", reasonCode: "negative_refund_amount", orderNumber: order.number };
+  }
   if (state === "refunded" && external.refundedAmountInCents !== attempt.amountInCents) {
     await finishReview(transaction, eventId, attempt, external, now);
     return { kind: "requires_review", reasonCode: "incomplete_total_refund_amount", orderNumber: order.number };
   }
+  if ((external.refundedAmountInCents ?? 0n) > 0n && state !== "partially_refunded" && state !== "refunded") {
+    await finishReview(transaction, eventId, attempt, external, now);
+    return { kind: "requires_review", reasonCode: "inconsistent_refund_state", orderNumber: order.number };
+  }
 
   if (state === "partially_refunded" || state === "refunded") {
     return confirmRefund(transaction, eventId, attempt, order, external, state, now);
+  }
+
+  if (reconciliation?.refundFollowup) {
+    const overdue = followupRefund && now.getTime() - followupRefund.createdAt.getTime() >= 24 * 60 * 60_000;
+    if (overdue && followupRefund && followupRefund.status !== "REQUIRES_REVIEW") {
+      await transaction.updateRefund({ id: followupRefund.id, status: "REQUIRES_REVIEW", failureCode: "refund_confirmation_overdue" });
+    }
+    return { kind: "requires_review", reasonCode: overdue ? "refund_confirmation_overdue" : "refund_confirmation_pending", orderNumber: order.number };
+  }
+
+  // Refunds are monotonic even when an old response omits the cumulative amount.
+  if (attempt.refundedAmountInCents > 0n) {
+    await finishEvent(transaction, eventId, attempt.id, now);
+    return { kind: "ignored", reasonCode: "stale_refund_snapshot", orderNumber: order.number };
   }
 
   if (order.status === "PAID" || attempt.status === "APPROVED") {
@@ -185,6 +226,11 @@ async function finalizeAuthoritativeState(
       ...(state === "unknown" ? { reasonCode: "provider_state_requires_review" } : {}),
       orderNumber: order.number,
     };
+  }
+
+  if (attempt.status === "REQUIRES_REVIEW") {
+    const unresolved = await transaction.findActiveRefund(attempt.id);
+    if (unresolved) return { lateRefund: unresolved, orderNumber: order.number };
   }
 
   if (order.status !== "PENDING_PAYMENT" || order.reservationReleasedAt) {
@@ -269,7 +315,8 @@ async function confirmRefund(
     return { kind: "requires_review", reasonCode: "invalid_partial_refund_amount", orderNumber: order.number };
   }
   const lateSale = order.status === "CANCELLED";
-  if (!lateSale) {
+  const unfulfilledRefund = order.status === "PENDING_PAYMENT" && attempt.status === "REQUIRES_REVIEW";
+  if (!lateSale && !unfulfilledRefund) {
     const expected = order.status === "PAID"
       || order.status === "PARTIALLY_REFUNDED"
       || (state === "refunded" && order.status === "REFUNDED");
@@ -296,7 +343,7 @@ async function confirmRefund(
   }
   await transaction.updateAttempt({
     id: attempt.id,
-    status: state === "partially_refunded" ? "PARTIALLY_REFUNDED" : "REFUNDED",
+    status: unfulfilledRefund ? "REQUIRES_REVIEW" : state === "partially_refunded" ? "PARTIALLY_REFUNDED" : "REFUNDED",
     providerStatus: external.providerStatus,
     providerStatusDetail: external.providerStatusDetail,
     approvedAt: attempt.approvedAt,
@@ -312,9 +359,15 @@ async function confirmRefund(
       })
       : null);
   const authoritativeDelta = refunded - attempt.refundedAmountInCents;
-  if (activeRefund && ((state === "refunded" && activeRefund.kind === "FULL")
-    || (state === "partially_refunded" && activeRefund.kind === "PARTIAL"
-      && authoritativeDelta > 0n && activeRefund.amountInCents === authoritativeDelta))) {
+  const providerMatches = activeRefund?.providerRefundId ? external.refunds?.filter((refund) =>
+    refund.providerRefundId === activeRefund.providerRefundId && refund.amountInCents === activeRefund.amountInCents
+      && refund.status === "processed") ?? [] : [];
+  const correlated = activeRefund !== null && providerMatches.length === 1
+    && activeRefund.providerResourceId === external.providerResourceId
+    && activeRefund.provider === external.provider
+    && (authoritativeDelta === activeRefund.amountInCents || authoritativeDelta === 0n);
+  const correlationMismatch = activeRefund !== null && !correlated;
+  if (activeRefund && correlated) {
     await transaction.updateRefund({
       id: activeRefund.id,
       status: "CONFIRMED",
@@ -323,10 +376,15 @@ async function confirmRefund(
       confirmedAt: now,
     });
   }
+  if (activeRefund && correlationMismatch) {
+    await transaction.updateRefund({ id: activeRefund.id, status: "REQUIRES_REVIEW", failureCode: "refund_correlation_unproven" });
+  }
   if (!(await finishEvent(transaction, eventId, attempt.id, now))) {
     throw new ConflictError("El evento cambió durante la confirmación del reembolso.");
   }
-  return { kind: state, orderNumber: order.number };
+  return { kind: correlationMismatch || unfulfilledRefund ? "requires_review" : state,
+    ...(correlationMismatch ? { reasonCode: "refund_correlation_unproven" }
+      : unfulfilledRefund ? { reasonCode: "late_refund_reservation_requires_review" } : {}), orderNumber: order.number };
 }
 
 async function acquireLateRefund(
@@ -337,6 +395,9 @@ async function acquireLateRefund(
   const active = await transaction.findActiveRefund(attempt.id);
   if (active) return active;
   if (!attempt.providerResourceId) throw new ConflictError("El intento no posee recurso externo.");
+  const review = await transaction.findLateRefundInReview({ paymentAttemptId: attempt.id,
+    providerResourceId: attempt.providerResourceId, amountInCents: attempt.amountInCents });
+  if (review) return review;
   const refund = createPaymentRefund({
     paymentAttemptId: attempt.id,
     provider: attempt.provider,
@@ -417,12 +478,12 @@ async function finishReview(
 ): Promise<void> {
   await transaction.updateAttempt({
     id: attempt.id,
-    status: "REQUIRES_REVIEW",
+    status: ["APPROVED", "PARTIALLY_REFUNDED", "REFUNDED"].includes(attempt.status) ? attempt.status : "REQUIRES_REVIEW",
     providerStatus: external.providerStatus,
     providerStatusDetail: external.providerStatusDetail,
     approvedAt: attempt.approvedAt,
     rejectedAt: attempt.rejectedAt,
-    refundedAmountInCents: external.refundedAmountInCents ?? attempt.refundedAmountInCents,
+    refundedAmountInCents: attempt.refundedAmountInCents,
   });
   if (!(await finishEvent(transaction, eventId, attempt.id, now))) {
     throw new ConflictError("El evento cambió durante el procesamiento.");
@@ -439,7 +500,10 @@ function classifyProviderState(external: ExternalPaymentState):
   if (status === "failed") return "rejected";
   if ((status === "canceled" || status === "cancelled")
     && ["canceled", "cancelled", "expired", "cancelled_by_user", "cancelled_by_provider"].includes(detail ?? status)) return "cancelled";
-  if ((status === "created" && detail === "created")
+  if ((status === "created" && (detail === "created"
+      || (detail === null && external.paymentTransactionCount === 0
+        && (external.totalPaidAmountInCents === null || external.totalPaidAmountInCents === 0n)
+        && external.refundedAmountInCents === 0n)))
     || (status === "processing" && ["in_process", "pending_review_manual", "in_review"].includes(detail ?? ""))
     || (status === "in_review" && detail === "in_review")
     || (status === "action_required" && ["waiting_payment", "waiting_capture", "waiting_transfer", "pending_challenge", "waiting_retry"].includes(detail ?? ""))) return "pending";

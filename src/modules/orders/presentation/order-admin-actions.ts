@@ -21,6 +21,7 @@ const noteSchema = z.object({
 });
 
 const refundSchema = z.object({
+  expectedRemainingInCents: z.string().regex(/^[1-9]\d{0,17}$/),
   orderId: z.uuid(),
   kind: z.enum(["FULL", "PARTIAL"]),
   amount: z.string().trim().max(50).optional().default(""),
@@ -92,6 +93,7 @@ export async function requestPaymentRefundAction(
       orderId: parsed.data.orderId,
       actorUserId: admin.id,
       amountInCents,
+      expectedRemainingInCents: BigInt(parsed.data.expectedRemainingInCents),
     });
     revalidatePath(`/admin/pedidos/${parsed.data.orderId}`);
     return { status: "success", message: "Solicitud de reembolso enviada. Esperando confirmación de Mercado Pago." };

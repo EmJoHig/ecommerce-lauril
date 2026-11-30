@@ -34,7 +34,7 @@ export async function runReconciliationJob(): Promise<void> {
         new PrismaPaymentReconciliationCheckpointRepository(prisma),
       ).execute();
       console.info(JSON.stringify(result));
-      if (result.failed > 0) process.exitCode = 1;
+      if (result.failed > 0 || result.requiresReview > 0) process.exitCode = 1;
     } finally {
       await prisma.$disconnect();
     }

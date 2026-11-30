@@ -214,7 +214,8 @@ function normalizeState(value: z.infer<typeof paymentStateSchema>): ExternalPaym
   let refundedAmountInCents: bigint | null = 0n;
   if (refunds) {
     try {
-      refundedAmountInCents = refunds.reduce((sum, refund) => sum + decimalStringToCents(refund.amount), 0n);
+      refundedAmountInCents = refunds.some((refund) => refund.status !== "processed") ? null
+        : refunds.reduce((sum, refund) => sum + decimalStringToCents(refund.amount), 0n);
     } catch {
       refundedAmountInCents = null;
     }
@@ -234,6 +235,9 @@ function normalizeState(value: z.infer<typeof paymentStateSchema>): ExternalPaym
     rejectedAt: null,
     refundedAmountInCents,
     paymentTransactionId: paymentIds.length === 1 ? paymentIds[0]! : null,
+    paymentTransactionCount: payments.length,
+    refunds: refundedAmountInCents === null ? [] : refunds?.map((refund) => ({ providerRefundId: refund.id ?? null,
+      amountInCents: decimalStringToCents(refund.amount), status: refund.status ?? null })) ?? [],
   };
 }
 

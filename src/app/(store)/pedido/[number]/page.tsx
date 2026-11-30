@@ -1,3 +1,4 @@
+import { formatArgentinaDateTime } from "@/shared/domain/date-time";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -7,9 +8,9 @@ import { getGuestOrderTokenHash } from "@/modules/orders/presentation/guest-orde
 import { NotFoundError } from "@/shared/domain/errors";
 import { formatMoney } from "@/shared/domain/money";
 import { orderStatusClass, orderStatusLabel } from "@/modules/orders/presentation/order-presenter";
-import { getPaymentAttemptRepository, isMercadoPagoCheckoutAvailable } from "@/modules/payments/infrastructure/payment-composition";
+import { getPaymentAttemptRepository, getPaymentRefundStatus, isMercadoPagoCheckoutAvailable } from "@/modules/payments/infrastructure/payment-composition";
 import { canStartPayment } from "@/modules/payments/application/payment-checkout-policy";
-import { paymentStatusLabel, paymentStatusMessage } from "@/modules/payments/presentation/payment-presenter";
+import { paymentStatusLabel, paymentStatusMessage, paymentRefundStatusMessage } from "@/modules/payments/presentation/payment-presenter";
 import { startPaymentCheckoutAction } from "@/modules/payments/presentation/payment-actions";
 
 export const dynamic = "force-dynamic";
@@ -37,6 +38,7 @@ export default async function OrderPage({
   }
   const attempts = await getPaymentAttemptRepository().listByOrderId(order.id);
   const latestPayment = attempts.at(-1) ?? null;
+  const refundMessage = paymentRefundStatusMessage(latestPayment ? await getPaymentRefundStatus(latestPayment.id) : null);
   const paymentError = query.payment_error === "unavailable";
   const reservationActive = order.status === "PENDING_PAYMENT"
     && order.reservationReleasedAt === null
@@ -45,7 +47,7 @@ export default async function OrderPage({
     && reservationActive && canStartPayment(latestPayment) && isMercadoPagoCheckoutAvailable();
   const paymentAction = startPaymentCheckoutAction.bind(null, order.number.toString());
   return <section className="order-page section">
-      <div className="order-hero"><p className="eyebrow">Detalle del pedido</p><h1>Pedido #{order.number.toString()}</h1><span className={`status-badge status-badge--${orderStatusClass(order.status)}`}>{orderStatusLabel(order.status)}</span><p>{reservationActive ? `Reservamos temporalmente tus productos hasta ${order.paymentExpiresAt.toLocaleString("es-AR")}.` : "La reserva de este pedido ya no está activa."}</p><h2>Estado del pago: {paymentStatusLabel(latestPayment)}</h2><p role="status">{paymentStatusMessage(latestPayment)}</p>{paymentError && paymentAvailable ? <p role="alert">No pudimos iniciar el pago. Volvé a intentarlo más tarde.</p> : null}</div>
+      <div className="order-hero"><p className="eyebrow">Detalle del pedido</p><h1>Pedido #{order.number.toString()}</h1><span className={`status-badge status-badge--${orderStatusClass(order.status)}`}>{orderStatusLabel(order.status)}</span><p>{reservationActive ? `Reservamos temporalmente tus productos hasta ${formatArgentinaDateTime(order.paymentExpiresAt)}.` : "La reserva de este pedido ya no está activa."}</p><h2>Estado del pago: {paymentStatusLabel(latestPayment)}</h2><p role="status">{refundMessage ?? (order.status === "CANCELLED" && !latestPayment?.approvedAt && latestPayment?.status !== "REFUNDED" && latestPayment?.status !== "REQUIRES_REVIEW" ? "El pedido venció o fue cancelado. Si realizaste un pago, contactanos para verificarlo antes de volver a pagar." : paymentStatusMessage(latestPayment))}</p>{paymentError && paymentAvailable ? <p role="alert">No pudimos iniciar el pago. Volvé a intentarlo más tarde.</p> : null}</div>
       <div className="order-layout">
         <section className="checkout-card"><h2>Productos</h2>{order.items.map((item) => <div className="order-line" key={item.sku}><span><strong>{item.productName}</strong><small>{item.variantName} · SKU {item.sku} · {item.quantity} unidad(es)</small></span><strong>{formatMoney(item.subtotalInCents)}</strong></div>)}</section>
         <aside className="cart-summary"><div><span>Subtotal</span><strong>{formatMoney(order.itemsSubtotalInCents)}</strong></div><div><span>{order.shippingMethodName}</span><strong>{formatMoney(order.shippingAmountInCents)}</strong></div><div className="cart-summary__total"><span>Total</span><strong>{formatMoney(order.totalInCents)}</strong></div>{paymentAvailable ? <form action={paymentAction}><button className="button button--primary" type="submit">{latestPayment && ["CREATED", "PENDING"].includes(latestPayment.status) ? "Continuar pago en Mercado Pago" : "Pagar con Mercado Pago"}</button></form> : null}</aside>

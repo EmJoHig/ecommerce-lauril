@@ -158,18 +158,20 @@ de 10 segundos, sin nuevos retries HTTP). El webhook sigue siendo primario.
 de estados, confirmación transaccional, refunds y pago tardío. La reconciliación
 no crea `PaymentEvent` ni inventa IDs de notificación.
 
-- Selecciona exclusivamente proveedor `MERCADO_PAGO`, estados `CREATED/PENDING`,
+- Selecciona proveedor `MERCADO_PAGO`, estados `CREATED/PENDING` o intentos con
+  refund local `CREATED/SUBMITTED/REQUIRES_REVIEW`,
   `updatedAt < cycleCutoff`, fijado al inicio de cada ciclo como `now - 5 minutos`. Orden ascendente `(updatedAt, id)`, páginas
   de 25, máximo 100 candidatos por corrida y procesamiento secuencial.
-- Usa el índice existente `(status, updatedAt)`. El único modelo nuevo es el
-  checkpoint separado; no cambia PaymentAttempt ni agrega índices secundarios.
-- No selecciona `APPROVED`, `REJECTED`, `CANCELLED`, `PARTIALLY_REFUNDED`,
-  `REFUNDED` ni `REQUIRES_REVIEW`. Este último puede contener un auto-refund
-  ambiguo o rechazado permanentemente: incluirlo indiscriminadamente sería inseguro.
+- Conserva los índices y checkpoint existentes. La selección relacional de refunds
+  requiere validar su plan/costo real en staging; no agrega schema ni índices.
+- Los estados terminales/revisión sólo se incluyen si hay solicitud local abierta,
+  en modo de seguimiento sin nuevas ventas ni solicitudes externas. No barre todos
+  los pagos históricos ni resuelve automáticamente correlaciones ambiguas.
 - Sin `providerResourceId`: `skipped/missing_provider_resource`, sin mutación ni
   búsqueda externa. No hay identificador alternativo seguro implementado.
 - Antes de finalizar, dentro de la transacción y de cada retry, relee el intento
-  y exige que continúe `CREATED/PENDING` con el mismo `updatedAt` seleccionado.
+  y exige el mismo `updatedAt`; en confirmación de pago debe continuar
+  `CREATED/PENDING`, y en seguimiento debe existir todavía un refund abierto.
   Si cambió, devuelve `ignored/candidate_changed` sin escribir. Una respuesta
   PENDING tardía no degrada un APPROVED confirmado por webhook u otra corrida.
 - `updatedAt` es una guarda de frescura, no un contador de versión: se compara
@@ -188,18 +190,16 @@ no crea `PaymentEvent` ni inventa IDs de notificación.
   inconsistencia. Refund remoto parcial/total sigue las reglas comunes, sin restock.
 
 La expiración no consulta Mercado Pago. Si cancela/libera reserva antes de la
-confirmación, el reconciliador usa el mismo auto-refund FULL idempotente del
-webhook; no reconstruye reserva ni crea SALE. Si el envío falla transitoriamente,
-el intento queda `REQUIRES_REVIEW` y el refund `CREATED`; este job no lo reintenta.
-Si fue enviado, queda `SUBMITTED` hasta confirmación autoritativa por webhook.
-Revisar operativamente estos casos (incluido webhook perdido después del refund);
-no ejecutar un nuevo reembolso a ciegas. La conciliación de todos los refunds y
-estados terminales queda fuera del alcance de esta corrida.
+confirmación, el reconciliador prepara el mismo auto-refund FULL local y deja
+revisión, sin POST, reserva nueva ni SALE. El envío inicial exige webhook auténtico
+o intervención autorizada con la operación/clave persistidas. Un refund enviado o
+incierto sigue recibiendo GET; sólo se confirma con identidad externa suficiente.
+Las solicitudes abiertas de más de 24 horas se escalan a revisión cuando pueden
+evaluarse. Un resultado con revisión o fallo produce resumen partial y salida 1.
 
-En particular, un refund ocurrido después de `PaymentAttempt=APPROVED` cuyo
-webhook se pierde **NO será detectado por este reconciliador**. Los tests de refund
-parten de un intento local PENDING inconsistente con un pedido ya PAID y un GET
-que devuelve el refund: prueban las reglas compartidas, no un barrido de APPROVED.
+Un refund con solicitud local abierta sí se recupera después de APPROVED o
+PARTIALLY_REFUNDED sin webhook. Uno iniciado directamente en Mercado Pago sin
+registro local **puede no detectarse**: requiere control manual de movimientos.
 
 ### Continuidad autónoma entre corridas
 
@@ -221,14 +221,14 @@ corrida 2, sin parámetros y con una nueva instancia, aprueba los otros 50 y cie
 el ciclo; corrida 3 abre otro ciclo y vuelve a intentar los 404. El bloqueo por
 starvation anterior queda corregido, sin cursor manual ni almacenamiento local.
 
-POST-PAYMENT / REFUND RECONCILIATION: **PENDIENTE**.
-Automatización de REQUIRES_REVIEW: **PENDIENTE; tratamiento MANUAL/webhook**.
+REFUND RECONCILIATION: **implementada para solicitudes locales abiertas**.
+Devoluciones sin solicitud local y correlaciones insuficientes: **control manual**.
 
 ### Revisión manual de pagos y reembolsos
 
 Mientras el volumen sea bajo, el operador revisa diariamente en Mercado Pago los
 pagos y refunds posteriores al último control, incluso los de intentos locales
-`APPROVED`: el job no los selecciona si se perdió el webhook. También revisa en
+`APPROVED` sin solicitud local abierta. También revisa en
 MongoDB Atlas, con acceso de solo lectura, los `payment_attempts` en
 `REQUIRES_REVIEW`, los `payment_refunds` en `CREATED`, `SUBMITTED` o
 `REQUIRES_REVIEW`, y los logs `payment.requires_review`,
@@ -251,8 +251,16 @@ confirmar el estado autoritativo en Mercado Pago. No ejecutar otro refund a cieg
 ni editar `Order`, `PaymentAttempt`, `PaymentRefund` o inventario manualmente.
 El panel administrativo permite solicitar refunds solamente para pagos locales
 coherentes `PAID/PARTIALLY_REFUNDED`; no muestra ni resuelve por sí solo todos
-los casos `REQUIRES_REVIEW`. Si se confirma un refund remoto sin webhook, el
-desajuste local requiere resolución puntual; la corrida periódica no lo corrige.
+los casos `REQUIRES_REVIEW`. Si no hay identidad externa suficiente o solicitud
+local, el desajuste requiere resolución puntual auditada; el job no adivina vínculos.
+
+El endurecimiento B1 exige coincidencia del acumulado remoto/local antes de una
+nueva solicitud y un saldo esperado vigente en el formulario. La confirmación
+correlaciona el delta acumulado con el importe de la operación, incluso si el
+último PARTIAL completa el total. Snapshots atrasados y respuestas POST demoradas
+no reducen refunds confirmados. Las operaciones en revisión bloquean nuevos
+reembolsos administrativos. Diagnóstico OBS-07 a OBS-15, propuesta de incidencias,
+límites y regresión de staging: [B1-PAYMENT-STATUS.md](B1-PAYMENT-STATUS.md#endurecimiento-técnico-obs-07-a-obs-15--30112026).
 
 Resumen, errores, paginación operativa y configuración del timer: ver
 [OPERATIONS.md](OPERATIONS.md#reconciliación-de-pagos).

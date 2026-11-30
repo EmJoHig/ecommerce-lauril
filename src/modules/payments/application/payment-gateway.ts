@@ -23,6 +23,12 @@ export type ExternalPaymentState = Readonly<{
   rejectedAt: Date | null;
   refundedAmountInCents: bigint | null;
   paymentTransactionId: string | null;
+  paymentTransactionCount?: number;
+  refunds?: ReadonlyArray<Readonly<{
+    providerRefundId: string | null;
+    amountInCents: bigint;
+    status: string | null;
+  }>>;
 }>;
 
 export type ExternalCheckout = ExternalPaymentState & Readonly<{

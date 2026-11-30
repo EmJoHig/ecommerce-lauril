@@ -30,9 +30,11 @@ const duplicate = () => Object.assign(new Error("test database unique constraint
 function matches(row: Row, where: Row = {}): boolean {
   return Object.entries(where).every(([key, value]) => {
     if (key === "OR") return (value as Row[]).some((part) => matches(row, part));
+    if (key === "AND") return (value as Row[]).every((part) => matches(row, part));
     if (key === "provider_providerEventId") return matches(row, value as Row);
     if (value !== null && typeof value === "object" && !(value instanceof Date)) {
       const filter = value as Row;
+      if ("some" in filter) return (row[key] as Row[]).some((item) => matches(item, filter.some as Row));
       if ("in" in filter) return (filter.in as unknown[]).includes(row[key]);
       if ("lt" in filter) return (row[key] as Date) < (filter.lt as Date);
       if ("lte" in filter) return (row[key] as Date) <= (filter.lte as Date);
@@ -45,7 +47,8 @@ function matches(row: Row, where: Row = {}): boolean {
   });
 }
 
-function table(initial: Row[] = [], unique: (next: Row, rows: Row[]) => boolean = () => true, updatedAt?: Date) {
+function table(initial: Row[] = [], unique: (next: Row, rows: Row[]) => boolean = () => true, updatedAt?: Date,
+  related?: (row: Row) => Row) {
   let rows = structuredClone(initial);
   function apply(row: Row, data: Row) {
     const next = { ...row };
@@ -62,7 +65,7 @@ function table(initial: Row[] = [], unique: (next: Row, rows: Row[]) => boolean 
     get rows() { return rows; },
     restore(snapshot: Row[]) { rows = snapshot; },
     findMany: vi.fn(async ({ where, orderBy, take }: Query) => {
-      const candidates = rows.filter((row) => matches(row, where));
+      const candidates = rows.map((row) => related ? { ...row, ...related(row) } : row).filter((row) => matches(row, where));
       if (orderBy) candidates.sort((a, b) => {
         for (const clause of orderBy) {
           const [key, direction] = Object.entries(clause)[0]!;
@@ -136,7 +139,9 @@ export function paymentRaceFixture(updatedAt?: Date) {
     row.id === next.id || row.idempotencyKey === next.idempotencyKey
     || (row.orderId === next.orderId && row.attemptNumber === next.attemptNumber)
     || (row.orderId === next.orderId && active(row) && active(next))
-    || (typeof next.providerResourceId === "string" && row.provider === next.provider && row.providerResourceId === next.providerResourceId)), updatedAt);
+    || (typeof next.providerResourceId === "string" && row.provider === next.provider && row.providerResourceId === next.providerResourceId)), updatedAt,
+    (row) => ({ refunds: structuredClone(paymentRefund.rows.filter((refund) => refund.paymentAttemptId === row.id
+      && ["CREATED", "SUBMITTED", "REQUIRES_REVIEW"].includes(String(refund.status)))) }));
   const paymentEvent = table([], (next, rows) => !rows.some((row) => row.provider === next.provider && row.providerEventId === next.providerEventId));
   const inventory = table([{ id: "inventory-1", stockOnHand: 100, stockReserved: 5, version: 7 }]);
   const inventoryMovement = table([], (next, rows) => !rows.some((row) =>
@@ -151,18 +156,24 @@ export function paymentRaceFixture(updatedAt?: Date) {
   const findOrder = order.findUnique;
   order.findUnique = vi.fn(async (query: Query) => {
     const row = await findOrder(query);
-    return row ? { ...row, items: [{ quantity: 2, productVariant: { inventory: structuredClone(inventory.rows[0]) } }] } : null;
+    return row ? { ...row, items: [{ quantity: 2, productVariant: { inventory: structuredClone(inventory.rows[0]) } }],
+      paymentAttempts: structuredClone(paymentAttempt.rows.filter((attempt) => attempt.orderId === row.id
+        && ["APPROVED", "PARTIALLY_REFUNDED"].includes(String(attempt.status)))) } : null;
   });
   const customer = table([{
     id: customerId, userId: "10000000-0000-4000-8000-000000000003", status: "ACTIVE", phone: "123456",
     user: { status: "ACTIVE", firstName: "Test", lastName: "Customer", email: "buyer@example.test" },
   }]);
-  const paymentRefund = table();
+  const paymentRefund = table([], (next, rows) => !rows.some((row) => row.idempotencyKey === next.idempotencyKey
+    || (typeof next.providerRefundId === "string" && row.provider === next.provider && row.providerRefundId === next.providerRefundId)
+    || (row.paymentAttemptId === next.paymentAttemptId && ["CREATED", "SUBMITTED"].includes(String(row.status))
+      && ["CREATED", "SUBMITTED"].includes(String(next.status)))));
+  const auditLog = table();
   const paymentReconciliationCheckpoint = table([], (next, rows) => !rows.some((row) => row.id === next.id));
-  const tables = [paymentAttempt, paymentEvent, inventory, inventoryMovement, orderStatusHistory, order, customer, paymentRefund];
+  const tables = [paymentAttempt, paymentEvent, inventory, inventoryMovement, orderStatusHistory, order, customer, paymentRefund, auditLog];
   let transactionTail = Promise.resolve();
   const client = {
-    paymentAttempt, paymentEvent, inventory, inventoryMovement, orderStatusHistory, order, customer, paymentRefund, paymentReconciliationCheckpoint,
+    paymentAttempt, paymentEvent, inventory, inventoryMovement, orderStatusHistory, order, customer, paymentRefund, paymentReconciliationCheckpoint, auditLog,
     $transaction: async <T>(work: (tx: PrismaClient) => Promise<T>): Promise<T> => {
       const previous = transactionTail;
       const finished = deferred<void>();

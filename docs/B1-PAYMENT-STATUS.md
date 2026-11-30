@@ -190,3 +190,427 @@ de `c3f9ef1819e6c7ecd0bdeec5d2aa36308336a94f` satisfactorias. No autoriza PR,
 merge, deploy, acceso a VPS/Atlas, cambios en staging/producción, cobros, refunds
 ni recuperación histórica. El despliegue queda para preparación posterior por la
 dirección técnica y ejecución manual del propietario.
+
+## Endurecimiento técnico OBS-07 a OBS-15 — 30/11/2026
+
+### Base y límites de esta intervención
+
+Trabajo local en `.worktrees/b1-integration`, rama `codex/b1-integration`, HEAD
+inicial `edd7af91110607da51d08bf6bcc5495a92343d9f`, igual al commit informado de
+staging, sin commits posteriores ni cambios locales al inicio. El directorio
+principal estaba en `codex/b2`, HEAD `b67606688b71f9572087a3f90689636594982231`,
+con modificaciones de dependencias y operaciones que se conservaron intactas.
+La autorización de esta tarea **no incluye commit, push, PR, deploy, VPS, Atlas,
+pagos ni refunds externos**, y prevalece sobre autorizaciones históricas del documento.
+No se modificaron schema, índices, credenciales, archivos `.env` ni infraestructura.
+
+La evidencia manual MP-01 a MP-08 suministrada por el propietario se conserva como
+antecedente; no fue reproducida contra servicios reales en esta intervención.
+
+### Diagnóstico y estado de las observaciones
+
+| Observación | Resultado local y pendiente |
+| --- | --- |
+| OBS-07 | Se conserva `config.online.auto_return=all` y las tres URLs. La guía oficial de Orders lo admite para todos los resultados. No hay un defecto local demostrado que justifique cambiarlo. La causa del retorno intermitente no puede atribuirse concluyentemente al simulador: requiere evidencia del navegador y del checkout alojado. |
+| OBS-08 | Se registra la demora observada entre rechazo de transacción, `action_required/waiting_retry` y acreditación dentro de la misma orden. No se dispone de mediciones para prometer plazos. No se agregan sleeps, acreditaciones artificiales ni estados nuevos. |
+| OBS-09 | Mensajes diferenciados de pendiente, revisión, rechazo con reintento, pedido vencido/cancelado, refund solicitado, confirmado y parcial. El estado de solicitud se consulta después de autorizar el pedido; no se muestran IDs, códigos ni metadata financiera interna al comprador. |
+| OBS-10 | Administración conserva estado del pedido e historial de intentos/refunds; agrega importe original, acumulado confirmado, saldo tras refunds confirmados, etiquetas de solicitud/confirmación y advertencia de revisión antes de despachar o reembolsar. El saldo mostrado no afirma que una operación pendiente haya fallado. |
+| OBS-11 | Detalles e historial de pedidos/pagos y listados usan `es-AR`, zona `America/Argentina/Buenos_Aires`; horas en formato de 24 horas. Persistencia, comparaciones, expiraciones y fechas históricas conservan UTC. |
+| OBS-12 | Se conserva `waiting_retry` como PENDING y la misma orden externa. `failed` rechaza el intento, no el pedido; processing/revisión siguen sin permitir nuevos cobros. Los parámetros de retorno y el nombre del evento no confirman ni rechazan autoritativamente el pedido. |
+| OBS-13 | Corregida: `created/null` (incluye detalle ausente normalizado) sólo es pendiente si el adaptador informa cero transacciones, importe pagado cero/ausente y cero refunds, con referencia, moneda y total íntegros. Estados/detalles desconocidos o transacciones presentes mantienen revisión. No se amplía la tabla general de estados. |
+| OBS-14 | 404 individual se registra como `provider_resource_not_found`, sin cancelar ni modificar importes/inventario. Autenticación, rate limit y `UNAVAILABLE` detienen el lote sin adelantar el candidato interrumpido. La suspensión persistente de consultas repetidas queda propuesta, pendiente de aprobación. |
+| OBS-15 | Se conserva skip sin recurso, sin POST de recuperación ni mutación destructiva. El checkpoint permite recorrer los demás candidatos, pero otro ciclo vuelve a visitar el intento. Suprimir estas visitas de forma persistente requiere la propuesta siguiente; no se declara inexistente el pago. |
+
+Fuente consultada el 30/11/2026:
+[URLs de retorno de Checkout Pro Orders](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/web-integration/configure-back-urls?scope=prod).
+La configuración `all` coincide con el contrato oficial; no garantiza que cada
+sesión del navegador haya completado el flujo del proveedor. El retorno manual
+funcional y la configuración persistida son evidencia aportada, no nuevas consultas.
+
+### Correcciones financieras
+
+- La confirmación de un refund exige ID externo persistido, recurso/proveedor,
+  importe y estado remoto `processed`, además del delta acumulado o un acumulado
+  ya actualizado por una consulta anterior. El importe por sí solo no identifica
+  una operación. El último PARTIAL puede completar el total; sin identidad suficiente
+  se conserva el saldo autoritativo y la solicitud queda en revisión.
+- Snapshots atrasados no reducen un acumulado confirmado ni disparan un segundo
+  auto-refund. Datos inválidos enviados a revisión no reemplazan el importe confirmado.
+- Una respuesta de POST tardía no degrada un refund CONFIRMED a SUBMITTED/revisión.
+  Un auto-refund SUBMITTED no se reenvía; uno inequívoco en revisión no recibe otra clave.
+- Solicitudes administrativas comprueban proveedor, moneda, importe cobrado y
+  coincidencia del acumulado remoto/local. Un desfase bloquea nuevos refunds hasta
+  revisión; no presume que un webhook perdido implique ausencia de refund.
+- La adquisición transaccional relee las condiciones de pedido e intento mediante
+  escrituras condicionales y comprueba el acumulado esperado antes de crear refund
+  y auditoría. Una operación en revisión bloquea nuevos intentos administrativos.
+- Formularios envían el saldo esperado; el servidor lo compara con el saldo
+  autoritativo. Reenviar un formulario anterior después de confirmar un parcial
+  exige actualizar el pedido, en lugar de emitir otra operación sobre el nuevo saldo.
+- Los movimientos SALE originales se conservan; ningún refund repone stock.
+  No se agregó lógica de descuentos/promociones ni se alteraron sus importes.
+
+Archivos de lógica principales: `finalize-mercado-pago-payment.ts`,
+`request-payment-refund.ts`, contratos/gateway y adaptadores Prisma de refunds;
+`reconcile-mercado-pago-payments.ts` distingue la incidencia 404 de fallos globales.
+`order-admin-actions.ts` y `order-admin-forms.tsx` trasladan la guarda de saldo.
+`payment-composition.ts` expone sólo el estado de refund al detalle autorizado.
+Presentación: `payment-presenter.ts`, `admin-payment-history.tsx`, páginas de pedido,
+listados y `shared/domain/date-time.ts`. No se crearon nuevas capas ni dependencias.
+
+### Recuperación sin webhook — continuación del cierre financiero
+
+Implementada con el esquema actual en el mismo comando `db:reconcile-payments`.
+La selección agrega exclusivamente intentos Mercado Pago con un PaymentRefund
+CREATED/SUBMITTED/REQUIRES_REVIEW, incluso si el intento está APPROVED,
+PARTIALLY_REFUNDED, REFUNDED o REQUIRES_REVIEW. Los pagos históricos sin solicitud
+local abierta no generan GET. Se mantienen máximo 100 intentos, páginas de 25,
+gracia de 5 minutos, cursor `(updatedAt,id)`, cutoff fijo y CAS del checkpoint.
+No se crea un segundo scheduler ni se cambia infraestructura.
+
+La selección relacional usa las relaciones e índices actuales. Sus límites de
+salida y llamadas HTTP están probados; el costo de `$lookup`/filtrado interno
+**no está validado en MongoDB real**. No se reutiliza como evidencia el explain
+de la consulta anterior, que no tenía este filtro. Medir explain/tiempo en staging
+antes de producción; no se promete un máximo de documentos internos examinados.
+
+El finalizador relee intento y operación dentro de cada transacción/retry. Un GET
+que pierde la carrera con el webhook no degrada datos ni confirma otra solicitud.
+En seguimiento sólo consulta y confirma: no acredita ventas, no reserva, no
+descuenta/restituye stock, no crea operaciones ni llama a `refundOrder`.
+Una respuesta anterior al POST puede actualizar el saldo antes de tener ID local;
+el POST tardío puede aportar ese ID sin quitar la revisión y otro GET confirma la
+misma operación sin duplicarla. Se rechazan varias operaciones abiertas ambiguas.
+
+La reconciliación de pendientes que descubre una acreditación tardía conserva la
+creación transaccional del auto-refund local, pero **no envía el POST**: registra
+`late_payment_refund_submission_required`. El webhook conserva su auto-refund
+idempotente. Sin webhook, la devolución inicial exige intervención autorizada con
+la operación/clave ya persistidas; el seguimiento no inventa un nuevo envío.
+
+Una solicitud sin confirmar después de 24 horas pasa a REQUIRES_REVIEW con
+`refund_confirmation_overdue` cuando el GET permite evaluar el caso. El log usa
+`scope=refund_followup`; cualquier revisión o fallo produce resumen `partial` y
+salida 1. Un 404/timeout/503 no demuestra ausencia de devolución y se informa como
+fallo; no consume un contador financiero inexistente ni cierra la operación.
+Las solicitudes sin resolver siguen siendo consultables en siguientes ciclos:
+no existe backoff persistente por recurso con el esquema actual.
+
+La normalización sólo calcula un acumulado confirmado cuando todos los refunds
+informados tienen `status=processed`; datos sin estado, pendientes o fallidos
+requieren revisión. Mantiene metadata mínima de ID/importe/estado en memoria.
+No persiste bodies ni secretos. Se consultó la estructura oficial de
+[refund de Orders](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro/refund-order/post)
+y [GET de Orders](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro/get-order/get).
+
+**Conocidos frente a externos sin registro:** si existe solicitud local con ID
+inequívoco se confirma automáticamente. Si el POST fue incierto y no se persistió
+ID, ni siquiera el mismo importe permite atribución automática: se actualiza el
+saldo financiero y se mantiene REQUIRES_REVIEW. Un refund iniciado directamente en
+Mercado Pago sin solicitud local se detecta por webhook o cuando el intento ya es
+candidato por otra causa; no hay un barrido de todos los APPROVED. Su descubrimiento
+completo necesita control manual de movimientos/reportes del proveedor o una
+importación periódica con watermark y deduplicación, pendiente de diseño/aprobación.
+
+### Procedimiento de seguimiento manual y recuperación
+
+Sin panel nuevo. Antes de abrir comercialmente debe asignarse un responsable y
+aprobarse este procedimiento. No se ejecutó contra servicios reales en esta tarea.
+
+1. En cada día operativo revisar resúmenes/exit 1, solicitudes abiertas y
+   `refund_confirmation_overdue`, `refund_correlation_unproven` y
+   `late_payment_refund_submission_required`. Comparar también los movimientos
+   del proveedor desde el último control para detectar refunds sin registro local.
+2. Abrir un registro privado auditable con responsable, hora UTC, pedido, intento,
+   refund local, ID externo cuando exista, importe original/acumulado/saldo,
+   estado del proveedor y referencia de la evidencia. No registrar secretos ni
+   payloads personales. Suspender despacho y nuevas devoluciones del pedido.
+3. GET autoritativo: comprobar recurso, referencia, cuenta/entorno, moneda, importes
+   e inventario/SALE. Si el refund conocido tiene ID coincidente, el próximo ciclo
+   lo confirma. No reenviar POST para obtener confirmación.
+4. Sin ID, no asociar por importe. Investigar el resultado original y su clave,
+   respuesta/registro del proveedor y posible devolución directa simultánea. Una
+   vinculación histórica requiere evidencia inequívoca, aprobación individual y
+   corrección transaccional puntual con AuditLog antes/después; no hay herramienta
+   nueva ni autorización para editar registros a mano en esta tarea.
+5. Si un auto-refund CREATED aún debe enviarse, confirmar primero que no fue
+   aceptado externamente. Aprobar una ejecución puntual que reutilice exactamente
+   esa operación/clave y alcance total; nunca una solicitud nueva ni otra clave.
+   Ante incertidumbre conservar la revisión y escalar a soporte del proveedor.
+   Una posterior notificación auténtica también puede recuperar el flujo existente.
+6. Por inventario insuficiente se confirma el dinero devuelto pero el intento
+   queda REQUIRES_REVIEW mientras pedido/reserva sigan pendientes. Resolver reserva
+   mediante la cancelación/expiración existente cuando sus invariantes lo permitan;
+   ante inconsistencia, corrección puntual revisada. No reconstruir reserva, vender
+   stock repuesto ni devolver unidades físicas por un movimiento de dinero.
+7. Cerrar el registro sólo tras una nueva lectura que demuestre consistencia.
+   Conservar evidencia y la posibilidad de reabrir; no borrar ni marcar cobro
+   inexistente por un 404. Este procedimiento no autoriza operaciones remotas ahora.
+
+### Propuesta pendiente de aprobación: OBS-14 y OBS-15
+
+No se implementa en esta tarea: necesita persistencia de incidencias y una política
+operativa de recuperación, sin convertir un error técnico en decisión financiera.
+
+1. Agregar una incidencia por intento/tipo con contador, primera/última ocurrencia,
+   próxima consulta, código sanitizado y estado OPEN/ESCALATED/RESOLVED. Proponer
+   tres reintentos espaciados (5 minutos, 1 hora y 24 horas); los intervalos y el
+   responsable de atender escalados requieren aprobación. Actualización CAS y
+   eventos de auditoría preservan trazabilidad frente a varias corridas.
+2. Agotar reintentos suspende únicamente la consulta automática de esa incidencia,
+   no el pago ni los webhooks. Generar una cola operativa visible y revisión diaria;
+   permitir reabrir con auditoría y programar una comprobación de recuperación.
+   No borrar datos ni marcar como cobro inexistente o definitivamente cancelado.
+3. Un 404 se clasifica individualmente. Auth/configuración/disponibilidad global
+   detienen el lote sin consumir el presupuesto individual. No usar sólo el número
+   de 404 de una corrida como prueba de un problema global.
+4. CREATED sin recurso y pedido cancelado: registrar `missing_provider_resource`
+   después del período de gracia y escalar recuperación por referencia externa e
+   idempotencia persistida. Usar una consulta de lectura oficialmente soportada;
+   exigir recurso, referencia, cuenta, moneda y total inequívocos antes de asociar
+   localmente mediante transacción. Conservar la cancelación y aplicar el flujo de
+   pago tardío si corresponde. No repetir POST de creación para buscar un recurso
+   después de cancelar, ni usar una clave nueva.
+5. El seguimiento de solicitudes conocidas ya se incorpora mediante selección
+   relacional y modo de sólo consulta. La detección completa de devoluciones sin
+   solicitud local exige una fuente de movimientos externa y deduplicación propia.
+
+Comparación concreta:
+
+| Alternativa | 404 persistente | CREATED cancelado sin recurso | Límite y recuperación |
+| --- | --- | --- | --- |
+| A: esquema actual | Log individual, error operativo y avance del checkpoint; revisar cuenta/entorno/referencia sin cancelar ni eliminar. | Skip trazable; investigar con consultas externas de lectura y asociar sólo con evidencia inequívoca, mediante corrección puntual auditada. | 100 por corrida evita starvation, pero no hay contador/backoff durable por incidencia. No reutilizar updatedAt ni estados financieros como presupuesto técnico. Supervisión manual obligatoria. |
+| B: incidencia persistente | Contador y próximo intento independientes del estado financiero; escalado tras presupuesto. | Incidencia de recurso desconocido, revisión por referencia/idempotencia y posterior asociación auditada. | Reintentos 5 min/1 h/24 h propuestos; suspensión sólo de la consulta automática, sin impedir webhook ni recuperación manual. |
+
+Para B se propone `PaymentFinancialIncident`: id, provider, paymentAttemptId,
+kind (`PROVIDER_NOT_FOUND`/`MISSING_PROVIDER_RESOURCE`), status
+(`OPEN`/`ESCALATED`/`RESOLVED`), attemptCount, firstSeenAt, lastSeenAt, nextRetryAt
+nullable, lastErrorCode sanitizado, version, resolvedAt, resolutionReason y referencia
+de evidencia/responsable. Fechas UTC. Unicidad `(provider,paymentAttemptId,kind)` e
+índice `(status,nextRetryAt,id)`; CAS por versión, auditoría de escalado/reapertura y
+presupuesto individual que no se consume en fallos globales. No se agregan estados
+de pago, no se altera inventario y no hay TTL de borrado. Campos/índices/esquema,
+integración de selección y cualquier automatización de avisos requieren autorización;
+no se implementaron.
+
+### Pedidos avanzados y procedimiento manual seguro
+
+PREPARING, READY_TO_SHIP, SHIPPED y DELIVERED siguen sin admitir solicitud
+administrativa automática. La confirmación de un refund remoto en esos estados
+requiere revisión; no retrocede el estado logístico ni repone stock. Una aprobación
+duplicada con pedido avanzado también puede requerir revisión por la política actual.
+
+Procedimiento propuesto: suspender nuevas operaciones del pedido, verificar cuenta,
+recurso, referencia, moneda, cobros y refunds en el proveedor, coordinar con logística
+la detención/recepción física, documentar evidencia y responsable, aprobar el importe
+y ejecutar una única operación operativa. Conciliar luego proveedor/registro local
+mediante una corrección puntual revisada. Conservar SALE e historial; registrar una
+devolución física sólo con evidencia de recepción, usando inventario transaccional.
+No cambiar el pedido artificialmente a PAID para habilitar botones. La política y
+cualquier herramienta de corrección permanecen pendientes de autorización.
+
+### Cobertura y límites
+
+`b1-financial-hardening.test.ts` agrega pruebas aisladas de estados created/null,
+integridad, webhooks simultáneos iguales/distintos, P2002/P2034 con rollback/retry,
+expiración concurrente/repetida, inventario insuficiente, pago en revisión acreditado,
+parciales acumulativos y saldo restante, importes inválidos, timeout/retry, doble clic,
+formulario obsoleto, respuesta POST demorada, auto-refund confirmado mientras se
+envía, snapshots de refunds desordenados, ausencia de webhook, correlación ambigua,
+pedidos avanzados y presentación horaria/mensajes.
+Se reutilizan las pruebas de webhook/reconciliación y recuperación tardía existentes.
+El fixture compartido modela unicidad de refund activo y rollback de auditoría;
+el fixture F14D ahora representa el acumulado previo de 1200 centavos al iniciar
+un escenario PARTIALLY_REFUNDED. Se conserva la validación de venta/stock originales.
+
+Las transacciones simuladas se serializan: las barreras prueban intercalación de
+consultas al proveedor y las guardas de los adaptadores, **no aislamiento ni locks
+reales de MongoDB**. No se afirma idempotencia efectiva de Mercado Pago con mocks.
+Los tests no demuestran descuentos/cupones nuevos, pues ese mecanismo no se modificó.
+
+El seguimiento cubre ahora APPROVED/PARTIALLY_REFUNDED/REQUIRES_REVIEW con refund
+local abierto. Persisten los límites descritos para ausencia de ID, devoluciones
+externas sin solicitud, envío inicial sin webhook y reparación de reservas. No se
+introducen transiciones logísticas ni reparaciones históricas masivas.
+
+La revisión acumulada desde edd7af9 no encontró cambios ajenos a B1 ni secretos
+expuestos. Corrigió correlación sólo por importe, regresión de estado terminal
+cuando un snapshot omite acumulado, potencial venta durante un auto-refund abierto,
+y pérdida de metadata de POST tardío. Mantiene claves persistidas, guardas CAS,
+transacciones e inventario. El análisis y los tests no sustituyen locks/índices reales.
+
+### Validaciones de esta intervención
+
+#### Suite completa Vitest
+
+`npm test -- --reporter=dot`: **63 archivos, 441 pruebas aprobadas, 0 fallidas,
+0 omitidas** en la última corrida. Base de staging: 385; primera ronda: 36 casos;
+continuación: 19 casos en `b1-refund-recovery.test.ts` y uno del comando operativo.
+Las 421 pruebas del primer cierre quedan como evidencia preliminar aceptada. Hubo fallos intermedios de fixtures/expectativas, corregidos
+y verificados nuevamente; no se cuentan corridas repetidas como casos adicionales.
+
+#### Pruebas unitarias, integración simulada y concurrencia
+
+La continuación cubre confirmación sin webhook en CREATED/SUBMITTED/revisión,
+carreras webhook/job, parciales adicionales, respuesta incierta con/sin ID,
+auto-refund enviado, falta de inventario, ausencia de POST, status remoto no
+confirmado, snapshot terminal sin acumulado y 150 refunds conocidos (100 + 50).
+La prueba del comando verifica salida 1 ante revisión sin fallo HTTP.
+
+Incluidas en Vitest, con adaptadores reales sobre fixtures en memoria. Las pruebas
+dirigidas también pasaron; las nueve F14D se repitieron después de corregir el
+acumulado inicial del escenario parcial. No se ejecutó MongoDB real o en contenedor.
+Para probar los locks/índices de MongoDB sigue siendo necesario un replica set aislado.
+
+#### Typecheck
+
+`npm run typecheck`: aprobado. El build final también completó su comprobación
+TypeScript. No se cambió la configuración de tipos.
+
+#### Lint
+
+`npm run lint`: 0 errores, 6 advertencias preexistentes por símbolos sin uso en
+verify-phase2-flow, layout de tienda, header-search, process-mercado-pago-webhook,
+checkout-actions.test y f14d-payment-flows.test. No se hicieron limpiezas ajenas al alcance.
+
+#### Build de producción
+
+`npm run build`: aprobado, Next.js 16.4.6. URI ficticia
+`mongodb://127.0.0.1:1/lauril_b1_isolated?serverSelectionTimeoutMS=500`, APP_URL local,
+Mercado Pago deshabilitado y telemetría deshabilitada en el proceso. Sin archivos
+`.env` reales ni acceso remoto; las páginas con datos permanecen dinámicas.
+Se restituye sólo el archivo next-env.d.ts regenerado por el build.
+
+#### E2E aislados
+
+`npm exec playwright test -- --config=e2e checkout-form-isolated.spec.ts --workers=1`:
+**3 aprobados, 0 fallidos**, Chromium sin servidor ni DB. No se repitieron después
+de cambios exclusivamente en pagos/admin, sin afectar el formulario de checkout.
+Los seis E2E públicos no se ejecutaron: necesitan catálogo y base de pruebas
+preparada, fuera de las conexiones permitidas de esta tarea. No se presentan como aprobados.
+
+#### Revisión del diff
+
+Revisión de reglas financieras, autorización previa a lectura pública de refunds,
+alcance y archivos; `git diff --check` sin errores. Working tree B1 intencionalmente
+modificado, sin stage, commit ni push. El directorio principal conserva sus cambios
+previos. No hay cambios de esquema ni infraestructura que aplicar.
+
+Recomendación: **el diff puede someterse a autorización de commit y preparar un
+nuevo staging controlado**, sin ejecutar commit/push/deploy en esta tarea. No hay
+fallos locales pendientes ni bloqueantes técnicos de staging identificados.
+
+| Pendiente | Clasificación | Condición de cierre |
+| --- | --- | --- |
+| Regresión real de GET/ID de refund, carreras e índices/locks MongoDB | Bloqueante de producción | Ejecutar el plan remoto mínimo en staging aislado; fixtures no lo sustituyen. |
+| Costo/plan de la nueva selección relacional con históricos | Bloqueante de producción | Medir explain y latencia; no se cambia schema para anticipar un resultado. |
+| Refund incierto sin ID, envío inicial de auto-refund sin webhook, reserva inconsistente y estados avanzados | Bloqueante de producción | Aprobar responsable/procedimiento y resolver casos financieros activos con evidencia/auditoría. La confirmación conocida con ID sí está automatizada. |
+| Refund iniciado sólo en Mercado Pago sin registro local | Bloqueante de producción mientras no exista control aprobado | Control diario de movimientos/reportes y responsable; automatización de importación futura es mejora pospuesta. |
+| Incidencias persistentes/backoff OBS-14/15 | Mejora pospuesta | Alternativa B requiere aprobación de schema. Alternativa A conserva logs y revisión manual; no demuestra ausencia de cobro. |
+| Casos históricos 404 o sin recurso con resultado financiero incierto | Bloqueante de producción si siguen sin resolver | Clasificar individualmente con evidencia; no borrar ni dar por cancelado externamente. |
+| Riesgo runtime brace-expansion/source-map-js | Bloqueante de producción pendiente de parche o aceptación fundamentada | Ver diagnóstico npm; no bloquea pruebas de staging aislado. |
+| Tooling vulnerable expuesto | Bloqueante de producción si existe exposición | Corregir o aislar; no se identificó esa exposición local. |
+| Parches restantes de tooling/Effect/uuid sin ruta explotable demostrada | Mejora pospuesta | Mantenimiento dirigido, sin downgrades/force; reevaluar al cambiar exposición. |
+| Seis E2E públicos y UX de retorno/horarios remotos | Bloqueante de producción | Ejecutar con entorno/catálogo de prueba; no repetir E2E de checkout aislado por cambios exclusivos de backend. |
+
+Archivos adicionales de esta continuación: `prisma-payment-attempt-repository.ts`
+(selección relacional), `scripts/reconcile-payments.ts` y su test (salida operativa),
+y el nuevo `tests/b1-refund-recovery.test.ts`. También se ajustan finalizador,
+contrato/gateway, adaptadores de confirmación/refund, reconciliador, fixtures y
+tests financieros ya modificados en el primer cierre. No hay cambios adicionales
+de presentación, autenticación, dependencias, esquema ni infraestructura.
+
+### Vulnerabilidades npm
+
+Auditoría npm del lockfile actual: **17 alertas, 6 high y 11 moderate**, ninguna
+critical. No se ejecutó `audit fix`, ni se modificaron package.json/package-lock.
+El HEAD B1 ya contiene Next.js/eslint-config-next 16.4.6 y Zod 4.6.7; no aparecen
+como paquetes vulnerables directos en este resultado. Esto no demuestra riesgo cero.
+
+D = directa; T = transitiva. Desarrollo es la declaración/uso, no una garantía de
+exclusión del despliegue: Prisma/@prisma/config/Effect están marcados devOptional
+en el lockfile. Source-map-js y dos ramas de brace-expansion están en el árbol
+productivo/compartido. No se ejecutó instalación ni se alteró el lockfile.
+
+| Paquete instalado | Tipo / uso | Severidad | Rango afectado informado | Parche mínimo / riesgo |
+| --- | --- | --- | --- | --- |
+| @prisma/config 6.19.3 | T; tooling devOptional | High | >=6.13.0-dev.1 por Effect | Effect 3.22.1, validar compatibilidad del padre; audit propone retroceder Prisma, no aceptado. |
+| @typescript-eslint/eslint-plugin 8.68.0 | T; dev/lint | Moderate | 6.16.0–8.72.2 | Familia 8.73.0; riesgo bajo/moderado de reglas/tipos. |
+| @typescript-eslint/parser 8.68.0 | T; dev/lint | Moderate | 6.16.0–8.72.2 | Familia 8.73.0; validar lint/TS. |
+| @typescript-eslint/type-utils 8.68.0 | T; dev/lint | Moderate | 6.16.0–8.72.2 | Familia 8.73.0. |
+| @typescript-eslint/typescript-estree 8.68.0 | T; dev/lint | Moderate | 6.16.0–8.72.2 | 8.73.0 depende de minimatch ^11.0.1; validado en metadata npm. |
+| @typescript-eslint/utils 8.68.0 | T; dev/lint | Moderate | 6.16.0–8.72.2 | Familia 8.73.0. |
+| @vitest/mocker 4.1.11 | T; dev/test | Moderate | <=4.1.11 | Vitest/mocker 4.1.12; parche, validar mocks. |
+| brace-expansion 1.1.18 / 2.1.4 / 5.0.9 | T; prod/archiver y dev/lint | High | <=1.1.20; 2.0.0–2.1.6; 4.0.0–5.0.11 | 1.1.21 / 2.1.7 / 5.0.12 en cada rama; parches, validar glob/exportación. |
+| Effect 3.21.0 | T; Prisma devOptional | High | <=3.22.0 | 3.22.1; validar CLI/config, el padre puede fijar versión. |
+| ExcelJS 4.4.0 | D; ejecución administrativa | Moderate | >=3.5.0 por uuid | Sin actualización compatible verificada que resuelva uuid; no degradar a 3.4.0. |
+| minimatch 10.2.6 | T; dev/lint | Moderate | >=7.0.0 <11.0.1 | 11.0.1 mediante familia typescript-eslint 8.73.0; evitar override mayor aislado. |
+| Prisma 6.19.3 | D dev declarada; devOptional instalado | High | >=6.13.0-dev.1 por Effect | Resolver Effect con padre compatible o parche transitivo validado; no retroceder a 6.12.0 a ciegas. |
+| source-map-js 1.2.1 | T; Next/PostCSS/Tailwind, compartida | High | >=1.0.0 <1.2.2 | 1.2.2; parche, validar build. |
+| typescript-eslint 8.68.0 | T; dev/lint | Moderate | <=8.72.2 | 8.73.0, mínima familia estable verificada tras el rango. |
+| uuid 8.3.2 | T; ejecución vía ExcelJS | Moderate | <11.1.1 | 11.1.1 corrige, pero cambia major/API; no forzar bajo ExcelJS sin validación específica. |
+| Vite 8.2.2 | T; dev/test | High | Advisories >=8.2.0 <=8.2.3 | 8.2.4; el rango agregado de audit muestra hasta 8.2.2, se usa el rango conservador de los advisories. |
+| Vitest 4.1.11 | D; dev/test | Moderate | 2.1.0-beta.1–4.1.11 | 4.1.12, junto al Vite corregido compatible. |
+
+Aplicabilidad y decisión comercial:
+
+- Vite/mocker: requieren servidor/herramientas expuestos o rutas de desarrollo
+  afectadas. La app se construye/inicia con Next y Vitest corre en modo run. No
+  se demostró esa exposición en la configuración local. **Bloqueante de producción
+  si se expone tooling vulnerable**; actualizar antes de uso compartido. Sin esa
+  exposición, mantenimiento pospuesto separado del cierre de pagos.
+- Lint/minimatch/brace: patrones maliciosos pueden agotar CPU/stack. No se encontró
+  una entrada pública de glob; ExcelJS administra imports XLSX y exportación, sin
+  glob enviado por cliente en las rutas inspeccionadas. La rama de ejecución de
+  brace-expansion debe parchearse o contar con evaluación/aceptación explícita del
+  riesgo antes de apertura comercial: **bloqueante de producción pendiente**.
+- Source-map-js: necesita procesar offsets de mapas hostiles; no se identificó un
+  endpoint público para subir source maps. Está presente en el árbol de ejecución:
+  parche 1.2.2 o aceptación fundamentada antes de apertura: **bloqueante de producción
+  pendiente**, no de staging aislado.
+- Effect: requiere Schema.TemplateLiteral con entradas explotables; la aplicación
+  no usa esa API, llega por configuración Prisma. No se demostró entrada pública.
+  No tratar devOptional como ausencia garantizada. Mantenimiento pospuesto con
+  validación del CLI y de despliegue; nunca aceptar el downgrade sugerido sin estudio.
+- uuid: requiere v3/v5/v6 con buffer externo. El antecedente de ExcelJS es v4 y no
+  se encontró uso vulnerable en el código de aplicación. No bloquea por sí solo
+  staging/apertura bajo esa configuración; mejora pospuesta con seguimiento upstream.
+
+Los parches indicados se consultaron con npm view (sólo metadata); versiones y
+árbol instalado quedan en tmp/b1-hardening-validation. Ninguna alerta prueba por
+sí sola ejecución remota en la tienda; las prioridades anteriores distinguen
+presencia, alcanzabilidad e incertidumbre y no declaran riesgo cero.
+
+Los conteos agrupan paquetes afectados, no 17 vulnerabilidades independientes
+demostradas en rutas públicas. El árbol instalado se consultó con `npm ls --all
+--json`; resultados de auditoría y validaciones se conservan localmente en
+`tmp/b1-hardening-validation/`, ignorado por Git.
+
+### Regresión propuesta para staging
+
+Después de autorización separada, desplegar el diff revisado sólo en staging y:
+
+1. Repetir MP-01 a MP-05 con cuentas y productos de prueba, incluidas ambas
+   resoluciones de expiración/acreditación y callbacks simultáneos reales.
+2. MP-06: created/null sin transacciones sigue PENDING; referencia/importe
+   inconsistentes requieren revisión; 404 mantiene datos; auth/503 detienen lote.
+   Verificar avance del checkpoint y atención operativa de skips/errores.
+3. MP-07/08: varios parciales y último parcial que completa el total, FULL del
+   saldo restante, doble clic y reenvío del formulario tras confirmación. Comparar
+   original = reembolsado + saldo y confirmar registros locales sin modificar SALE.
+4. Simular POST demorado/timeout y webhook adelantado/perdido: misma operación/key,
+   acumulado no decreciente, confirmación sin degradación y escalado cuando corresponda.
+5. Comprobar índices únicos/parciales y carreras en MongoDB de pruebas, con una sola
+   SALE y liberación por pedido, sin usar staging/producción desde esta tarea.
+6. Comprobar mensajes/horarios desde servidor UTC y navegador con otra zona;
+   capturar retorno automático/manual y tiempos reales del simulador, sin modificar
+   parámetros para forzarlo. Ejecutar los seis E2E públicos con catálogo aislado.
+
+Plan remoto mínimo de esta continuación: confirmar un FULL y varios PARTIAL conocidos
+sin entregar webhook; repetir con webhook concurrente, POST incierto con/sin ID y
+auto-refund de pedido expirado. Verificar cero POST desde el job, una sola operación,
+acumulado/saldo correctos, SALE e inventario intactos, revisión/exit 1 cuando falta
+correlación y posterior recuperación con evidencia. Medir consulta relacional y
+checkpoint entre corridas; comprobar que históricos sin refund abierto no generan GET.
+
+No se recomienda declarar cierre productivo basándose sólo en MP-01 a MP-08.

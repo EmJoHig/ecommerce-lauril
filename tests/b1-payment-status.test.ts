@@ -14,7 +14,7 @@ import { paymentStatusLabel } from "@/modules/payments/presentation/payment-pres
 import { authoritative, creationResponse, customerId, now, orderId, paymentRaceFixture, webhookInput } from "./helpers/payment-race-fixture";
 
 const ui = vi.hoisted(() => ({
-  customer: vi.fn(), findPublic: vi.fn(), list: vi.fn(), requireAdmin: vi.fn(), findAdmin: vi.fn(), history: vi.fn(),
+  customer: vi.fn(), findPublic: vi.fn(), list: vi.fn(), requireAdmin: vi.fn(), findAdmin: vi.fn(), history: vi.fn(), refundStatus: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({ notFound: () => { throw new NotFoundError("not found"); } }));
 vi.mock("next/link", () => ({ default: "a" }));
@@ -26,6 +26,7 @@ vi.mock("@/modules/orders/presentation/guest-order-cookie", () => ({ getGuestOrd
 vi.mock("@/modules/payments/infrastructure/payment-composition", () => ({
   getPaymentAttemptRepository: () => ({ listByOrderId: ui.list }), isMercadoPagoCheckoutAvailable: () => true,
   getAdminPaymentHistory: ui.history, getAdminPaymentRefundSummary: () => null,
+  getPaymentRefundStatus: ui.refundStatus,
 }));
 vi.mock("@/modules/payments/presentation/payment-actions", () => ({ startPaymentCheckoutAction: async () => {} }));
 vi.mock("@/modules/auth/presentation/session", () => ({ requireAdmin: ui.requireAdmin }));
@@ -128,7 +129,8 @@ it("reserva expirada impide continuar; acreditación tras liberación solicita u
   expect(await f.webhook.execute(webhookInput("late"))).toMatchObject({ kind: "requires_review", reasonCode: "late_payment_refund_submitted" });
   await f.webhook.execute(webhookInput("late"));
   expect(f.gateway.refundOrder).toHaveBeenCalledTimes(1);
-  f.gateway.getPaymentState.mockResolvedValue(authoritative({ providerStatus: "refunded", providerStatusDetail: "refunded", refundedAmountInCents: 4600n }));
+  f.gateway.getPaymentState.mockResolvedValue(authoritative({ providerStatus: "refunded", providerStatusDetail: "refunded", refundedAmountInCents: 4600n,
+    refunds: [{ providerRefundId: "refund-1", amountInCents: 4600n, status: "processed" }] }));
   await f.webhook.execute(webhookInput("late-refund"));
   expect(f.client.paymentRefund.rows[0]?.status).toBe("CONFIRMED");
   expect(f.attempt.status).toBe("REFUNDED");
@@ -208,6 +210,7 @@ it("detalle cliente autoriza antes de leer pagos; pedidos ajenos o sin acceso no
     await expect(Page({ params: Promise.resolve({ number: "10022" }), searchParams: Promise.resolve({ payment_return: "success" }) })).rejects.toThrow();
     expect(ui.findPublic).toHaveBeenLastCalledWith("10022", { customerId: customer?.id ?? null, guestTokenHash: null });
     expect(ui.list).not.toHaveBeenCalled();
+    expect(ui.refundStatus).not.toHaveBeenCalled();
   }
 });
 

@@ -17,6 +17,12 @@ export function getPaymentAttemptRepository(): PrismaPaymentAttemptRepository {
   return new PrismaPaymentAttemptRepository(getPrisma());
 }
 
+// Called only after the presentation has authorized access to the order.
+export async function getPaymentRefundStatus(paymentAttemptId: string) {
+  const refunds = await new PrismaPaymentRefundRepository(getPrisma()).listByAttemptId(paymentAttemptId);
+  return refunds.at(-1)?.status ?? null;
+}
+
 export async function getAdminPaymentHistory(orderId: string) {
   const prisma = getPrisma();
   const attempts = await new PrismaPaymentAttemptRepository(prisma).listByOrderId(orderId);

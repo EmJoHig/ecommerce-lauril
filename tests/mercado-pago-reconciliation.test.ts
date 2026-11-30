@@ -167,10 +167,10 @@ describe("Mercado Pago reconciliation", () => {
     f.gateway.refundOrder.mockResolvedValue({ providerRefundId: "refund-1", providerStatus: "processed" });
     expect(await run()).toMatchObject({ requiresReview: 1 });
     const refund = f.client.paymentRefund.rows[0]!;
-    expect(refund).toMatchObject({ kind: "FULL", status: "SUBMITTED", amountInCents: 4600n });
-    expect(f.gateway.refundOrder).toHaveBeenCalledWith(expect.objectContaining({ idempotencyKey: refund.idempotencyKey }));
+    expect(refund).toMatchObject({ kind: "FULL", status: "CREATED", amountInCents: 4600n });
     expect(await run()).toMatchObject({ scanned: 0 });
-    expect(f.gateway.refundOrder).toHaveBeenCalledTimes(1);
+    expect(f.client.paymentRefund.rows).toHaveLength(1);
+    expect(f.gateway.refundOrder).not.toHaveBeenCalled();
     expect(f.order.status).toBe("CANCELLED");
     expect(f.sales).toHaveLength(0);
     expect(f.inventory).toMatchObject({ stockOnHand: 100, stockReserved: 0 });
@@ -182,9 +182,10 @@ describe("Mercado Pago reconciliation", () => {
     f.gateway.refundOrder.mockRejectedValue(new PaymentGatewayError(code, "safe test"));
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
-      expect(await run()).toMatchObject(code === "TIMEOUT" ? { failed: 1, status: "partial" } : { requiresReview: 1 });
+      expect(await run()).toMatchObject({ requiresReview: 1 });
       expect(f.attempt.status).toBe("REQUIRES_REVIEW");
-      expect(f.client.paymentRefund.rows[0]!.status).toBe(code === "TIMEOUT" ? "CREATED" : "REQUIRES_REVIEW");
+      expect(f.client.paymentRefund.rows[0]!.status).toBe("CREATED");
+      expect(f.gateway.refundOrder).not.toHaveBeenCalled();
       expect(f.sales).toHaveLength(0);
     } finally { warn.mockRestore(); }
   });
@@ -318,6 +319,14 @@ describe("Mercado Pago reconciliation", () => {
     const { f, run } = await fixture();
     const before = structuredClone(f.attempt);
     f.gateway.getPaymentState.mockRejectedValue(new PaymentGatewayError(code, "test provider error"));
+    if (code === "UNAVAILABLE") {
+      await expect(run()).rejects.toMatchObject({ code });
+      expect(f.attempt).toEqual(before);
+      expect(f.client.paymentReconciliationCheckpoint.rows[0]!.cursorId).toBeNull();
+      await expect(run()).rejects.toMatchObject({ code });
+      expect(f.gateway.getPaymentState).toHaveBeenCalledTimes(2);
+      return;
+    }
     expect(await run()).toMatchObject({ failed: 1, status: "partial" });
     expect(f.attempt).toEqual(before);
     expect(await run()).toMatchObject({ failed: 1, status: "partial" });
@@ -366,7 +375,7 @@ describe("Mercado Pago reconciliation", () => {
       expect(f.order).toMatchObject({ status: "CANCELLED", reservationReleasedAt: runAt });
       expect(f.inventory).toMatchObject({ stockOnHand: 100, stockReserved: 3 });
       expect(await run()).toMatchObject({ requiresReview: 1 });
-      expect(f.gateway.refundOrder).toHaveBeenCalledOnce();
+      expect(f.gateway.refundOrder).not.toHaveBeenCalled();
       expect(f.sales).toHaveLength(0);
       expect(f.order.status).toBe("CANCELLED");
       expect(f.inventory).toMatchObject({ stockOnHand: 100, stockReserved: 3 });

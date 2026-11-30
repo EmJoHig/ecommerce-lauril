@@ -1,4 +1,11 @@
 import type { PaymentAttempt, PaymentAttemptStatus } from "../domain/payment";
+import type { PaymentRefundStatus } from "../domain/payment-refund";
+
+export function paymentRefundStatusMessage(status: PaymentRefundStatus | null): string | null {
+  if (status === "CREATED" || status === "SUBMITTED") return "Reembolso solicitado. Esperamos la confirmación de Mercado Pago.";
+  if (status === "REQUIRES_REVIEW") return "Estamos revisando el reembolso. Contactanos si necesitás ayuda.";
+  return null;
+}
 
 const labels: Record<PaymentAttemptStatus, string> = {
   CREATED: "Pago iniciado", PENDING: "Pago pendiente", APPROVED: "Pago aprobado",
@@ -24,5 +31,7 @@ export function paymentStatusMessage(attempt: PaymentAttempt | null): string {
   if (attempt?.status === "REQUIRES_REVIEW") return "Estamos revisando el pago. No inicies otro pago; contactanos si necesitás ayuda.";
   if (attempt?.status === "REJECTED") return "Mercado Pago rechazó el pago. Podés volver a intentarlo si la reserva sigue vigente.";
   if (attempt?.status === "APPROVED") return "Mercado Pago confirmó la acreditación del pago.";
+  if (attempt?.status === "REFUNDED") return "Mercado Pago confirmó el reembolso total. El plazo de acreditación depende del medio de pago.";
+  if (attempt?.status === "PARTIALLY_REFUNDED") return "Mercado Pago confirmó un reembolso parcial. El resto del importe permanece cobrado.";
   return paymentStatusLabel(attempt);
 }
