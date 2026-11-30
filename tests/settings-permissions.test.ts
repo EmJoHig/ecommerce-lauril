@@ -36,6 +36,15 @@ const formData = new FormData();
 for (const field of ["storeName", "publicEmail", "phone", "whatsapp", "businessAddress", "instagramUrl", "facebookUrl", "publicDescription"]) {
   formData.set(field, field === "publicEmail" ? "hola@example.com" : "Lauril");
 }
+for (const [field, value] of Object.entries({
+  sellerName: "Comercio de prueba",
+  sellerCuit: "30-12345678-0",
+  sellerFiscalAddress: "Calle Ficticia 123, La Plata, Buenos Aires",
+  fiscalDataUrl: "https://www.arca.gob.ar/960/",
+  fiscalDataLogoUrl: "https://www.arca.gob.ar/logo.png",
+})) {
+  formData.set(field, value);
+}
 
 describe("StoreSettings RBAC", () => {
   beforeEach(() => {

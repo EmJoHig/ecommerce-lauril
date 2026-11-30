@@ -408,9 +408,9 @@ describe("Mercado Pago reconciliation", () => {
     const { f, run, newReconciler, log } = await fixture();
     const original = structuredClone(f.attempt);
     missingResourceCandidates(f, 100);
-    f.client.paymentAttempt.rows.push({ ...original, id: "later" });
+    f.client.paymentAttempt.rows.push({ ...original, id: "later", providerResourceId: null, checkoutUrl: null });
     await run();
-    // Exercise the existing snapshot writer: no artificial timestamp writes.
+    // Associate the initial snapshot: an already associated resource cannot be overwritten.
     await f.attempts.updateSnapshot({ ...original, id: "later", status: "PENDING" });
     const later = new Date(runAt.getTime() + 10 * 60_000);
     log.mockClear();

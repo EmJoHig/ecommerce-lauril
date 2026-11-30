@@ -125,3 +125,68 @@ Resultado local: diez pruebas aprobadas; `npm run typecheck`, `npm run build`
 y `git diff --check` satisfactorios. El primer typecheck detectó fixtures con un
 campo nullable; se corrigieron y se repitieron las comprobaciones afectadas.
 No se ejecutaron la suite completa ni lint global. No se hizo push, PR ni deploy.
+
+## Verificación de cierre anterior al push controlado
+
+Sobre `324457cd79b62f2694592f1ed857a47c59cb94ee`, por autorización expresa:
+
+- Suite Vitest completa final: 385 pruebas, 384 aprobadas, una fallida y ninguna
+  omitida. Las 48 de reconciliación y las diez específicas de B1 pasan.
+- La primera corrida encontró además un fixture de reconciliación incompatible
+  con el nuevo guard de snapshots. Se corrigió para asociar un recurso inicialmente
+  ausente, conservando la prueba de avance del cursor; no cambió lógica productiva.
+- El fallo restante, `settings.write permite guardar desde la Server Action`, es
+  preexistente: el formulario del test omite los campos fiscales exigidos. Test y
+  acción no cambian en este commit; también falla en la comparación acotada con el
+  repositorio de pagos anterior. Se deja fuera del alcance de FIX-04/05/06.
+- Pruebas adicionales: Node backup 15/15 y Chromium formulario aislado 3/3.
+  Total de casos distintos ejecutados: 403; resultado final 402 aprobados y un fallo.
+  Los seis E2E públicos no se ejecutaron: requieren una base local de pruebas
+  preparada y catálogo disponible, no provisionados para esta verificación.
+- Typecheck posterior al ajuste y `git diff --check` satisfactorios. No se repitió
+  build ni se ejecutó lint. Se retiraron los archivos temporales de comparación.
+
+La persistencia se simuló; las transacciones del fixture se serializan y no prueban
+el aislamiento real de MongoDB ni la presencia de índices en el entorno remoto.
+El comportamiento del checkout alojado al coincidir continuación y reintento
+automático, y la idempotencia efectiva del proveedor, requieren pruebas posteriores
+con Mercado Pago de prueba. No hubo acceso a Atlas, VPS, staging ni producción,
+ni recuperación histórica, cobros, push, PR, merge o deploy.
+
+## Cierre local y pendientes operativos
+
+Por autorización posterior se completó el fixture fiscal de
+`settings-permissions.test.ts` con datos ficticios. Se conservaron las aserciones
+de permisos y las validaciones funcionales, sin modificar código productivo.
+Resultado final: Vitest completo, 61 archivos y 385 pruebas aprobadas, cero fallidas
+y cero omitidas; incluye las 48 de reconciliación y las diez específicas de B1.
+El fixture de reconciliación sigue probando asociación inicial, avance de timestamp,
+diferimiento al siguiente ciclo y una única venta. Typecheck y `git diff --check`
+satisfactorios. No se repitieron build, backup ni E2E aislados: sólo cambiaron tests
+y este informe. Los resultados previos de backup (15/15) y E2E aislados (3/3)
+se conservan como evidencia anterior, no como nuevas ejecuciones.
+
+Pendientes para intervenciones posteriores autorizadas:
+
+- Mercado Pago de prueba: comprobar continuación sobre la misma orden junto al
+  reintento automático, respuestas demoradas y eventos fuera de orden.
+- MongoDB de prueba: comprobar concurrencia e idempotencia reales, aislamiento
+  transaccional y presencia/efectividad de índices únicos y parciales.
+- Validar expiración, ambas resoluciones de la carrera con acreditación tardía,
+  auto-reembolsos y seguimiento de solicitudes fallidas o inciertas.
+- Aprobar antes de la apertura comercial el procedimiento operativo de refunds
+  de pedidos `PREPARING/READY_TO_SHIP/SHIPPED/DELIVERED`: comprobar el pago y
+  refunds previos, coordinar logística, registrar evidencia y conciliar manualmente.
+  No retroceder estados artificialmente ni reponer stock sin devolución física.
+- Recuperación histórica: pendiente de autorización individual y del procedimiento
+  transaccional descrito arriba; no ejecutar actualizaciones masivas ni crear otra
+  orden externa.
+- Los seis E2E públicos siguen pendientes, no ejecutados y no contabilizados como
+  aprobados; requieren un entorno de pruebas adecuado.
+
+El alcance del cierre sólo autoriza commit local y push normal de
+`codex/b1-integration`, condicionados a validaciones y revisión del diff respecto
+de `c3f9ef1819e6c7ecd0bdeec5d2aa36308336a94f` satisfactorias. No autoriza PR,
+merge, deploy, acceso a VPS/Atlas, cambios en staging/producción, cobros, refunds
+ni recuperación histórica. El despliegue queda para preparación posterior por la
+dirección técnica y ejecución manual del propietario.
