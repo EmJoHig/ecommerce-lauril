@@ -143,6 +143,28 @@ describe("checkout", () => {
     expect(repository.saved).toBeNull();
   });
 
+  it("rechaza destinos incompatibles y fuera de cobertura sin pedidos ni reservas", async () => {
+    for (const saved of [false, true]) {
+      for (const city of ["La Plata", "CABA"]) {
+        const { checkout, repository } = service();
+        repository.method = shipping({ code: "ENVIO_BERISSO", costInCents: 350000n });
+        const input = customerInput();
+        const addresses = await repository.listCustomerAddresses(ids.customer);
+        vi.spyOn(repository, "listCustomerAddresses").mockResolvedValue(addresses.map((address) => ({ ...address, city })));
+        const run = vi.spyOn(repository, "run");
+        await expect(checkout.confirm({
+          ...input,
+          ...(saved ? { savedAddressId: ids.address, newAddress: null } : { newAddress: { ...input.newAddress, city } }),
+        }, now)).rejects.toThrow("no corresponde a la localidad");
+        expect(run).toHaveBeenCalledOnce();
+        expect(repository.saved).toBeNull();
+        expect(repository.reserved).toBe(1);
+        expect(repository.converted).toBe(false);
+        expect(repository.cart.status).toBe("ACTIVE");
+      }
+    }
+  });
+
   it("es idempotente para la misma clave", async () => {
     const { checkout, repository } = service();
     const first = await checkout.confirm(customerInput(), now);

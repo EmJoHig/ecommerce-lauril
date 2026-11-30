@@ -27,6 +27,7 @@ vi.mock("@/modules/orders/presentation/guest-order-cookie", () => ({ setGuestOrd
 
 import { confirmCheckoutAction } from "@/modules/orders/presentation/checkout-actions";
 import { initialCheckoutActionState } from "@/modules/orders/presentation/checkout-action-state";
+import { ValidationError } from "@/shared/domain/errors";
 
 const shippingMethodId = "10000000-0000-4000-8000-000000000007";
 const checkoutKey = "A".repeat(43);
@@ -36,6 +37,19 @@ describe("confirmCheckoutAction", () => {
     vi.clearAllMocks();
     mocks.getCurrentCustomer.mockResolvedValue(null);
     mocks.redirect.mockImplementation(() => { throw new Error("NEXT_REDIRECT"); });
+  });
+
+  it("devuelve el error de entrega y todos los valores para corregir la dirección", async () => {
+    mocks.getCurrentCustomer.mockResolvedValue({ id: "10000000-0000-4000-8000-000000000002" });
+    mocks.headers.mockResolvedValue(new Headers());
+    mocks.confirm.mockRejectedValue(new ValidationError("La modalidad de entrega no corresponde a la localidad y provincia indicadas."));
+    const submitted = form({ city: "La Plata" });
+    const result = await confirmCheckoutAction(initialCheckoutActionState, submitted);
+    expect(result).toMatchObject({ status: "error", message: "La modalidad de entrega no corresponde a la localidad y provincia indicadas." });
+    const { checkoutKey: _checkoutKey, ...values } = Object.fromEntries(submitted);
+    expect(result.values).toEqual(values);
+    expect(mocks.redirect).not.toHaveBeenCalled();
+    expect(mocks.revalidatePath).not.toHaveBeenCalled();
   });
 
   it("rechaza invocación invitada aunque tenga cookie y datos de comprador", async () => {

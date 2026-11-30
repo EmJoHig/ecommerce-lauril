@@ -27,7 +27,7 @@ export type CartDrawerView = Readonly<{
   }>>;
 }>;
 
-export function CartDrawer({ cart }: { cart: CartDrawerView }) {
+export function CartDrawer({ cart, deliveryOptions }: { cart: CartDrawerView; deliveryOptions: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const [bump, setBump] = useState(false);
   const titleId = useId();
@@ -154,17 +154,7 @@ export function CartDrawer({ cart }: { cart: CartDrawerView }) {
                   ))}
                 </div>
 
-                <details className="shipping-estimator">
-                  <summary>Calculá el costo de envío <span aria-hidden="true">+</span></summary>
-                  <div>
-                    <label htmlFor="drawer-postcode">Código postal</label>
-                    <div className="shipping-estimator__form">
-                      <input disabled id="drawer-postcode" inputMode="numeric" placeholder="Ej. 1425" type="text" />
-                      <button className="button button--primary" disabled type="button">Calcular</button>
-                    </div>
-                    <p>La cotización por código postal todavía no está disponible. Podrás elegir los métodos habilitados al iniciar la compra.</p>
-                  </div>
-                </details>
+                {deliveryOptions}
               </div>
 
               <footer className="cart-drawer__footer">

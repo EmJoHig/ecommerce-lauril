@@ -9,10 +9,11 @@ import { ProductImage } from "@/shared/presentation/product-image";
 
 type VariantView = { id: string; sku: string; name: string; price: string; regularPrice: string | null; availableStock: number; isDefault: boolean };
 
-export function ProductDetail({ name, images, variants }: Readonly<{
+export function ProductDetail({ name, images, variants, deliveryOptions }: Readonly<{
   name: string;
   images: ReadonlyArray<{ id: string; url: string; altText: string }>;
   variants: ReadonlyArray<VariantView>;
+  deliveryOptions?: React.ReactNode;
 }>) {
   const [variantId, setVariantId] = useState(variants.find((variant) => variant.isDefault && variant.availableStock > 0)?.id
     ?? variants.find((variant) => variant.availableStock > 0)?.id ?? variants[0]?.id);
@@ -47,6 +48,7 @@ export function ProductDetail({ name, images, variants }: Readonly<{
       {state.status === "error" ? <p className="cart-feedback action-error" role="alert">{state.message}</p> : null}
       {state.status === "success" ? <p className="cart-feedback action-success" role="status">{state.message}</p> : null}
       <div className="purchase-assurances"><span>✓ Stock validado al comprar</span><span>✓ Elegís la entrega en checkout</span></div>
+      {deliveryOptions}
     </div>
   </div>;
 }

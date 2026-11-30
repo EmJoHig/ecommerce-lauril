@@ -43,7 +43,9 @@ export function CheckoutForm({
   const quote = useMemo(() => quotes.find((item) => item.methodId === methodId) ?? quotes[0], [methodId, quotes]);
 
   return (
-    <form action={action} className="checkout-layout">
+    // Remount with the returned values so React's action reset uses the submitted
+    // selection and address as defaults, matching the quote kept in state.
+    <form action={action} className="checkout-layout" key={JSON.stringify(state.values)}>
       <input name="checkoutKey" type="hidden" value={checkoutKey} />
       {state.status === "error" ? <div className="form-error checkout-error" role="alert">{state.message}</div> : null}
       <div className="checkout-sections">
@@ -72,7 +74,7 @@ export function CheckoutForm({
           )}
         </section>
 
-        {quote?.requiresAddress ? <section className="checkout-card">
+        {quotes.some((item) => item.requiresAddress) ? <section className="checkout-card" hidden={!quote?.requiresAddress}>
           <p className="eyebrow">3 · Dirección</p><h2>Datos de entrega</h2>
           {addresses.length > 0 ? <div className="address-mode">
             <label><input checked={addressMode === "saved"} name="addressMode" onChange={() => setAddressMode("saved")} type="radio" value="saved" /> Usar dirección guardada</label>

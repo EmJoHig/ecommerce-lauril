@@ -5,6 +5,24 @@ su asesor legal. No publicar hasta completar la identificación fiscal real,
 el Formulario 960/D, la configuración de entrega y las decisiones de privacidad
 indicadas abajo. Tecnoclean es solamente el punto de retiro.
 
+## Estado de validación de staging
+
+El propietario validó manualmente el commit `6ec5d5d` en staging: registro y
+login sin Resend, cuenta, carrito y checkout, tres modalidades de entrega,
+retiro gratuito, tarifas y totales, rechazo de localidad incompatible,
+visualización móvil y ausencia de efectivo al retirar.
+
+B1-FIX-02 restaura el formulario con los valores devueltos tras un error de
+checkout y conserva la dirección al alternar retiro y envío. B1-FIX-03 muestra
+en producto y carrito lateral los métodos activos admitidos por B1, mediante
+la consulta existente, sin calculadora postal ni tarifas duplicadas. Ambas
+correcciones quedan pendientes de actualización y comprobación manual en
+staging por el propietario. Mercado Pago permanece fuera de estas correcciones.
+
+Validación local de las correcciones: nueve pruebas dirigidas aprobadas
+(seis unitarias y tres de navegador aislado), typecheck y build correctos.
+Sin acceso al VPS ni a Atlas; sin envíos de correo ni pagos reales.
+
 ## Decisiones confirmadas y configuración
 
 - Marca Lauril; vendedor persona humana monotributista distinta del titular de
