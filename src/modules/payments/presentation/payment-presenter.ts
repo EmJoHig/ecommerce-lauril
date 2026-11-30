@@ -1,0 +1,28 @@
+import type { PaymentAttempt, PaymentAttemptStatus } from "../domain/payment";
+
+const labels: Record<PaymentAttemptStatus, string> = {
+  CREATED: "Pago iniciado", PENDING: "Pago pendiente", APPROVED: "Pago aprobado",
+  REJECTED: "Pago rechazado", CANCELLED: "Pago cancelado", REQUIRES_REVIEW: "Pago en revisión",
+  PARTIALLY_REFUNDED: "Pago reembolsado parcialmente", REFUNDED: "Pago reembolsado",
+};
+
+export function paymentStatusLabel(attempt: PaymentAttempt | null): string {
+  if (!attempt) return "Pago no iniciado";
+  if (attempt.status === "PENDING") {
+    if (attempt.providerStatus === "action_required" && attempt.providerStatusDetail === "waiting_retry") return "Reintento pendiente";
+    if (["pending_review_manual", "in_review"].includes(attempt.providerStatusDetail ?? "")) return "Pago en revisión";
+  }
+  return labels[attempt.status];
+}
+
+export function paymentStatusMessage(attempt: PaymentAttempt | null): string {
+  if (attempt?.status === "PENDING" && attempt.providerStatus === "action_required"
+    && attempt.providerStatusDetail === "waiting_retry") {
+    return "El último cobro no pudo completarse. Mercado Pago mantiene el pago pendiente de reintento. Si continuás, usarás el mismo pago.";
+  }
+  if (attempt?.status === "PENDING") return "El pago aún no está acreditado. Esperamos la confirmación de Mercado Pago.";
+  if (attempt?.status === "REQUIRES_REVIEW") return "Estamos revisando el pago. No inicies otro pago; contactanos si necesitás ayuda.";
+  if (attempt?.status === "REJECTED") return "Mercado Pago rechazó el pago. Podés volver a intentarlo si la reserva sigue vigente.";
+  if (attempt?.status === "APPROVED") return "Mercado Pago confirmó la acreditación del pago.";
+  return paymentStatusLabel(attempt);
+}

@@ -51,6 +51,8 @@ describe("StartPaymentCheckout", () => {
       status: "PENDING" as const,
       providerResourceId: "mp-order-1",
       checkoutUrl: "https://checkout.mercadopago.test/order-1",
+      providerStatus: "created",
+      providerStatusDetail: "created",
     };
     const context = setup({ attempt });
 

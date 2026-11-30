@@ -8,6 +8,13 @@ type PaymentRefundRow = Prisma.PaymentRefundGetPayload<object>;
 export class PrismaPaymentRefundRepository implements PaymentRefundRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
+  async listByAttemptId(paymentAttemptId: string): Promise<ReadonlyArray<PaymentRefund>> {
+    const rows = await this.prisma.paymentRefund.findMany({
+      where: { paymentAttemptId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    });
+    return rows.map(mapPaymentRefund);
+  }
+
   async acquireActive(refund: PaymentRefund): Promise<PaymentRefund> {
     const active = await this.findActiveByAttemptId(refund.paymentAttemptId);
     if (active) return active;

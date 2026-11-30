@@ -92,7 +92,10 @@ export class PrismaPaymentAttemptRepository implements PaymentAttemptRepository,
 
   async updateSnapshot(input: UpdatePaymentAttemptSnapshot): Promise<PaymentAttempt> {
     const updated = await this.prisma.paymentAttempt.updateMany({
-      where: { id: input.id, status: { in: ["CREATED", "PENDING"] } },
+      where: {
+        id: input.id, status: { in: ["CREATED", "PENDING"] },
+        OR: [{ providerResourceId: null }, { providerResourceId: { isSet: false } }],
+      },
       data: {
         status: input.status,
         providerResourceId: input.providerResourceId,

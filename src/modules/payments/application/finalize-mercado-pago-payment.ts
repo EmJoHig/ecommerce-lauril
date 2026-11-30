@@ -438,10 +438,11 @@ function classifyProviderState(external: ExternalPaymentState):
   if ((status === "processed" || status === "refunded") && detail === "refunded") return "refunded";
   if (status === "failed") return "rejected";
   if ((status === "canceled" || status === "cancelled")
-    && ["canceled", "cancelled", "cancelled_by_user", "cancelled_by_provider"].includes(detail ?? status)) return "cancelled";
+    && ["canceled", "cancelled", "expired", "cancelled_by_user", "cancelled_by_provider"].includes(detail ?? status)) return "cancelled";
   if ((status === "created" && detail === "created")
-    || (status === "processing" && ["in_process", "pending_review_manual"].includes(detail ?? ""))
-    || (status === "action_required" && ["waiting_payment", "waiting_capture"].includes(detail ?? ""))) return "pending";
+    || (status === "processing" && ["in_process", "pending_review_manual", "in_review"].includes(detail ?? ""))
+    || (status === "in_review" && detail === "in_review")
+    || (status === "action_required" && ["waiting_payment", "waiting_capture", "waiting_transfer", "pending_challenge", "waiting_retry"].includes(detail ?? ""))) return "pending";
   return "unknown";
 }
 

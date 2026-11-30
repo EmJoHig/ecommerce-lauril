@@ -4,6 +4,7 @@ import type { PaymentOrderReader } from "@/modules/orders/application/order-repo
 import type { PaymentAttemptRepository } from "./payment-attempt-repository";
 import type { PaymentGateway } from "./payment-gateway";
 import { secureCheckoutUrl } from "./payment-redirect";
+import { canContinuePayment } from "./payment-checkout-policy";
 
 export type StartPaymentCheckoutResult = Readonly<{
   attemptId: string;
@@ -45,6 +46,9 @@ export class StartPaymentCheckout {
     });
     if (attempt.amountInCents !== order.totalInCents || attempt.currency !== order.currency) {
       throw new ConflictError("El intento activo no coincide con el total vigente del pedido.");
+    }
+    if (!canContinuePayment(attempt)) {
+      throw new ConflictError("El intento de pago no permite continuar el checkout.");
     }
     if (attempt.checkoutUrl && attempt.providerResourceId) {
       return { attemptId: attempt.id, checkoutUrl: secureCheckoutUrl(attempt.checkoutUrl), reused: true };

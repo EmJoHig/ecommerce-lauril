@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { requireAdmin } from "@/modules/auth/presentation/session";
 import { getOrderAdminService } from "@/modules/orders/infrastructure/order-composition";
 import { OrderNoteForm, OrderRefundForms, OrderTransitionForm } from "@/modules/orders/presentation/order-admin-forms";
-import { getAdminPaymentRefundSummary } from "@/modules/payments/infrastructure/payment-composition";
+import { getAdminPaymentHistory, getAdminPaymentRefundSummary } from "@/modules/payments/infrastructure/payment-composition";
+import { AdminPaymentHistory } from "@/modules/payments/presentation/admin-payment-history";
 import { orderStatusClass, orderStatusLabel, transitionLabel } from "@/modules/orders/presentation/order-presenter";
 import { NotFoundError } from "@/shared/domain/errors";
 import { formatMoney } from "@/shared/domain/money";
@@ -16,6 +17,7 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
   try { order = await getOrderAdminService().find((await params).id); }
   catch (error) { if (error instanceof NotFoundError) notFound(); throw error; }
   const canWrite = admin.permissions.includes("orders.write");
+  const paymentHistory = await getAdminPaymentHistory(order.id);
   const refundSummary = canWrite ? await getAdminPaymentRefundSummary(order.id) : null;
   const pickup = order.shippingMethodType === "PICKUP";
   return <>
@@ -29,7 +31,8 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
       <section className="admin-panel form-section"><h2>Productos</h2>{order.items.map((item) => <div className="order-line" key={item.id}><span><strong>{item.productId ? <Link href={`/admin/productos/${item.productId}`}>{item.productName}</Link> : item.productName}</strong><small>{item.variantName} · SKU {item.sku}</small><small>{formatMoney(item.unitPriceInCents)} × {item.quantity} · <Link href={`/admin/stock/movimientos?buscar=${encodeURIComponent(item.sku)}`}>movimientos</Link></small></span><strong>{formatMoney(item.subtotalInCents)}</strong></div>)}</section>
       <aside className="admin-panel form-section"><h2>Totales</h2><dl className="order-totals"><div><dt>Subtotal</dt><dd>{formatMoney(order.itemsSubtotalInCents)}</dd></div><div><dt>Descuentos</dt><dd>{formatMoney(order.discountAmountInCents)}</dd></div><div><dt>Envío</dt><dd>{formatMoney(order.shippingAmountInCents)}</dd></div><div><dt>Total</dt><dd><strong>{formatMoney(order.totalInCents)}</strong></dd></div></dl></aside>
     </div>
-    {canWrite ? <section className="admin-panel form-section order-operations"><h2>Operación</h2>{order.allowedTransitions.length === 0 ? <p>No hay transiciones administrativas disponibles para este estado.</p> : order.allowedTransitions.map((status) => <OrderTransitionForm critical={status === "CANCELLED"} key={status} label={transitionLabel(status, pickup)} orderId={order.id} toStatus={status} />)}<p className="form-help">El estado Pagado está reservado para la futura integración de pagos y no puede asignarse desde este panel.</p></section> : null}
+    <AdminPaymentHistory history={paymentHistory} orderNumber={order.number} />
+    {canWrite ? <section className="admin-panel form-section order-operations"><h2>Operación</h2>{order.allowedTransitions.length === 0 ? <p>No hay transiciones administrativas disponibles para este estado.</p> : order.allowedTransitions.map((status) => <OrderTransitionForm critical={status === "CANCELLED"} key={status} label={transitionLabel(status, pickup)} orderId={order.id} toStatus={status} />)}<p className="form-help">El estado Pagado se confirma mediante Mercado Pago y no puede asignarse manualmente desde el panel.</p></section> : null}
     {refundSummary ? <section className="admin-panel form-section order-operations"><h2>Reembolsos de Mercado Pago</h2><OrderRefundForms orderId={order.id} remainingInCents={refundSummary.amountInCents - refundSummary.refundedAmountInCents} /><p className="form-help">La confirmación definitiva llega desde Mercado Pago. Un reembolso no repone stock automáticamente.</p></section> : null}
     <div className="admin-grid order-admin-bottom"><section className="admin-panel form-section"><h2>Historial</h2><ol className="order-timeline">{order.history.map((entry) => <li key={entry.id}><span className={`status-badge status-badge--${orderStatusClass(entry.toStatus)}`}>{orderStatusLabel(entry.toStatus)}</span><div><strong>{entry.fromStatus ? `${orderStatusLabel(entry.fromStatus)} → ${orderStatusLabel(entry.toStatus)}` : orderStatusLabel(entry.toStatus)}</strong><p>{entry.reason}</p><small>{entry.createdAt.toLocaleString("es-AR")} · {entry.actorName ? `${entry.actorName} (${entry.actorEmail})` : "Sistema"}</small></div></li>)}</ol></section><section className="admin-panel form-section"><h2>Notas internas</h2>{canWrite ? <OrderNoteForm orderId={order.id} /> : null}<div className="order-notes">{order.notes.length === 0 ? <p className="form-help">Todavía no hay notas internas.</p> : order.notes.map((note) => <article key={note.id}><p>{note.content}</p><small>{note.actorName} · {note.createdAt.toLocaleString("es-AR")}</small></article>)}</div></section></div>
   </>;
