@@ -305,6 +305,15 @@ local con MongoDB y proveedor simulado, nunca aprobación de REG-03 ni de stagin
 Ficha, riesgos, niveles y siguiente autorización:
 [GOAL-B1-02](B1-PAYMENT-STATUS.md#goal-b1-02--recuperación-financiera-reg-03).
 
+Preparación de integración externa: consultar
+[configuración y decisión pendiente](B1-PAYMENT-STATUS.md#preparación-externa-configuración-y-decisión-pendiente--30112026).
+El runner aprobado NO tiene modo externo. No basta cambiar baseUrl o inyectar un
+token: hacen falta aislamiento de notificaciones, creación de checkout real con
+cuenta de prueba y conservación de la identidad/DB ante resultados inciertos.
+La comprobación actual del propietario se limita al panel (Credenciales y
+Configuración de Webhooks por entorno), agrupada en la ficha. No cambiar URLs,
+rotar secretos ni ejecutar comandos VPS para esta preparación.
+
 ### Ciclos y checkpoint persistente
 
 El comando normal sin argumentos crea o lee un único checkpoint con ID

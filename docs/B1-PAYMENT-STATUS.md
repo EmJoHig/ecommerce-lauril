@@ -1081,3 +1081,174 @@ exclusiva sin solapamiento de notificaciones y aprobar una operación de prueba,
 su observabilidad y procedimiento integrado. No hay comandos VPS que el propietario
 deba repetir ahora. Hasta esa decisión/evidencia, no continuar con refunds externos,
 no consumir pedidos y no cerrar el Goal ni los bloqueantes productivos anteriores.
+
+### Preparación externa: configuración y decisión pendiente — 30/11/2026
+
+El propietario aprobó el alcance local y evidencia de `63bd77a15a0f5cc2d244ffcf6141ebc37cbc0b06`.
+Se conserva ese runner y `evidence/b1-reg03-local-20261130.json` sin cambios y sin
+repetir sus pruebas. GOAL-B1-02 abierto, REG-03 pendiente, avance 3/10. Esta etapa
+autoriza preparación local y commits, no operaciones financieras ni consumo de
+pedidos; conserva todas las restricciones anteriores. El último mensaje termina
+en «Consumir los»; no se interpreta como relajación de ninguna restricción.
+
+#### Configuración comprobada frente a información faltante
+
+| Punto | Comprobado localmente | Pendiente del propietario |
+| --- | --- | --- |
+| Integración | Checkout Pro Orders, API fija `https://api.mercadopago.com`; no Preferences | Aplicación efectiva usada por staging |
+| Selección de entorno | Se inyectan ACCESS_TOKEN y APP_URL; ENABLED es habilitación, no selector sandbox. NODE_ENV tampoco selecciona cuenta de MP | Credencial de staging obtenida del selector Prueba y cuenta de prueba correspondiente |
+| Configuración local | B1 sólo contiene .env.example y .env.backup.example; no hay .env efectivo de staging disponible | Configuración efectiva del release, no deducible de ejemplos ni dominio staging |
+| Retornos | createCheckout envía success_url/failure_url/pending_url en config.online, derivados de APP_URL | APP_URL efectivo de staging; no es la URL del webhook |
+| Notificaciones por solicitud | No envía notification_url ni otro callback de notificación particular | URLs y eventos efectivos del panel por aplicación/entorno |
+| Producción | OPERATIONS registra históricamente pagos habilitados y URL `https://tecnoclean.shop/api/payments/mercado-pago/webhook` | Vigencia y separación actual; registro histórico no es lectura del panel actual |
+| Staging | PASOS 30–37 informan prueba integrada y eventos auténticos procesados | URL/configuración de Prueba y si comparte aplicación/cuenta con producción |
+
+La documentación oficial de [credenciales Orders](https://www.mercadopago.com.ar/developers/en/docs/checkout-pro-orders/resources/credentials)
+indica que los tokens de prueba también pueden empezar por APP_USR. No aceptar
+el prefijo como prueba de sandbox ni exigir TEST como condición. La procedencia
+del selector Prueba y la identidad de aplicación/cuenta deben verificarse antes
+de cualquier POST; no copiar el token al chat, a un manifest ni a evidencia.
+
+[Notificaciones Orders](https://www.mercadopago.com.ar/developers/es/docs/checkout-pro-orders/notifications)
+documenta URL por Prueba/Producción, evento Order, simulación y monitor de envíos.
+La [creación de order](https://www.mercadopago.com.ar/developers/es/reference/online-payments/checkout-pro/create-order/post)
+consultada no ofrece un mecanismo verificado de pausa selectiva. No añadir un
+notification_url supuesto a Orders basándose en Preferences ni tratar URLs de
+retorno del navegador como redirección de webhooks.
+
+**Hallazgo:** ProcessMercadoPagoWebhook persiste PaymentEvent antes de buscar el
+intento por providerResourceId. Si no existe, devuelve unknown_provider_resource
+sin finalizar el evento (queda RECEIVED); el handler responde 200. No importa el
+pago desde external_reference ni modifica dinero/inventario por ese camino, pero
+sí escribe metadata en la base del receptor. Por eso una base local separada NO
+garantiza cero efectos en staging si las nuevas órdenes comparten su aplicación
+y le envían notificaciones. No usar este efecto secundario como técnica de prueba.
+
+#### ¿Hace falta otra aplicación?
+
+No está demostrado todavía. Decisión condicional, sin cambiar paneles existentes:
+
+- Reutilizar una aplicación/cuenta de prueba ya disponible si su configuración
+  de Prueba no entrega a staging, producción ni otros consumidores en uso y puede
+  dedicarse al ensayo sin cambiar notificaciones existentes. Una aplicación con
+  Producción en uso no exige automáticamente otra: hay que probar la separación
+  efectiva de su entorno Prueba y cuenta; nunca usar su credencial productiva.
+- Si Prueba ya entrega a staging, no reutilizar esa configuración bajo el requisito
+  de cero efectos remotos, aunque ignore el recurso nuevo. Buscar primero una
+  aplicación de prueba ociosa existente. Sólo si no existe una apta será necesaria
+  otra aplicación, creada después de decisión expresa, para aislar notificaciones
+  y credenciales sin alterar las actuales.
+- El vendedor debe ser el de prueba vinculado a la aplicación elegida; no asumir
+  que una nueva aplicación admite el vendedor anterior. El comprador de prueba
+  existente puede evaluarse para reutilización (Argentina, distinto del vendedor,
+  compatible con esa integración), sin crear cuentas preventivamente.
+- Una configuración vacía de notificaciones en una aplicación dedicada es candidata
+  para el ensayo sin receptor local; aún debe comprobarse que permite el flujo
+  de prueba. Si exige callbacks o se detectan entregas a un entorno existente,
+  detenerse. No desactivar URLs actuales, rotar secretos ni montar un capturador
+  de terceros. Un receptor exclusivamente de laboratorio requeriría diseño y
+  aprobación separados; no se presupone ni se implementa retención de webhooks.
+
+#### Adaptación mínima del runner antes de operar externamente
+
+No se habilitó modo externo: el comando aprobado sigue rechazando credenciales,
+endpoints externos y argumentos. Sin confirmar aplicación/cuenta/notificaciones
+no es seguro relajar esas guardas. No se crea otro framework ni infraestructura.
+Tras confirmar las precondiciones, adaptar el mismo flujo, no copiarlo:
+
+1. Reutilizar bootstrap Mongo propio, snapshots permitidos, candidatos acotados,
+   repositorios/finalizador y evidencia. Preparar fixture con Customer de prueba
+   para StartPaymentCheckout; el fixture local actual es guest y simula asociación
+   del recurso. El flujo externo debe crear/asociar la orden mediante el caso de
+   uso real, con URLs de retorno exclusivas del laboratorio y compatibles con MP,
+   nunca de staging/producción. No imprimir checkout URL ni datos del comprador
+   en el JSON compartible; la interacción de pago requiere canal local privado.
+2. Activación externa explícita, deshabilitada por defecto, con manifest no secreto
+   de aplicación/cuenta/entorno y aprobación por corrida; credencial sólo desde
+   entorno privado. Verificar procedencia de Prueba y respuesta/identidad del
+   proveedor, sin confiar únicamente en prefijo de token o ID de recurso.
+3. Extender el transporte con origen fijo de Mercado Pago y rutas por fase:
+   creación (máximo un POST /v1/orders), confirmación de pago (GET), solicitud
+   (máximo un POST /v1/orders/{id}/refund), reconciliación (sólo GET del recurso
+   recién creado). Sin URLs arbitrarias, redirects ni retry automático de POST.
+   Contabilizar por ruta/fase: un checkout POST y un refund POST son DOS POST
+   iniciales distintos; el criterio exige un solo refund POST y cero en seguimiento.
+4. Conservar solicitud, recurso, clave e intento en la base aislada y un diario
+   privado durable antes de enviar POST. El finally actual elimina la DB incluso
+   al fallar: no reutilizar esa política para dinero externo incierto. Preservar
+   los datos de la corrida ante timeout/ID ausente/crash, bloquear reenvíos y no
+   crear otra operación/clave al reiniciar. Limpiar sólo tras resolver y conservar
+   evidencia. Esto no requiere servidor permanente ni escritura manual de estados.
+5. No conectar el procesador de webhook a la DB del laboratorio. Con escritor
+   financiero exclusivo del runner, el POST administrativo deja SUBMITTED y los
+   GET de observación no finalizan estados: el punto intermedio local es estable
+   aunque MP ya haya confirmado. Es integración sin dependencia de recepción local,
+   no evidencia de pérdida de entrega en staging. No sustituye una validación
+   operativa allí si sigue siendo requisito de aceptación.
+
+#### Procedimiento externo mínimo propuesto — aún no ejecutable
+
+1. Aprobar identidad, separación de notificaciones, importe y modo de prueba;
+   comprobar que no hay otras escrituras/consumidores en la DB nueva del ensayo.
+2. Crear un pedido sintético nuevo por 450000 centavos ARS y una única orden
+   externa de prueba. #10031 y #10021 quedan excluidos. Registrar recurso,
+   referencia e identidad local, sin reutilizar/importar pedidos remotos.
+3. El propietario completa UNA compra con comprador/tarjeta de prueba; el runner
+   consulta hasta comprobar una acreditación íntegra y ausencia de refunds. Usar
+   límites de espera/intentos; rechazo o multiplicidad inesperada detienen el ensayo.
+4. Confirmar PAID con el finalizador real en la DB aislada y tomar baseline de
+   historial/SALE/inventario. Obtener autorización efectiva del único FULL previsto
+   antes de enviarlo; no deducirla de la aprobación de planificación/local.
+5. RequestPaymentRefund crea la solicitud con su clave y emite exactamente un
+   POST de refund. Exigir ID externo inequívoco persistido. Si falta o la respuesta
+   es incierta, detener con datos preservados/revisión, sin intentar otro POST.
+6. Consultar por GET hasta refund processed con ID/importe coincidentes. Tomar
+   evidencia conjunta de externo confirmado y local aún SUBMITTED/confirmedAt null.
+   No llamar al finalizador durante esta observación ni modificar datos a mano.
+7. Tras la gracia natural y elegibilidad del ciclo, ejecutar la reconciliación
+   acotada del runner con bloqueo de POST, nunca el comando global en staging.
+8. Verificar misma solicitud CONFIRMED, misma identidad/huella, 450000 acumulados
+   y saldo 0; log atribuible al job y cero eventos de webhook en esa DB.
+9. Verificar una única operación de refund, transición/auditoría esperadas y SALE,
+   reserva e inventario intactos. Ledger del runner cubre HTTP backend, no las
+   solicitudes del navegador ni otros consumidores; el aislamiento es precondición.
+10. Segunda corrida estable, nueva lectura autoritativa consistente y evidencia
+    sanitizada única. Si hay desacuerdo, preservar y revisar, no declarar REG-03
+    aprobado. No borrar identidades antes de cerrar la operación externa.
+
+Esto exige dos acciones humanas en el recorrido posterior: habilitar privadamente
+la credencial aprobada y completar el checkout de prueba. El resto puede ser un
+único ensayo automatizado con su JSON; no requiere SSH, reconciliador global,
+comandos repetidos en VPS, captura manual de estados ni cambios de webhook.
+
+#### Única comprobación agrupada solicitada al propietario ahora
+
+En Mercado Pago Developers → Tus integraciones → aplicación usada por staging:
+
+- **Credenciales, selector Prueba / Producción:** indicar sólo si staging utiliza
+  las de Prueba y si es la misma aplicación que producción (alias iguales/distintos,
+  sin Access Token, Public Key, Client Secret, firmas ni credenciales de cuentas).
+- **Configuración de Webhooks**, revisar ambos selectores sin Guardar/Restablecer:
+  indicar destino (staging/producción/otro/sin configurar), host/ruta sin query
+  sensible y si Order está seleccionado. No enviar secretos ni bodies de eventos.
+- **Datos/cuentas de prueba:** confirmar vendedor y comprador de prueba Argentina,
+  distintos y disponibles; responder sí/no/desconocido, sin emails ni contraseñas.
+- Indicar si ya hay otra aplicación de prueba disponible y sin consumidores activos.
+  No crear otra aún: con este único bloque se decide si es realmente necesaria.
+
+No se pide acceso al VPS. Si no se conoce qué aplicación usa staging, indicar
+«desconocido» y consultar el registro privado de configuración previamente usado,
+sin copiar su .env ni valores sensibles. No se puede concluir separación efectiva
+con el dominio de staging, las evidencias de pagos o el prefijo del token.
+
+La operación que requerirá aprobación posterior es concreta: **un pedido y checkout
+nuevos de prueba por ARS 4500, un pago de prueba y un FULL de 450000 centavos sobre
+esa misma orden**, con GET/reconciliación sólo en la DB aislada y cuenta aprobadas.
+No está autorizada ni implementada esa ejecución externa en esta revisión.
+
+Estado de esta preparación: diagnóstico y procedimiento versionados; siguiente
+paso dependiente de la respuesta agrupada anterior. No se cambiaron scripts,
+schema, dependencias ni configuraciones. Se conserva evidencia local aprobada;
+validación proporcional: revisión del diff/formato, sin repetir tests o ensayos.
+GOAL-B1-01 cerrado; GOAL-B1-02 abierto; REG-03 pendiente; bloqueantes productivos,
+REG-09 10/10 y avance 3/10 conservados.
