@@ -232,3 +232,15 @@ it("administrador exige orders.read y presenta historial de pagos separado, impo
   expect(html).not.toContain("futura integración");
   expect(html).not.toContain(f.attempt.idempotencyKey);
 });
+
+it("OBS-16: el cliente ve continuar created/null y no ve el botón durante procesamiento", async () => {
+  const { default: Page } = await import("@/app/(store)/pedido/[number]/page");
+  const f = await pendingFixture();
+  ui.customer.mockResolvedValue({ id: customerId }); ui.findPublic.mockResolvedValue(publicOrder());
+  ui.list.mockResolvedValue([{ ...f.attempt, providerStatus: "created", providerStatusDetail: null }]);
+  const html = renderToStaticMarkup(await Page({ params: Promise.resolve({ number: "10001" }), searchParams: Promise.resolve({}) }));
+  expect(html).toContain("Continuar pago en Mercado Pago"); expect(html).toContain("Podés continuar pagando");
+  ui.list.mockResolvedValue([{ ...f.attempt, providerStatus: "processing", providerStatusDetail: "in_process" }]);
+  const processing = renderToStaticMarkup(await Page({ params: Promise.resolve({ number: "10001" }), searchParams: Promise.resolve({}) }));
+  expect(processing).not.toContain('type="submit"'); expect(processing).toContain("Esperamos la confirmación");
+});

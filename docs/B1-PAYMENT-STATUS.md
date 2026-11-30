@@ -217,7 +217,7 @@ antecedente; no fue reproducida contra servicios reales en esta intervención.
 | OBS-10 | Administración conserva estado del pedido e historial de intentos/refunds; agrega importe original, acumulado confirmado, saldo tras refunds confirmados, etiquetas de solicitud/confirmación y advertencia de revisión antes de despachar o reembolsar. El saldo mostrado no afirma que una operación pendiente haya fallado. |
 | OBS-11 | Detalles e historial de pedidos/pagos y listados usan `es-AR`, zona `America/Argentina/Buenos_Aires`; horas en formato de 24 horas. Persistencia, comparaciones, expiraciones y fechas históricas conservan UTC. |
 | OBS-12 | Se conserva `waiting_retry` como PENDING y la misma orden externa. `failed` rechaza el intento, no el pedido; processing/revisión siguen sin permitir nuevos cobros. Los parámetros de retorno y el nombre del evento no confirman ni rechazan autoritativamente el pedido. |
-| OBS-13 | Corregida: `created/null` (incluye detalle ausente normalizado) sólo es pendiente si el adaptador informa cero transacciones, importe pagado cero/ausente y cero refunds, con referencia, moneda y total íntegros. Estados/detalles desconocidos o transacciones presentes mantienen revisión. No se amplía la tabla general de estados. |
+| OBS-13 | Corregida y validada para el escenario REG-02 de pedidos #10029/#10030 (evidencia del propietario, PASOS 25B/26, commit desplegado `008264ea069d4c98f60cc8b1634db2b2caf19b3a`): `created/null` (incluye detalle ausente normalizado) sólo es pendiente si el adaptador informa cero transacciones, importe pagado cero/ausente y cero refunds, con referencia, moneda y total íntegros. Estados/detalles desconocidos o transacciones presentes mantienen revisión. No se amplía la tabla general de estados. |
 | OBS-14 | 404 individual se registra como `provider_resource_not_found`, sin cancelar ni modificar importes/inventario. Autenticación, rate limit y `UNAVAILABLE` detienen el lote sin adelantar el candidato interrumpido. La suspensión persistente de consultas repetidas queda propuesta, pendiente de aprobación. |
 | OBS-15 | Se conserva skip sin recurso, sin POST de recuperación ni mutación destructiva. El checkpoint permite recorrer los demás candidatos, pero otro ciclo vuelve a visitar el intento. Suprimir estas visitas de forma persistente requiere la propuesta siguiente; no se declara inexistente el pago. |
 
@@ -631,15 +631,17 @@ horarios argentinos y estados, 10/10**. Se conservan como evidencia informada po
 el propietario, no reproducida en este Goal. La documentación histórica anterior
 permanece como antecedente; no ordena repetir pruebas ni desplegar nuevamente.
 
-**Avance de regresión dirigida: 1/10. REG-02 no está aprobado.** Completar este Goal
-documental no modifica ese avance ni habilita producción.
+**Avance de regresión dirigida: 2/10. REG-02 aprobado para clasificación y
+reconciliación según evidencia del propietario (PASOS 25B/26); REG-09 conserva
+10/10.** OBS-16 continúa pendiente de validación en staging. La aprobación de
+REG-02 no demuestra que pueda retomarse el checkout ni habilita producción.
 
 ### Matriz vigente y responsabilidades
 
 | ID | Escenario | Estado |
 | --- | --- | --- |
 | REG-01 | Pago aprobado y reintento | Pendiente |
-| REG-02 | Clasificación created / null | Etapa actual |
+| REG-02 | Clasificación created / null | Aprobado (PASOS 25B/26) |
 | REG-03 | Reembolso sin webhook | Pendiente |
 | REG-04 | Webhook y reconciliación concurrentes | Pendiente |
 | REG-05 | Reembolsos parciales acumulativos | Pendiente |
@@ -657,7 +659,7 @@ despliegues ni ejecuciones del reconciliador.
 | REG | Validación local reutilizable | Evidencia integrada pendiente / aceptación a contrastar |
 | --- | --- | --- |
 | REG-01 | Clasificación, reintentos y deduplicación. | Reintento técnico con mismo recurso/clave; aprobación con una sola transición y SALE por inventario/pedido. Nuevo intento tras rechazo/cancelación según política vigente. |
-| REG-02 | Matriz created/null e integridad. | Caso nominal PENDING con reserva vigente, cero SALE y datos coherentes; variantes detalladas abajo. |
+| REG-02 | Matriz created/null e integridad. | Caso nominal aprobado por el propietario en PASOS 25B/26; variantes locales y checklist conservados abajo. Continuación de checkout: OBS-16 pendiente de staging. |
 | REG-03 | Seguimiento de refunds locales abiertos. | Confirmación por GET de refund conocido sin nuevo POST; acumulado correcto, SALE e inventario intactos. Sin solicitud local corresponde control manual. |
 | REG-04 | Intercalaciones webhook/job y guardas simuladas. | Concurrencia real sin duplicación de venta/operación ni degradación de estados. |
 | REG-05 | Acumulados, saldo y formulario obsoleto. | Original = reembolsado + saldo; último parcial o FULL del saldo completa el total, sin restock. |
@@ -697,6 +699,10 @@ en este Goal. Especificación:
 Runbook: [OPERATIONS.md](OPERATIONS.md#reconciliación-de-pagos).
 
 ### Ficha de GOAL-B1-01
+
+Registro histórico: conserva sus criterios y avance de 1/10 al cierre documental.
+La aprobación posterior de REG-02 se registra separadamente al final; no reabre
+este Goal ni modifica sus entregables originales.
 
 **Estado: completado documentalmente el 30/11/2026.** Revisión del diff realizada;
 `git diff --check` satisfactorio. Sólo los dos documentos autorizados modificados;
@@ -796,3 +802,101 @@ cierra por inferencia ni exige repetir esa aprobación; se deben identificar los
 aspectos remotos faltantes y aportar evidencia específica. No intervenir en B2/C1
 para resolver estos pendientes. Las mejoras pospuestas OBS-14/15 y mantenimiento
 de dependencias conservan su clasificación; no se implementan aquí.
+
+## REG-02 aprobado y OBS-16 — 30/11/2026
+
+### Evidencia informada por el propietario: PASOS 25B y 26
+
+Entorno: staging, commit desplegado
+`008264ea069d4c98f60cc8b1634db2b2caf19b3a`. No se accedió al VPS, Atlas ni
+Mercado Pago desde esta intervención; la evidencia real siguiente fue suministrada
+por el propietario, no reproducida localmente.
+
+- **PASO 25B:** pedidos **#10029 y #10030**, cada uno PENDING_PAYMENT, con un
+  único intento PENDING, proveedor `created`, detalle `null`, recurso y URL de
+  checkout existentes, HTTP 200, referencias externas correctas, importe de
+  **$4.500 (450000 centavos) por pedido**, ninguna transacción externa, reserva
+  vigente y ausencia de opción para continuar pagando.
+- Inventario **BAT-012: 99 unidades físicas, 2 reservadas, versión 5**; cero SALE.
+- **PASO 26:** ambos pedidos fueron seleccionados y procesados por el reconciliador;
+  conservaron PENDING_PAYMENT/PENDING, actualizaron timestamps de los intentos y
+  mantuvieron inventario y ventas intactos. Resultado informado:
+  **VALIDACION REG-02: OK**.
+
+Resumen informado de la corrida, sin reinterpretar su alcance:
+
+```json
+{"status":"partial","scanned":12,"reconciled":0,"unchanged":5,"skipped":3,"requiresReview":0,"failed":4,"cycleCompleted":true,"checkpointAdvanced":true,"checkpointConflict":false,"checkpointVersion":26,"exitCode":1}
+```
+
+**REG-02 queda aprobado para este escenario; OBS-13 corregida y validada en ese
+alcance. Avance dirigido: 2/10.** El resumen partial/exit 1 no demuestra éxito global
+del job ni cierra otras incidencias. El cuarto HTTP 404 correspondió a
+`refund_followup`: evidencia adicional de **OBS-14**, que sigue pendiente en sus
+aspectos operativos. Un 404 no prueba ausencia de cobro o reembolso; no autoriza
+cancelación, borrado, asociación por importe ni reenvío financiero. No se implementó
+una solución de OBS-14.
+
+### OBS-16: defecto confirmado y corrección local pendiente de staging
+
+Causa raíz: el finalizador admite created/null con cero transacciones y controles
+de integridad, pero `canContinuePayment` sólo admitía created/created. La página y
+el caso de uso compartían esa política, ocultando la continuación aunque el
+checkout original y la reserva permanecieran vigentes.
+
+La corrección conserva el modelo de datos existente: el intento no persiste la
+cantidad de transacciones, por lo que created/null sólo habilita una opción de
+continuación **sujeta a revalidación en servidor**. Antes de devolver la URL existente,
+`StartPaymentCheckout` consulta GET y exige el mismo proveedor/recurso, referencia,
+moneda y total; estado created con detalle null/created; cantidad explícita de cero
+transacciones, sin ID de transacción, importe pagado cero/ausente, refunds acumulados
+cero, lista de refunds vacía/ausente y sin fechas de aprobación/rechazo. Cantidad
+no informada, inconsistencias, procesamiento o errores de consulta bloquean la
+continuación, sin POST, nuevos intentos ni escritura de snapshots desde esta rama.
+
+Después del GET relee pedido e intento: conserva propietario, PENDING_PAYMENT,
+reserva vigente y no liberada, importes/moneda, recurso/URL y snapshot elegible sin
+cambios. La política bloquea indicadores locales de aprobación/rechazo/refund y
+mantiene estados terminales/revisión fuera de la continuación. Se conservan la
+sesión/autorización server-side, la URL segura y el comportamiento existente de
+created/created y waiting_retry. Se diferencia el mensaje de continuación del de
+espera de acreditación; no se agregan estados ni reglas de acreditación.
+
+### Validación local y límites
+
+- Suite Vitest expresamente autorizada para esta tarea: **64 archivos, 451 pruebas
+  aprobadas**, cero fallidas. Incluye diez regresiones nuevas entre
+  `b1-obs16-checkout.test.ts` y `b1-payment-status.test.ts`.
+- `npm run typecheck`: aprobado tras corregir el fixture que representaba la
+  ausencia de una propiedad opcional con undefined. La primera corrida dirigida
+  detectó además un fixture de ownership que removía el intento de la búsqueda;
+  se corrigió simulando una respuesta incoherente del repositorio, sin cambiar
+  lógica productiva para acomodar el test.
+- Regresión dirigida tras ajustar el fixture opcional: **9/9 aprobadas**. Lint
+  dirigido a los cinco archivos TypeScript modificados: aprobado sin errores ni
+  advertencias. `git diff --check`: satisfactorio. No se ejecutó build.
+- Cobertura: created/null, created/created, reutilización repetida sin POST,
+  waiting_retry, botón/mensajes, incertidumbre remota, integridad, cuenta/ownership,
+  reservas vencidas/liberadas y cambios durante GET. DB y gateway simulados;
+  no demuestra locks MongoDB ni comportamiento efectivo del proveedor.
+- Reutilizar una URL no crea un cobro desde este caso de uso. Un cambio remoto
+  posterior al GET puede ocurrir; no hay transacción distribuida. El webhook y
+  finalizador conservan su autoridad sobre acreditación, reserva e inventario.
+  Un GET fallido conserva el bloqueo seguro; no se reintenta automáticamente.
+
+### Regresión mínima pendiente de OBS-16 en staging
+
+Próxima acción del propietario, tras preparación y despliegue separados autorizados:
+usar un pedido de prueba con reserva vigente y created/null sin transacciones
+(no asumir vigentes #10029/#10030). Volver sin pagar, comprobar botón y mensaje,
+continuar dos veces y verificar el mismo intento, recurso y URL, sin POST de
+creación adicional, sin nueva SALE ni alteración física de stock. Contrastar
+created/created y waiting_retry; verificar que procesamiento/revisión y reservas
+vencidas o liberadas no permiten continuar. No forzar estados mediante ediciones
+de base de datos; usar evidencia y flujos de prueba autorizados.
+
+Registrar commit efectivamente desplegado, hora UTC, pedido y evidencia sanitizada.
+**OBS-16 no está cerrada definitivamente:** corrección local validada, pendiente de
+esta comprobación real. REG-02 aprobado no sustituye dicha regresión. Los demás
+bloqueantes productivos se conservan; GOAL-B1-01 permanece completado. No se creó
+un nuevo Goal, no se hicieron commits, push ni deploy en esta tarea.

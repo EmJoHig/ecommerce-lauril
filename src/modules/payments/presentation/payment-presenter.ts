@@ -1,3 +1,4 @@
+import { canContinuePayment } from "../application/payment-checkout-policy";
 import type { PaymentAttempt, PaymentAttemptStatus } from "../domain/payment";
 import type { PaymentRefundStatus } from "../domain/payment-refund";
 
@@ -26,6 +27,9 @@ export function paymentStatusMessage(attempt: PaymentAttempt | null): string {
   if (attempt?.status === "PENDING" && attempt.providerStatus === "action_required"
     && attempt.providerStatusDetail === "waiting_retry") {
     return "El último cobro no pudo completarse. Mercado Pago mantiene el pago pendiente de reintento. Si continuás, usarás el mismo pago.";
+  }
+  if (attempt?.status === "PENDING" && canContinuePayment(attempt)) {
+    return "Podés continuar pagando en Mercado Pago. Usarás el mismo pago.";
   }
   if (attempt?.status === "PENDING") return "El pago aún no está acreditado. Esperamos la confirmación de Mercado Pago.";
   if (attempt?.status === "REQUIRES_REVIEW") return "Estamos revisando el pago. No inicies otro pago; contactanos si necesitás ayuda.";
