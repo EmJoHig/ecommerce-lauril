@@ -37,6 +37,7 @@
     "db:expire-orders": "tsx scripts/expire-pending-orders.ts",
     "db:reconcile-payments": "tsx scripts/reconcile-payments.ts",
     "validate:b1:reg03": "tsx scripts/validate-b1-reg03.ts",
+    "validate:b1:group": "tsx scripts/validate-b1-group.ts",
     "db:studio": "prisma studio",
     "postinstall": "prisma generate"
   },

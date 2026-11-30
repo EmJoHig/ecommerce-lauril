@@ -644,13 +644,13 @@ siguen pendientes. No habilita producción ni demuestra otro intento tras rechaz
 | REG-01 | Pago aprobado y reintento | Aprobado en el escenario integrado informado (PASOS 30–37); nuevo intento tras rechazo terminal sólo con cobertura simulada previa |
 | REG-02 | Clasificación created / null | Aprobado (PASOS 25B/26) |
 | REG-03 | Reembolso sin webhook | Pendiente de evidencia integrada; ensayo local aislado en GOAL-B1-02 |
-| REG-04 | Webhook y reconciliación concurrentes | Pendiente |
-| REG-05 | Reembolsos parciales acumulativos | Pendiente |
-| REG-06 | Acreditación tardía y auto-reembolso | Pendiente |
-| REG-07 | Timeout y recuperación financiera | Pendiente |
-| REG-08 | Índices y rendimiento MongoDB | Pendiente |
+| REG-04 | Webhook y reconciliación concurrentes | L verificada en GOAL-B1-03; MP/staging pendiente |
+| REG-05 | Reembolsos parciales acumulativos | L verificada en GOAL-B1-03; MP/staging pendiente |
+| REG-06 | Acreditación tardía y auto-reembolso | L verificada en GOAL-B1-03; MP/staging pendiente |
+| REG-07 | Timeout y recuperación financiera | L verificada en GOAL-B1-03; MP/staging pendiente |
+| REG-08 | Índices y rendimiento MongoDB | Índices/concurrencia L verificados; auditoría/rendimiento staging pendientes |
 | REG-09 | Estados, presentación y horarios | Aprobado 10/10 |
-| REG-10 | Procedimiento operativo de recuperación | Pendiente |
+| REG-10 | Procedimiento operativo de recuperación | Recuperación L verificada; aprobación funcional/operativa pendiente |
 
 Codex prepara localmente y analiza evidencia sanitizada. Las validaciones manuales
 en staging y todas las operaciones en VPS, Atlas o Mercado Pago corresponden al
@@ -1084,6 +1084,10 @@ no consumir pedidos y no cerrar el Goal ni los bloqueantes productivos anteriore
 
 ### Preparación externa: configuración y decisión pendiente — 30/11/2026
 
+**Revisión histórica:** la decisión definitiva de aplicación única y la ficha
+GOAL-B1-03 siguientes sustituyen cualquier propuesta de aplicaciones adicionales
+y la petición de buscar otra aplicación. No ejecutar este procedimiento anterior.
+
 El propietario aprobó el alcance local y evidencia de `63bd77a15a0f5cc2d244ffcf6141ebc37cbc0b06`.
 Se conserva ese runner y `evidence/b1-reg03-local-20261130.json` sin cambios y sin
 repetir sus pruebas. GOAL-B1-02 abierto, REG-03 pendiente, avance 3/10. Esta etapa
@@ -1124,7 +1128,10 @@ sí escribe metadata en la base del receptor. Por eso una base local separada NO
 garantiza cero efectos en staging si las nuevas órdenes comparten su aplicación
 y le envían notificaciones. No usar este efecto secundario como técnica de prueba.
 
-#### ¿Hace falta otra aplicación?
+#### ¿Hace falta otra aplicación? — propuesta histórica sustituida
+
+La decisión definitiva registrada al final de este expediente sustituye esta
+propuesta: sólo Lauril Ecommerce, sin crear aplicaciones ni usar Tecnoclean Ecommerce.
 
 No está demostrado todavía. Decisión condicional, sin cambiar paneles existentes:
 
@@ -1252,3 +1259,234 @@ schema, dependencias ni configuraciones. Se conserva evidencia local aprobada;
 validación proporcional: revisión del diff/formato, sin repetir tests o ensayos.
 GOAL-B1-01 cerrado; GOAL-B1-02 abierto; REG-03 pendiente; bloqueantes productivos,
 REG-09 10/10 y avance 3/10 conservados.
+
+## GOAL-B1-03 — Regresiones locales agrupadas
+
+### Decisión vigente y contrato autorizado
+
+El propietario decide usar **Lauril Ecommerce** como única aplicación para staging
+y producción, con credenciales y notificaciones propias de cada entorno.
+**Tecnoclean Ecommerce queda fuera de alcance.** No crear/modificar aplicaciones
+ni cambiar, interceptar o desactivar webhooks. La separación mediante aplicaciones
+independientes es sólo una mejora futura; sustituye las propuestas anteriores y
+no constituye precondición exigida para continuar B1.
+
+GOAL-B1-01 permanece cerrado. GOAL-B1-02 abierto y REG-03 pendiente externo, con
+su runner y evidencia aprobados conservados. La documentación oficial consultada
+continúa describiendo URLs Prueba/Producción y GET, sin mecanismo verificado de
+pausa selectiva por order en Checkout Pro Orders. Una solicitud conocida que
+quede naturalmente pendiente podría recuperarse con el flujo existente después
+de autorización; no se garantiza reproducibilidad ni se provocará esa ventana.
+Usar otra base con la misma aplicación puede generar eventos desconocidos en el
+receptor de staging: no satisface cero efectos remotos. No se implementa modo externo.
+
+**Identificador:** GOAL-B1-03, disponible al iniciar en `9cd4f9d`.
+Ficha persistente en este expediente. El gestor de Goals de la conversación rechazó
+el alta por tener GOAL-B1-02 sin terminar; no se completó, reemplazó ni alteró ese
+Goal para eludir la limitación. Esta ficha versionada registra el nuevo alcance.
+
+**Objetivo local:** aportar evidencia reproducible con MongoDB efímero real y
+proveedor HTTP simulado para las partes independientes de REG-04/05/06/07/08/10,
+clasificar las diez regresiones y preparar un único procedimiento externo futuro.
+No redefine la aprobación integrada de ninguna REG ni pretende cerrarlas por mocks.
+
+**Alcance:** nueve escenarios locales: dos órdenes de carrera webhook/job; parciales
+acumulados con formulario obsoleto; expiración primero y acreditación primero;
+POST demorado con ID y timeout sin ID; índices/concurrencia de adquisición y venta;
+fallo GET y recuperación operativa posterior. Reutilizar bootstrap, transporte y
+snapshots de REG-03, casos de uso y adaptadores; mantener aislamiento por escenario.
+
+**Dependencias:** mongod/mongosh existentes, cliente Prisma generado y schema actual;
+fuente financiera sólo sintética. Ninguna dependencia de aprobación de REG-03 externo.
+No cambiar esquema, dependencias, arquitectura ni controles productivos.
+
+**Aceptación local:**
+
+1. Todos los escenarios usan una base nueva del mongod propio y sólo HTTP loopback,
+   sin dotenv, credenciales reales ni IDs de pedidos existentes.
+2. Las transiciones financieras, expiración, refunds y venta pasan por casos de uso
+   y adaptadores reales; no actualizar estados, timestamps ni checkpoint a mano.
+   Esperar elegibilidad natural de cinco minutos una sola vez por lote preparado.
+3. Demostrar carreras y revisión/identidad/acumulados/saldo con snapshots y ledger;
+   cero refund POST en reconciliación y sin duplicación de SALE/operaciones/historia.
+4. Instalar los índices existentes en el Mongo propio reutilizando el script actual,
+   comprobar presencia y comportamiento concurrente sin extrapolar rendimiento real.
+5. Cada escenario produce resultado y evidencia sanitizada con procedencia/revisión,
+   limitaciones, estado previo/posterior y limpieza comprobada. El lote falla si un
+   caso requerido falla; permitir repetir sólo el caso afectado con selector cerrado.
+6. Matriz por nivel/dependencias, procedimiento externo consolidado y bloqueantes
+   actualizados; aprobación final conserva REG-01/02/09, 3/10, salvo evidencia nueva.
+7. Typecheck, lint acotado y como máximo diez casos dirigidos; no repetir suites ni
+   integración REG-03 aprobadas sin cambio relevante. Commit local revisable, sin push.
+
+**Restricciones/parada:** cero operaciones/DB reales, acceso VPS, cambios staging/
+producción, uso de Tecnoclean Ecommerce, consumo #10031/#10021, configuración de
+webhooks, pushes/deploys o cambios B2/C1. Abortar ante entorno/destino inesperado,
+candidato ajeno, segundo POST no previsto, identidad ambigua fuera de un caso
+negativo declarado, duplicación, stock inconsistente, falta de limpieza o fallo.
+Los casos inciertos conservan revisión, sin reenvío. No ampliar criterios externos.
+
+**Evidencias requeridas:** JSON único por lote con resultados separados y hashes de
+fuente; ledger HTTP por caso/fase, snapshots con importes en centavos e identidades
+sin claves/PII; índices observados; salidas de validación y limitaciones de cada REG.
+Estado inicial de esta ficha: en ejecución local. Cierre según `$cerrar-goal` sólo
+contra estos siete criterios locales; GOAL-B1-02 y aprobaciones externas siguen aparte.
+
+### Clasificación completa por nivel y dependencias
+
+U = pruebas unitarias/integración simulada previas; L = MongoDB efímero real con
+HTTP simulado; MP = proveedor de prueba; S = entorno staging real. L no sustituye
+MP/S. Los nueve escenarios nuevos fueron verificados en el resultado local siguiente.
+
+| REG | Estado integrado conservado | Evidencia disponible y alcance L | MP / staging pendiente | Dependencia e intervención imprescindible |
+| --- | --- | --- | --- | --- |
+| 01 | Aprobada en escenario ejecutado | U previa y PASOS 30–37 informados; una SALE y mismo recurso. Otro intento terminal sólo U previa | Variante de nuevo intento terminal no observada; no reabrir el escenario aprobado | Ninguna para continuar las pendientes |
+| 02 | Aprobada PASOS 25B/26 | U previa y evidencia informada created/null | Complementos OBS-16 created/created/procesamiento/revisión/bloqueos no contrastados; sin ampliar aprobación | Conserva independencia de refunds |
+| 03 | Pendiente externa; L aprobada | JSON `b1-reg03-local-20261130.json`, 1 POST inicial/0 seguimiento | MP: refund local conocido, GET/ID real y ventana local pendiente; S: recuperación operativa si exigida | No garantiza ventana sin modificar webhooks; sólo caso naturalmente pendiente y autorizado. No bloquea L de otras REG |
+| 04 | Pendiente | U previa; L nuevo en ambas intercalaciones sobre transacciones reales | MP/S: eventos auténticos y carrera real sin duplicación ni degradación | Puede compartir refund de REG-05; no requiere aprobar REG-03. Propietario autoriza operación y observación de carrera; si no ocurre no se aprueba |
+| 05 | Pendiente | U previa; L nuevo PARTIAL + PARTIAL + FULL del saldo, formulario obsoleto y reenvío SUBMITTED | MP/S: acumulados, saldo, formulario obsoleto, doble clic y correlación real | #10021 reservado. Propietario opera una secuencia de parciales aprobada; no consumir aquí. Doble clic simultáneo no se atribuye al ensayo L secuencial |
+| 06 | Pendiente | U previa; L nuevo expiración primero (job prepara sin POST, webhook simulado envía) y acreditación primero | MP/S: ambas resoluciones reales de expiración/acreditación, auto-refund íntegro | Depende de expirador y ciclo de pago, no REG-03. Requiere pedidos nuevos con reservas y pago de prueba autorizados |
+| 07 | Pendiente | U previa; L nuevo POST demorado con ID, timeout sin ID, saldo monótono y bloqueo administrativo | MP: idempotencia/resultado incierto verdadero; S: seguimiento y revisión sin reenvío | Puede reutilizar una incidencia genuina de otro caso, nunca provocar reintento ciego ni exigir aprobación previa de REG-03 |
+| 08 | Pendiente de entorno real | U previa; L nuevo schema/índices existentes instalados y adquisición/confirmación concurrentes | S/Mongo: presencia efectiva, locks, explain de selección relacional actual y latencia representativa | Independiente de operaciones financieras MP. Propietario autoriza auditoría de sólo lectura y volumen/umbral antes de medir |
+| 09 | Aprobada 10/10 | U/evidencia previa e informada; no se repite | Sólo aspectos remotos expresamente pendientes; no invalidar 10/10 | Ninguna; conservar aprobación |
+| 10 | Pendiente funcional/operativa | U previa; L nuevo GET 404 → partial, mismo refund recuperado por GET consistente; revisión sin ID en REG-07 | S: responsable, control diario, escalamiento, lectura de cierre; aprobación financiera/funcional | Reutiliza evidencia REG-05/06/07; no exige crear otro pedido. Propietario designa responsable y aprueba runbook |
+
+Todas las pendientes tienen trabajo local independiente; ninguna adquiere aprobación
+integrada por ejecutar U/L. La presencia y concurrencia en una base recién creada
+no validan el costo del filtro relacional ni la configuración real del scheduler.
+No se altera la aceptación: snapshots atrasados/otros estados, 24 horas, doble clic,
+firmas entrantes y rendimiento no ejecutados en este lote conservan su evidencia U
+anterior y sus límites; no se atribuyen al nuevo ensayo con MongoDB.
+
+### Procedimiento externo consolidado — preparado, no autorizado
+
+**Reglas comunes:** sólo Lauril Ecommerce; Prueba para staging y Producción para
+producción, sin cambiar configuración ni usar Tecnoclean Ecommerce. Confirmar
+privadamente origen de credenciales y URLs actuales por entorno, no suponer que
+APP_USR implica producción/prueba. No compartir secretos. Registrar revisión,
+cuenta/entorno y horas UTC en una única evidencia sanitizada por bloque.
+
+**Bloque A — una comprobación previa, sin pedidos ni VPS:** propietario confirma
+en Tus integraciones → Lauril Ecommerce → Credenciales y Configuración de Webhooks
+que staging usa Prueba, con URL de staging y evento Order; Producción conserva su
+URL productiva. Sólo lectura del panel: no Guardar, Restablecer ni enviar simulaciones
+a entornos en uso. Conservar los registros ya proporcionados; pedir únicamente
+faltantes/contradicciones, sin revalidar pagos aprobados.
+
+**Bloque B — REG-08, independiente y sin dinero:** autorizar una auditoría de sólo
+lectura del entorno de staging y su base: índices únicos/parciales y cursor,
+configuración de exclusión del job, consulta/agregación REAL de Prisma con filtro
+relacional de refunds y sus estadísticas. Usar un paquete único de resultados
+sanitizados (sin env, cuerpos, PII ni URI) con revisión/índices/plan/latencia/cutoff.
+No reutilizar el explain anterior a ese filtro. Volumen y umbral aún requieren
+aprobación; no preparar carga ni introducir índices en el entorno remoto.
+
+**Bloque C — REG-05 + observación de REG-04 + evidencia REG-10:** mantener #10021
+reservado hasta autorización conjunta de los importes contra su saldo actual.
+Una secuencia de parciales y FULL del saldo permite verificar acumulados y
+formularios obsoletos con el mismo pedido, sin stock nuevo ni otra compra. El
+backend debe trazar por método/ruta/fase y preservar identidades antes del primer
+POST; no contar operaciones únicas como prueba de POST único. Conservar eventos
+auténticos, auditorías, historia y SALE/inventario antes/después en el mismo JSON.
+La carrera con una reconciliación acotada sólo cuenta para REG-04 si ocurre y queda
+demostrada; no cambiar ni demorar webhooks para lograrla. El reconciliador global
+no está autorizado: falta preparar/revisar la instrumentación acotada de staging
+antes de aprobar este bloque. El runner actual es exclusivamente local.
+
+**Bloque D — REG-06:** requiere dos resoluciones distintas; no convertir un pedido
+pagado en pendiente ni reutilizar #10021. Preparar sólo los pedidos de prueba que
+falten: para expiración primero, conservar checkout antes de expirar y pagar según
+flujo de prueba admitido después de liberación; para acreditación primero, comprobar
+confirmación y posterior expirador sin cancelación. Cada rama debe aportar evidencia
+propia; compartir datos logísticos/variantes, nunca identidad financiera. Conservar
+respectivamente cero SALE/stock intacto con FULL conocido y una única SALE sin
+refund indebido. No modificar reloj, reserva ni estados. Detener si el proveedor
+no admite el recorrido de prueba; no forzar cobros ni usar datos productivos.
+
+**Bloque E — REG-03/07 oportunistas y cierre REG-10:** si C/D dejan naturalmente
+una solicitud local abierta con ID externo inequívoco y refund procesado, proponer
+una recuperación acotada GET de ESA operación, sin otro POST. #10031 continúa
+conservado como candidato FULL, no se consume sólo para intentar obtener la ventana.
+Si todo llega por webhook, documentar que REG-03 no se ejercitó y conservarla
+pendiente. Un timeout auténtico sin ID exige revisión y evidencia, no asociación
+por importe ni reenvío para averiguar; no crear fallos de red deliberados sobre
+operaciones externas en esta etapa. REG-07 sigue pendiente si no existe un caso
+seguro. REG-10 utiliza las operaciones ya producidas, con responsable, control
+diario, escalamiento y nueva lectura consistente aprobados por el propietario.
+
+**Instrumentación y límites del procedimiento:** la secuencia/checklist anterior
+está preparada, no hay comandos financieros ni ejecutable externo habilitado. Antes
+de pedir autorización de ejecución, hacer concreta y revisable la captura acotada
+de C/E (selección, manifest, conservación ante incertidumbre, transporte GET-only),
+y el paquete de lectura de B. No prometer hoy un comando de staging inexistente ni
+delegar una cadena de comandos manuales repetitivos al propietario. No instalar
+infraestructura permanente, cambiar aplicaciones/webhooks o conectar el laboratorio
+a bases reales para acelerar. Cada aprobación futura debe limitar recursos,
+importes, escrituras admitidas y limpieza. Ante cualquier cambio de identidad,
+importe, entorno, duplicado o reserva incoherente, detener sólo el bloque afectado,
+preservar evidencia y continuar los independientes cuando sea seguro.
+
+**Aprobación:** comparar cada REG con su aceptación original. No sumar aprobaciones
+por observaciones incidentales ni completar REG-03 mediante el laboratorio.
+
+### Resultado y cierre exclusivamente local de GOAL-B1-03
+
+**Resultado: completado el alcance local de la ficha.** Evaluación mediante
+`.agents/skills/cerrar-goal/SKILL.md`; no se declara completado GOAL-B1-02 ni se
+marca completado el Goal anterior en el gestor para registrar este cierre.
+
+[Evidencia estructurada comprobada](evidence/b1-group-local-20261130.json):
+ejecución 2026-11-30T18:28:26.233Z–18:34:15.879Z, base de revisión `9cd4f9d`,
+MongoDB 7.0.9 y Node v24.18.1, fuentes locales con huellas verificadas antes del
+commit. El archivo no atribuye su ejecución al código sin modificar de `9cd4f9d`.
+Nueve resultados passed; cleanupOk=true, carpeta Mongo eliminada; cero nuevas
+aprobaciones integradas (`regressionsApproved=[]`). El JSON original REG-03
+aprobado permanece idéntico a HEAD anterior.
+
+| Escenario nuevo | Resultado comprobado | Límite conservado |
+| --- | --- | --- |
+| R04_WEBHOOK_FIRST / R04_JOB_FIRST | Ambas intercalaciones, misma solicitud/clave, una transición refund, una SALE; evento repetido deduplicado; job sin POST | Processor real con notificación sintética; no firma/entrega MP real |
+| R05_PARTIALS | 100000 + 150000 + 200000 = 450000; dos PARTIAL y FULL del saldo, formulario obsoleto bloqueado y SUBMITTED reutilizado sin POST; inventario intacto | No prueba doble clic simultáneo ni parciales del proveedor |
+| R06_EXPIRE_FIRST | Expirador real cancela/libera; job prepara FULL CREATED sin POST; processor simulado envía una vez y confirma misma operación; cero SALE, stock físico 100/reservado 0 | Vida inicial breve del fixture; no reloj/fechas alterados, no carrera MP |
+| R06_PAYMENT_FIRST | Aprobación confirma una SALE; expirador no cancela ni crea refund; físico 99/reservado 0 | No sustituye la rama externa |
+| R07_DELAYED_POST | GET/webhook adelanta acumulado antes de respuesta POST; ID tardío conserva revisión y otro GET confirma misma identidad/clave sin otra devolución | Demora inducida sólo en simulador |
+| R07_TIMEOUT | Provider simulado procesa pero POST vence sin ID local; GET conserva saldo real y solicitud REQUIRES_REVIEW/refund_correlation_unproven; nuevo refund bloqueado, sin reenvío | No se vincula por importe ni resuelve incertidumbre externa real |
+| R08_INDEXES_RACE | Schema e índices existentes instalados en DB nueva; adquisición simultánea comparte intento; dos transacciones sincronizadas requieren 4 lecturas/reintentos y dejan una SALE, historia y versión 1 | Presencia y concurrencia locales, no explain/latencia ni todos los índices negativos del entorno real |
+| R10_RECOVERY | GET 404 produce summary partial/failed=1, conserva SUBMITTED; siguiente GET confirma la misma operación; corrida estable y sin POST | Se verificó resumen, no exit code del CLI global ni aprobación del responsable |
+
+**Validaciones:** nueve escenarios nuevos de integración aislada (32 GET y 9 POST
+del simulador para sus distintas operaciones; todos los POST de reconciliación=0)
+y un único caso Vitest afectado del simulador, aprobado (otros tres no seleccionados).
+Diez casos distintos dirigidos; no suite completa ni nuevo ensayo REG-03. Hubo
+repeticiones acotadas de REG-08 y reconstrucción del lote tras corregir fallos
+instrumentales: resolver el CLI como `prisma/build/index.js`, consultar metadata
+de índices con mongosh de sólo lectura en vez de devolver el cursor mediante
+Prisma raw, y continuar casos independientes ante fallo individual. No se detectó
+ni corrigió un defecto de negocio. Typecheck, ESLint de los tres scripts afectados
+y `git diff --check` satisfactorios; no build, push, deploy ni servicios reales.
+
+**Auditoría de los siete criterios locales:**
+
+1. Aislamiento: config guard, URI generada y proceso propio; nueve DB sintéticas,
+   endpoints loopback y selector cerrado de escenarios; sin clientes remotos.
+2. Mutaciones sólo por fixture inicial y casos de uso/adaptadores; schema/índices
+   sólo en esas bases; expiración y cinco minutos naturales sin editar registros.
+3. Snapshots/ledgers y asserts por caso prueban identidad, acumulados, bloqueo,
+   estabilidad y ausencia de duplicados dentro del nivel L descrito.
+4. Se reutilizaron schema e instalador; índices observados y reintentos Mongo
+   reales documentados sin afirmar rendimiento ni configuración de staging.
+5. JSON único versionado, huellas verificadas, límites explícitos y limpieza
+   comprobada. Los intentos instrumentales fallidos no se cuentan como aprobaciones.
+6. Matriz completa y secuencia externa consolidada conservan la aceptación y
+   limitaciones, una sola aplicación Lauril Ecommerce y pedidos reservados.
+7. Validaciones proporcionales aprobadas y cambios acotados para commit local.
+   El commit de este cierre contiene código, ficha y evidencia verificables.
+
+**Continuidad:** REG-01/02/09 son las únicas completamente aprobadas en sus
+escenarios aceptados: avance 3/10. REG-03/04/05/06/07/08/10 permanecen pendientes
+de las evidencias MP/S/funcionales indicadas. Todos los bloqueantes productivos
+anteriores siguen abiertos. No hubo intervención del propietario durante L.
+Para el siguiente bloque externo basta agrupar confirmación de entorno Lauril,
+autorización específica de recursos/importes y responsable operativo; no pedir
+otra aplicación ni cambios de webhooks. Antes de esa autorización debe quedar
+concreta la instrumentación acotada pendiente, como exige el procedimiento.

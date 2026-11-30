@@ -306,13 +306,30 @@ Ficha, riesgos, niveles y siguiente autorización:
 [GOAL-B1-02](B1-PAYMENT-STATUS.md#goal-b1-02--recuperación-financiera-reg-03).
 
 Preparación de integración externa: consultar
-[configuración y decisión pendiente](B1-PAYMENT-STATUS.md#preparación-externa-configuración-y-decisión-pendiente--30112026).
+[decisión vigente y procedimiento consolidado](B1-PAYMENT-STATUS.md#goal-b1-03--regresiones-locales-agrupadas).
 El runner aprobado NO tiene modo externo. No basta cambiar baseUrl o inyectar un
 token: hacen falta aislamiento de notificaciones, creación de checkout real con
 cuenta de prueba y conservación de la identidad/DB ante resultados inciertos.
 La comprobación actual del propietario se limita al panel (Credenciales y
 Configuración de Webhooks por entorno), agrupada en la ficha. No cambiar URLs,
 rotar secretos ni ejecutar comandos VPS para esta preparación.
+
+Ensayos agrupados locales, reutilizando ese laboratorio:
+
+```bash
+npm run validate:b1:group
+```
+
+GOAL-B1-03 ejecuta nueve escenarios con bases nuevas por caso en un mongod propio,
+instala el schema/índices existentes sólo allí y espera una única gracia natural
+para los candidatos preparados. No restaura datos reales ni modifica estados a
+mano. Salida: `tmp/b1-reg03/run-*/group-evidence.json`, resultados por caso y
+regressionsApproved=[]; un fallo individual no aprueba ni oculta los demás.
+Se puede repetir sólo un nombre cerrado, por ejemplo
+`npm run validate:b1:group -- R08_INDEXES_RACE`; no acepta URI ni pedidos externos.
+No ejecutar en staging para sustituir validación integrada: sólo HTTP loopback y
+datos sintéticos. Lauril Ecommerce es la única aplicación permitida para futuras
+pruebas externas; no crear aplicaciones ni usar Tecnoclean Ecommerce.
 
 ### Ciclos y checkpoint persistente
 

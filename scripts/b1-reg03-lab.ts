@@ -90,7 +90,8 @@ export async function createRunDirectory() {
 export type LabPhase = "request" | "reconciliation";
 type HttpEntry = { phase: LabPhase; method: string; path: string; allowed: boolean };
 
-export function createTransportGate(origin: string, resourceId: string, send: typeof fetch = fetch) {
+export function createTransportGate(origin: string, resourceId: string, send: typeof fetch = fetch, maxPosts = 1) {
+  assert.ok(Number.isInteger(maxPosts) && maxPosts >= 1 && maxPosts <= 3, "REG03_INVALID_POST_BUDGET");
   const base = new URL(origin);
   assert.equal(base.hostname, "127.0.0.1", "REG03_NONLOCAL_TRANSPORT");
   assert.equal(base.protocol, "http:", "REG03_NONLOCAL_TRANSPORT");
@@ -111,7 +112,7 @@ export function createTransportGate(origin: string, resourceId: string, send: ty
       const method = init?.method ?? "GET";
       const allowed = url.origin === base.origin && !url.username && !url.password && !url.search && !url.hash
         && ((method === "GET" && url.pathname === path)
-          || (phase === "request" && method === "POST" && url.pathname === `${path}/refund` && posts === 0));
+          || (phase === "request" && method === "POST" && url.pathname === `${path}/refund` && posts < maxPosts));
       // Only allowlisted paths enter evidence; rejected URLs may contain secrets.
       entries.push({ phase, method: ["GET", "POST"].includes(method) ? method : "OTHER",
         path: url.pathname === path || url.pathname === `${path}/refund` ? url.pathname : "REDACTED", allowed });
@@ -124,10 +125,13 @@ export function createTransportGate(origin: string, resourceId: string, send: ty
 
 // A local provider simulator, not Mercado Pago. No webhook sender or public route.
 // Confirmation is immediate externally; the local app sees it only on GET.
-export async function startProviderSimulator(resourceId: string, externalReference: string) {
+export async function startProviderSimulator(resourceId: string, externalReference: string,
+  options: { beforeRefundReply?: () => Promise<void> } = {}) {
   const path = `/v1/orders/${resourceId}`;
   const received: Array<{ method: string; path: string }> = [];
-  let refundId: string | null = null;
+  const refunds: Array<{ id: string; amount: string; status: string }> = [];
+  let refunded = 0n;
+  let nextGetError = 0;
   const server = createServer((request, response) => {
     const method = request.method;
     const route = request.url;
@@ -136,20 +140,36 @@ export async function startProviderSimulator(resourceId: string, externalReferen
     };
     if (method === "GET" && route === path) {
       received.push({ method, path: route });
-      reply(200, { id: resourceId, status: "processed", status_detail: refundId ? "refunded" : "accredited",
+      if (nextGetError) { const status = nextGetError; nextGetError = 0; reply(status, {}); return; }
+      reply(200, { id: resourceId, status: "processed", status_detail: refunded === 450000n ? "refunded" : refunded ? "partially_refunded" : "accredited",
         external_reference: externalReference, currency: "ARS", total_amount: "4500.00", total_paid_amount: "4500.00",
-        transactions: { payments: [{ id: "LAB-PAYMENT" }], refunds: refundId
-          ? [{ id: refundId, amount: "4500.00", status: "processed" }] : [] } });
-    } else if (method === "POST" && route === `${path}/refund` && !refundId
+        transactions: { payments: [{ id: "LAB-PAYMENT" }], refunds } });
+    } else if (method === "POST" && route === `${path}/refund` && refunded < 450000n
       && request.headers["x-idempotency-key"]) {
-      // FULL has no body; reject bodies rather than implementing PARTIAL here.
-      let body = false;
-      request.on("data", () => { body = true; });
+      let body = "";
+      request.on("data", (chunk: Buffer) => { body += chunk.toString(); if (body.length > 4096) request.destroy(); });
       request.on("end", () => {
-        if (body) return reply(400, {});
+        let amount = 450000n - refunded;
+        try {
+          if (body) {
+            const parsed: unknown = JSON.parse(body);
+            assert.ok(parsed && typeof parsed === "object" && "transactions" in parsed);
+            const transactions = parsed.transactions as Array<{ id: string; amount: string }>;
+            assert.equal(transactions.length, 1);
+            assert.equal(transactions[0]!.id, "LAB-PAYMENT");
+            assert.match(transactions[0]!.amount, /^\d+\.\d{2}$/);
+            amount = BigInt(transactions[0]!.amount.replace(".", ""));
+            assert.ok(amount > 0n && amount <= 450000n - refunded);
+          }
+        } catch { reply(400, {}); return; }
         received.push({ method, path: route });
-        refundId = "LAB-REFUND";
-        reply(200, { status: "processed", transactions: { refunds: [{ id: refundId, amount: "4500.00", status: "processed" }] } });
+        const refund = { id: refunds.length ? `LAB-REFUND-${refunds.length + 1}` : "LAB-REFUND",
+          amount: `${amount / 100n}.${(amount % 100n).toString().padStart(2, "0")}`, status: "processed" };
+        refunds.push(refund); refunded += amount;
+        void (async () => {
+          await options.beforeRefundReply?.();
+          reply(200, { status: "processed", transactions: { refunds: [refund] } });
+        })().catch(() => reply(500, {}));
       });
     } else reply(409, {});
   });
@@ -157,6 +177,7 @@ export async function startProviderSimulator(resourceId: string, externalReferen
   const address = server.address();
   assert.ok(address && typeof address !== "string");
   return { origin: `http://127.0.0.1:${address.port}`, received,
+    failNextGet(status: 404 | 503) { nextGetError = status; },
     close: () => new Promise<void>((done, reject) => {
       server.close((error) => error ? reject(error) : done()); server.closeAllConnections();
     }) };

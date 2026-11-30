@@ -23,7 +23,7 @@ const project = resolve(import.meta.dirname, "..");
 
 // Only creates synthetic initial PENDING_PAYMENT data in a newly owned database.
 // PAID, SALE, refund creation and confirmation go through the real use cases.
-async function createFixture(prisma: PrismaClient) {
+export async function createFixture(prisma: PrismaClient, orderLifetimeMs = 3600_000) {
   const product = await prisma.product.create({ data: { name: "REG03 ficticio", slug: randomUUID() } });
   const variant = await prisma.productVariant.create({ data: { productId: product.id, sku: randomUUID(), name: "LAB", priceInCents: total } });
   const inventory = await prisma.inventory.create({ data: { variantId: variant.id, stockOnHand: 100, stockReserved: 1 } });
@@ -35,14 +35,14 @@ async function createFixture(prisma: PrismaClient) {
     buyerFirstName: "LAB", buyerLastName: "REG03", buyerEmail: "buyer@example.test", buyerPhone: "000",
     shippingMethodName: "LAB", shippingMethodType: "PICKUP", shippingRequiresAddress: false,
     itemsSubtotalInCents: total, shippingAmountInCents: 0n, totalInCents: total,
-    paymentExpiresAt: new Date(Date.now() + 3600_000), reservationReleasedAt: null,
+    paymentExpiresAt: new Date(Date.now() + orderLifetimeMs), reservationReleasedAt: null,
     items: { create: { productId: product.id, productVariantId: variant.id, productName: "LAB", variantName: "LAB",
       sku: variant.sku, unitPriceInCents: total, quantity: 1, subtotalInCents: total } },
   } });
   return { orderId: order.id, inventoryId: inventory.id, actorUserId: actor.id };
 }
 
-async function snapshot(prisma: PrismaClient, target: { orderId: string; inventoryId: string }, attemptId: string) {
+export async function snapshot(prisma: PrismaClient, target: { orderId: string; inventoryId: string }, attemptId: string) {
   const order = await prisma.order.findUniqueOrThrow({ where: { id: target.orderId },
     select: { id: true, status: true, totalInCents: true, currency: true, reservationReleasedAt: true } });
   const attempt = await prisma.paymentAttempt.findUniqueOrThrow({ where: { id: attemptId },
