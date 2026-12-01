@@ -104,6 +104,18 @@ o eliminados. Se reutiliza el respaldo existente y se mantiene el esquema
 manual bajo demanda. La restauración real de MongoDB conserva su alcance en A1.
 [Registro operativo y evaluación de dependencias](OPERATIONS.md#c1-respaldo-manual-de-imágenes-del-catálogo).
 
+## Cierre A1 — 01/12/2026
+
+**A1 cerrado con recuperación comprobada.** El respaldo manual cifrado en
+Google Drive del 17/11/2026 se reutilizó para una restauración real en
+MongoDB Community 8.0.37 aislado en Windows, en `127.0.0.1:27018`.
+Coincidieron las 31 colecciones, los 629 documentos, los 110 índices y los
+cinco agregados de control. Se registraron 0 documentos fallidos y 0
+inconsistencias en los siete controles del verificador. La instancia temporal
+se detuvo y sus datos se eliminaron. Se conservaron la copia y la evidencia.
+El respaldo continúa siendo manual bajo demanda.
+[Registro operativo A1](OPERATIONS.md#cierre-a1-recuperación-verificada-del-respaldo-manual).
+
 ## Fase 1 — Fundación, catálogo e inventario
 
 Estado: completada y aprobada.

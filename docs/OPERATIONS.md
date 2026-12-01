@@ -844,7 +844,7 @@ El resultado `restore_verified` / `complete` solo aparece al pasar todo.
 La comprobación del proceso reduce el riesgo de un túnel accidental; el
 operador también debe confirmar el aislamiento de esa instancia.
 
-### Preparar MongoDB 8.0 aislado (sin instalar ni iniciar en A1)
+### Preparar MongoDB 8.0 aislado
 
 El servidor local instalado es 7.0.9 y **no** es destino compatible para el
 archivo de Atlas 8.0.37: MongoDB exige la misma versión mayor o FCV
@@ -962,11 +962,39 @@ puede impedir esta limpieza: antes de una nueva corrida, revisar
 `%LOCALAPPDATA%\Lauril\backup-runs` localmente y retirar con cuidado
 `mongo.yml` y `restore.yml` residuales. No compartir su contenido.
 
-El 17/11/2026 se generó un backup real, se descargó desde Google Drive cifrado
-y se verificó su SHA-256. La restauración real quedó pospuesta por decisión
-operativa; integridad verificada no equivale a restauración comprobada. Los
-backups diarios, semanales, cron, timers y alertas automáticas permanecen
-pospuestos.
+### Cierre A1: recuperación verificada del respaldo manual
+
+El 17/11/2026 se completaron la generación, el almacenamiento cifrado en
+Google Drive, la descarga y la comprobación de integridad del respaldo manual.
+Se reutilizó esa descarga local de 44 343 bytes.
+
+- Ubicación cifrada:
+  `lauril_crypt:lauril/mongodb/2026-11-17T16-44-05-041Z-faa20dcb-1b66-4397-8287-818f0003e837.archive.gz`.
+- SHA-256 de la copia restaurada:
+  `d916b9ebcf50cdb4f80e355641a4c865adbfa6988d55cb68e3a00ec520154228`.
+- El 01/12/2026 se ejecutó la restauración real en MongoDB Community 8.0.37
+  portátil en Windows, con Database Tools 100.20.1. La instancia
+  autenticada era standalone, con directorio exclusivo en C: protegido por
+  BitLocker y un único listener en `127.0.0.1:27018`. Se comprobó que el
+  destino estaba vacío y se verificaron el PID y el identificador de proceso
+  de MongoDB. El dry run pasó. La restauración remapeó sólo
+  `lauril_ecommerce.*` a la base local `lauril_restore_a1_20261201`,
+  sin `--drop`, con 629 documentos restaurados y 0 fallidos.
+- El inventario leído del archivo con `bsondump` coincidió con el de la base
+  restaurada: **31 colecciones, 629 documentos y 110 índices**, incluidos
+  el orden de las claves, la unicidad y los filtros parciales. Coincidieron
+  los cinco agregados de control de pedidos, pagos e inventario. El
+  verificador de A1 registró cero incidencias en los siete controles de
+  referencias e inventario. Para usar el `mongosh` 2.2.6 disponible se
+  convirtió el `ObjectId` de `hello.topologyVersion.processId` con
+  `String()` en una copia temporal del verificador.
+- Se detuvo el proceso temporal, se confirmó que el puerto 27018 quedó sin
+  listener y se eliminó su directorio de datos. El respaldo original y la
+  descarga se conservaron. El registro `restore-evidence.json` y los
+  inventarios quedaron en la carpeta privada local del ensayo, bajo
+  `%LOCALAPPDATA%\Lauril\restore-sandbox\`.
+
+**A1 cerrado el 01/12/2026.** Se mantiene el respaldo manual bajo demanda.
 
 ### C1: respaldo manual de imágenes del catálogo
 
