@@ -10,6 +10,7 @@ export function CatalogAutoForm({ children, className }: Readonly<{ children: Re
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const formRef = useRef<HTMLFormElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const frame = useRef<number | null>(null);
   const navigationTarget = useRef<string | null>(null);
@@ -26,6 +27,16 @@ export function CatalogAutoForm({ children, className }: Readonly<{ children: Re
     navigationTarget.current = null;
     setIsNavigating(false);
   }, [isNavigating, pathname, searchParams]);
+
+  useEffect(() => {
+    const form = formRef.current;
+    const search = form?.elements.namedItem("buscar");
+    if (search instanceof HTMLInputElement && search.type === "search" && document.activeElement !== search) {
+      search.value = searchParams.get("buscar") ?? "";
+    }
+    const sort = form?.elements.namedItem("orden");
+    if (sort instanceof HTMLSelectElement) sort.value = searchParams.get("orden") ?? "featured";
+  }, [searchParams]);
 
   function navigateTo(destination: string) {
     const url = new URL(destination, window.location.origin);
@@ -71,14 +82,14 @@ export function CatalogAutoForm({ children, className }: Readonly<{ children: Re
 
   function handleClick(event: MouseEvent<HTMLFormElement>) {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const filterLink = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>(".catalog-sidebar__categories a[href], .fragrance-filter__selected a[href], .catalog-filter-panel__reset[href]") : null;
+    const filterLink = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>(".catalog-sidebar__categories a[href], .fragrance-filter__selected a[href]") : null;
     if (!filterLink || filterLink.href === window.location.href) return;
     event.preventDefault();
     const destination = new URL(filterLink.href);
     navigateTo(`${destination.pathname}${destination.search}`);
   }
 
-  return <form aria-busy={isNavigating} className={className} onChange={handleChange} onClickCapture={handleClick} onSubmit={handleSubmit}>{children}</form>;
+  return <form aria-busy={isNavigating} className={className} onChange={handleChange} onClickCapture={handleClick} onSubmit={handleSubmit} ref={formRef}>{children}</form>;
 }
 
 export function CatalogProductArea({ children }: Readonly<{ children: ReactNode }>) {
@@ -106,7 +117,7 @@ export function CatalogProductArea({ children }: Readonly<{ children: ReactNode 
 
   return <div aria-busy={busy} className={`catalog-product-area${busy ? " is-loading" : ""}`}>
     {busy ? <div className="catalog-results-loading"><span aria-live="polite" className="catalog-inline-loading">Cargando...</span></div> : null}
-    <div aria-hidden={busy || undefined} className="catalog-product-area__content">{children}</div>
+    <div className="catalog-product-area__content" inert={busy}>{children}</div>
   </div>;
 }
 

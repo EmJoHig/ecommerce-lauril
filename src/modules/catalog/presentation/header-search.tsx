@@ -1,8 +1,8 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { ProductImage } from "@/shared/presentation/product-image";
 
 export type HeaderSearchItem = Readonly<{
@@ -14,9 +14,12 @@ export type HeaderSearchItem = Readonly<{
 
 export function HeaderSearch({ products }: { products: readonly HeaderSearchItem[] }) {
   const [query, setQuery] = useState("");
-  const [focused, setFocused] = useState(false);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const [mobileOpen, setMobileOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const router = useRouter();
   const formId = useId();
   const resultsId = useId();
   useEffect(() => { if (mobileOpen) inputRef.current?.focus(); }, [mobileOpen]);
@@ -27,22 +30,67 @@ export function HeaderSearch({ products }: { products: readonly HeaderSearchItem
       : products.filter((product) => normalize(product.name).includes(normalizedQuery)).slice(0, 5),
     [normalizedQuery, products],
   );
-  const expanded = focused && normalizedQuery.length >= 2;
+  const showResults = showSuggestions && normalizedQuery.length >= 2;
+  const expanded = showResults && results.length > 0;
+  const activeOptionId = expanded && activeIndex >= 0 ? `${resultsId}-${activeIndex}` : undefined;
 
-  return <div className="header-search-wrap" onKeyDown={(event) => { if (event.key === "Escape") setMobileOpen(false); }}>
-    <button aria-controls={formId} aria-expanded={mobileOpen} aria-label={mobileOpen ? "Cerrar búsqueda" : "Abrir búsqueda"} className="header-search__toggle" onClick={() => setMobileOpen((open) => !open)} type="button"><SearchIcon /></button>
-    <form action="/productos" className={mobileOpen ? "header-search header-search--open" : "header-search"} id={formId} role="search">
+  useEffect(() => {
+    if (activeOptionId) document.getElementById(activeOptionId)?.scrollIntoView({ block: "nearest" });
+  }, [activeOptionId]);
+
+  function closeSearch(restoreFocus = false) {
+    setShowSuggestions(false);
+    setActiveIndex(-1);
+    setMobileOpen(false);
+    if (restoreFocus && mobileOpen) toggleRef.current?.focus();
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "Escape" && (mobileOpen || showResults)) {
+      event.preventDefault();
+      closeSearch(true);
+      return;
+    }
+    if (event.target !== inputRef.current) return;
+    if ((event.key === "ArrowDown" || event.key === "ArrowUp") && results.length > 0) {
+      event.preventDefault();
+      setShowSuggestions(true);
+      setActiveIndex((index) => event.key === "ArrowDown"
+        ? (index + 1) % results.length
+        : index <= 0 ? results.length - 1 : index - 1);
+    }
+    const selected = results[activeIndex];
+    if (event.key === "Enter" && !event.nativeEvent.isComposing && expanded && selected) {
+      event.preventDefault();
+      closeSearch(true);
+      router.push(`/producto/${selected.slug}`);
+    }
+  }
+
+  return <div className="header-search-wrap" onBlur={(event) => {
+    if (!event.currentTarget.contains(event.relatedTarget)) closeSearch();
+  }} onKeyDown={handleKeyDown}>
+    <button aria-controls={formId} aria-expanded={mobileOpen} aria-label={mobileOpen ? "Cerrar búsqueda" : "Abrir búsqueda"} className="header-search__toggle" onClick={() => {
+      if (mobileOpen) closeSearch(true);
+      else setMobileOpen(true);
+    }} ref={toggleRef} type="button"><SearchIcon /></button>
+    <div className={mobileOpen ? "header-search-panel header-search-panel--open" : "header-search-panel"} id={formId}>
+    <form action="/productos" className="header-search" onSubmit={() => closeSearch()} role="search">
       <label className="sr-only" htmlFor="header-search">Buscar productos</label>
       <input
+        aria-activedescendant={activeOptionId}
         aria-autocomplete="list"
-        aria-controls={resultsId}
+        aria-controls={expanded ? resultsId : undefined}
         aria-expanded={expanded}
         autoComplete="off"
         id="header-search"
         name="buscar"
-        onBlur={() => window.setTimeout(() => setFocused(false), 120)}
-        onChange={(event) => setQuery(event.target.value)}
-        onFocus={() => setFocused(true)}
+        onChange={(event) => {
+          setQuery(event.target.value);
+          setActiveIndex(-1);
+          setShowSuggestions(true);
+        }}
+        onFocus={() => setShowSuggestions(true)}
         placeholder="Buscar productos"
         ref={inputRef}
         role="combobox"
@@ -51,13 +99,17 @@ export function HeaderSearch({ products }: { products: readonly HeaderSearchItem
       />
       <button aria-label="Buscar" type="submit"><SearchIcon /></button>
     </form>
-    {expanded ? <div className="header-search-results" id={resultsId} role="listbox">
-      {results.length > 0 ? results.map((product) => <Link href={`/producto/${product.slug}`} key={product.slug} role="option">
-        <span className="header-search-results__image"><ProductImage alt={product.imageAlt} sizes="52px" src={product.imageUrl} /></span>
+    {expanded ? <div aria-label="Sugerencias de búsqueda" className="header-search-results" id={resultsId} role="listbox">
+      {results.map((product, index) => <Link aria-selected={activeIndex === index} href={`/producto/${product.slug}`} id={`${resultsId}-${index}`} key={product.slug} onClick={() => closeSearch(true)} onPointerDown={(event) => event.preventDefault()} role="option" tabIndex={-1}>
+        <span className="header-search-results__image"><ProductImage alt="" sizes="52px" src={product.imageUrl} /></span>
         <strong>{product.name}</strong>
         <span aria-hidden="true">→</span>
-      </Link>) : <p>No encontramos productos.</p>}
+      </Link>)}
     </div> : null}
+    <p className={showResults && !expanded ? "header-search-results header-search-results--empty" : "sr-only"} role="status">
+      {showResults ? expanded ? `${results.length} sugerencias disponibles` : "No encontramos sugerencias. Presioná Buscar para ver todos los resultados." : ""}
+    </p>
+    </div>
   </div>;
 }
 

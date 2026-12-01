@@ -15,6 +15,7 @@ vi.mock("@/modules/catalog/presentation/catalog-auto-form", () => ({
 import { ProductCard } from "@/modules/catalog/presentation/product-card";
 import { ProductDetail } from "@/modules/catalog/presentation/product-detail";
 import { PublicCatalog } from "@/modules/catalog/presentation/public-catalog";
+import { catalogReturnHref } from "@/modules/catalog/presentation/catalog-links";
 
 const product: CatalogProduct = {
   id: "p1", name: "Perfume para textiles", slug: "perfume-para-textiles", shortDescription: null,
@@ -63,5 +64,27 @@ describe("catálogo público B2", () => {
     }));
     expect(html).toContain('aria-disabled="true">← Anterior</span>');
     expect(html).toContain("Siguiente →</a>");
+  });
+
+  it("lleva la búsqueda, filtros, orden y página de la tarjeta a la vuelta al catálogo", () => {
+    const html = renderToStaticMarkup(createElement(PublicCatalog, {
+      page: { items: [product], total: 24, page: 2, pageSize: 12, pageCount: 2 },
+      categories: [], fragrances: [], search: "perfume té", sort: "name-desc",
+      currentCategory: "textiles", currentFragrance: "coco vainilla", storeName: "Lauril",
+    }));
+    const href = /href="(\/producto\/perfume-para-textiles\?[^"]+)"/.exec(html)?.[1]?.replaceAll("&amp;", "&");
+    expect(href).toBeDefined();
+    const query = Object.fromEntries(new URL(href!, "https://lauril.test").searchParams);
+    expect(catalogReturnHref({ ...query, returnTo: "//otro.test" }))
+      .toBe("/productos?buscar=perfume+t%C3%A9&orden=name-desc&categoria=textiles&fragancia=coco+vainilla&pagina=2");
+  });
+
+  it("ofrece limpiar los filtros junto al estado sin resultados", () => {
+    const html = renderToStaticMarkup(createElement(PublicCatalog, {
+      page: { items: [], total: 0, page: 1, pageSize: 12, pageCount: 0 },
+      categories: [], fragrances: [], search: "sin coincidencias", sort: "featured", storeName: "Lauril",
+    }));
+    expect(html).toMatch(/No encontramos productos<\/h2>.*href="\/productos">Limpiar filtros<\/a>/);
+    expect(html.indexOf("Limpiar filtros")).toBeLessThan(html.indexOf("catalog-filters-mobile"));
   });
 });

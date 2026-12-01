@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { startTransition, useActionState, useEffect, useState } from "react";
+import { startTransition, useActionState, useEffect, useId, useState } from "react";
 import {
   clearCartAction,
   removeCartItemAction,
@@ -22,6 +22,7 @@ export function CartQuantityControl({
   compact?: boolean;
 }>) {
   const router = useRouter();
+  const errorId = useId();
   const [quantity, setQuantity] = useState(currentQuantity);
   const [state, action, pending] = useActionState(
     updateCartItemAction,
@@ -55,6 +56,8 @@ export function CartQuantityControl({
         <form action={action} className={compact ? "cart-quantity__compact-form" : undefined}>
           <input name="variantId" type="hidden" value={variantId} />
           <input
+            aria-describedby={state.status === "error" ? errorId : undefined}
+            aria-invalid={state.status === "error" ? true : undefined}
             aria-label="Cantidad"
             disabled={pending}
             max={Math.max(maximum, 1)}
@@ -77,7 +80,7 @@ export function CartQuantityControl({
         </button>
       </div>
       {pending ? <span className="cart-quantity__pending" role="status">Actualizando…</span> : null}
-      {state.status === "error" ? <p className="action-error" role="alert">{state.message}</p> : null}
+      {state.status === "error" ? <p className="action-error" id={errorId} role="alert">{state.message}</p> : null}
     </div>
   );
 }

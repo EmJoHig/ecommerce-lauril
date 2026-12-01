@@ -9,8 +9,9 @@ import { ProductImage } from "@/shared/presentation/product-image";
 
 type VariantView = { id: string; sku: string; name: string; price: string; regularPrice: string | null; availableStock: number; isDefault: boolean };
 
-export function ProductDetail({ name, images, variants, deliveryOptions }: Readonly<{
+export function ProductDetail({ name, description, images, variants, deliveryOptions }: Readonly<{
   name: string;
+  description?: string | null;
   images: ReadonlyArray<{ id: string; url: string; altText: string }>;
   variants: ReadonlyArray<VariantView>;
   deliveryOptions?: React.ReactNode;
@@ -32,11 +33,18 @@ export function ProductDetail({ name, images, variants, deliveryOptions }: Reado
   }, [router, state]);
   const variant = variants.find((item) => item.id === variantId) ?? variants[0];
   const image = images.find((item) => item.id === imageId) ?? images[0];
-  if (!variant) return null;
+  if (!variant) return description ? <div className="product-detail__intro"><p>{description}</p></div> : null;
   return <div className="product-purchase-view">
-    <div><div className="product-detail__image"><ProductImage alt={image?.altText ?? name} priority sizes="(max-width: 800px) 100vw, 56vw" src={image?.url ?? null} /></div>{images.length > 1 ? <div className="product-thumbnails">{images.map((item) => <button aria-label={`Ver ${item.altText}`} aria-pressed={item.id === image?.id} className={item.id === image?.id ? "is-active" : ""} key={item.id} onClick={() => setImageId(item.id)} type="button"><ProductImage alt="" sizes="72px" src={item.url} /></button>)}</div> : null}</div>
+    <div className="product-detail__intro">
+      <div aria-atomic="true" className="product-detail__price" role="status">
+        {variant.regularPrice ? <del>{variant.regularPrice}</del> : null}
+        <strong>{variant.price}</strong>
+        <span className={variant.availableStock > 0 ? "stock stock--ok" : "stock stock--out"}>{variant.availableStock > 0 ? "Disponible" : "Sin stock"}</span>
+      </div>
+      {description ? <p>{description}</p> : null}
+    </div>
+    <div className="product-detail__gallery"><div className="product-detail__image"><ProductImage alt={image?.altText ?? name} priority sizes="(max-width: 800px) 100vw, 56vw" src={image?.url ?? null} /></div>{images.length > 1 ? <div className="product-thumbnails">{images.map((item) => <button aria-label={`Ver ${item.altText}`} aria-pressed={item.id === image?.id} className={item.id === image?.id ? "is-active" : ""} key={item.id} onClick={() => setImageId(item.id)} type="button"><ProductImage alt="" sizes="72px" src={item.url} /></button>)}</div> : null}</div>
     <div className="variant-picker">
-      <div className="product-detail__price">{variant.regularPrice ? <del>{variant.regularPrice}</del> : null}<strong>{variant.price}</strong></div>
       {variants.length > 1 ? <fieldset><legend>Elegí una variante</legend>{variants.map((item) => <button aria-pressed={item.id === variant.id} className={item.id === variant.id ? "variant-option is-active" : "variant-option"} key={item.id} onClick={() => { setVariantId(item.id); setQuantity(1); }} type="button"><span>{item.name}</span><strong>{item.price}</strong><small>SKU {item.sku} · {item.availableStock > 0 ? `${item.availableStock} disponibles` : "Sin stock"}</small></button>)}</fieldset> : <div className="single-variant"><strong>{variant.name}</strong><small>SKU {variant.sku} · {variant.availableStock > 0 ? `${variant.availableStock} disponibles` : "Sin stock"}</small></div>}
       <form action={action} className="add-cart-form">
         <input name="variantId" type="hidden" value={variant.id} />
@@ -44,8 +52,8 @@ export function ProductDetail({ name, images, variants, deliveryOptions }: Reado
         <button className="button button--primary button--wide" disabled={pending || variant.availableStock < 1} type="submit">
           {pending ? "Agregando…" : variant.availableStock > 0 ? "Agregar al carrito" : "Sin stock"}
         </button>
+        {state.status === "error" ? <p className="cart-feedback action-error" role="alert">{state.message}</p> : null}
       </form>
-      {state.status === "error" ? <p className="cart-feedback action-error" role="alert">{state.message}</p> : null}
       {state.status === "success" ? <p className="cart-feedback action-success" role="status">{state.message}</p> : null}
       <div className="purchase-assurances"><span>✓ Stock validado al comprar</span><span>✓ Elegís la entrega en checkout</span></div>
       {deliveryOptions}
