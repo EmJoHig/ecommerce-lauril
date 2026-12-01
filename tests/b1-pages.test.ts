@@ -48,7 +48,8 @@ describe("páginas informativas B1", () => {
     expect(html).toContain("domingos y feriados");
     expect(html).not.toContain("48 horas hábiles");
     expect(html).not.toContain("24 horas hábiles");
-    expect(html).toContain("factura electrónica C");
+    expect(html).toContain("mediante ARCA el comprobante fiscal que corresponda");
+    expect(html).not.toContain("factura electrónica C");
     expect(html).toContain("15 días corridos");
     expect(html).not.toMatch(/CUIT:|PENDIENTE/);
     expect(html).toContain("Tecnoclean — Punto de retiro Lauril");
