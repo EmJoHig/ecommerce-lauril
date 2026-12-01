@@ -25,8 +25,9 @@ Sin acceso al VPS ni a Atlas; sin envíos de correo ni pagos reales.
 
 ## Decisiones confirmadas y configuración
 
-- Marca Lauril; vendedor persona humana monotributista distinta del titular de
-  Tecnoclean.
+Definiciones ratificadas por el titular el 01/12/2026 para el lanzamiento.
+
+- Marca Lauril. Tecnoclean funciona exclusivamente como punto de retiro.
 - Contacto: `lauril.quimica66@gmail.com` y WhatsApp Business
   `+5492216901425`. Atención lunes a sábado, 9:00–19:00; primera respuesta
   comercial hasta el siguiente día hábil de atención.
@@ -36,17 +37,45 @@ Sin acceso al VPS ni a Atlas; sin envíos de correo ni pagos reales.
   (ARS 3.500). Para Mercado Pago, preparar hasta 2 días hábiles desde la
   acreditación del pago. Desde que el pedido está listo, entregar a domicilio
   hasta 1 día hábil adicional o disponer el retiro hasta 1 día hábil adicional.
-  Atención lunes a sábado, 9:00–19:00; domingos y feriados sin actividad.
+  Atención comercial lunes a sábado, 9:00–19:00, con guardia de arrepentimientos aparte.
   Revisar el cómputo exacto de días y feriados con asesor legal.
 - Pago en checkout: Mercado Pago Checkout Pro. Efectivo al retirar sigue
   pendiente como desarrollo separado.
-- Factura electrónica C manual mediante ARCA — Comprobantes en Línea, PDF
-  enviado por email y nota de crédito cuando corresponda.
-- Cambio voluntario de fragancia: 15 días corridos, producto sin usar y en
+- Facturación manual mediante ARCA a cargo de Persona B. El tipo de
+  comprobante y las condiciones de emisión dependen del encuadre que
+  confirme el contador.
+- Cambio voluntario de fragancia: 15 días corridos desde la recepción del producto, sin usar y en
   condiciones originales; diferencia de precio acordada, gestión presencial
-  sin cargo adicional y traslados voluntarios acordados previamente. El inicio
-  exacto del plazo requiere aprobación legal. No limita garantías ni
+  sin cargo adicional y traslados voluntarios acordados previamente. La redacción
+  pública sigue pendiente de aprobación legal. No limita garantías ni
   arrepentimiento.
+
+### Responsables aprobados
+
+- **Persona A:** fabricación, control de calidad, inventario y preparación de
+  pedidos.
+- **Persona B:** atención al cliente, administración, facturación,
+  coordinación de entregas, seguimiento de pagos, cambios, devoluciones y
+  arrepentimientos.
+- **Responsable técnico:** titular desarrollador del proyecto.
+- **Guardia de arrepentimientos:** Persona B revisa todos los días a las
+  10:00 y 18:00, incluidos domingos y feriados. Queda pendiente designar
+  suplente y confirmar su cobertura y cuenta individual.
+
+### Pendientes de aprobación o confirmación
+
+- El contador debe confirmar el encuadre fiscal del vendedor y el tipo de
+  comprobante. Los textos públicos del candidato usan una redacción fiscal
+  neutral hasta la confirmación profesional.
+- Faltan el nombre y apellido, CUIT y domicilio fiscal reales del vendedor,
+  así como la URL oficial del Formulario 960/D y la de su logo.
+- Los textos públicos existentes están pendientes de revisión del titular y
+  de aprobación legal y fiscal según corresponda. La ratificación comercial
+  no constituye aprobación de esos textos. Sigue pendiente resolver las
+  decisiones de privacidad y el cómputo de los plazos que requieren revisión
+  profesional.
+
+### Carga en administración
 
 En `/admin/configuracion`, quien tenga `settings.write` debe cargar el email,
 WhatsApp y dirección del punto de retiro confirmados en `StoreSettings`. El
@@ -137,14 +166,16 @@ nuevos durante la reversión de aplicación, sin borrado manual de datos.
 
 ## Facturación operativa
 
-Tras comprobar pedido y pago en la administración, el responsable obtiene
-los datos fiscales necesarios, emite manualmente la factura electrónica C en
-ARCA — Comprobantes en Línea y envía el PDF al email del cliente. Registra en
-un control privado número de pedido, tipo y número de comprobante, fecha de
-emisión y entrega. El email de pedido y la constancia de Mercado Pago no son
-facturas. La nota de crédito se emite cuando corresponda. El asesor contable
-debe validar momento de emisión, identificación del comprador y documentación
-de devoluciones. No hay integración automática con ARCA.
+Persona B está a cargo de la facturación manual mediante ARCA. Con el encuadre
+confirmado, comprobará el pedido y el pago, obtendrá los datos fiscales
+necesarios, emitirá el comprobante aplicable y enviará el PDF por email.
+Registrará en un control privado el número de pedido, tipo y número de
+comprobante y fechas de emisión y entrega. La nota de crédito se emite
+cuando corresponda. El contador debe validar el tipo de comprobante, el
+momento de emisión, la identificación del comprador y la documentación de
+devoluciones. La redacción pública conserva la facturación manual por ARCA.
+El email del pedido y
+la constancia de Mercado Pago no son comprobantes fiscales.
 
 ## Solicitudes de arrepentimiento
 
@@ -158,7 +189,8 @@ ser razonable y limitarse a seguridad. No se envía constancia automática por
 Resend: el email ingresado es público y no está verificado, por lo que podría
 usarse para enviar correos a terceros.
 
-Antes de publicar, confirmar responsable, suplente y guardia de revisión.
+Persona B es responsable de la guardia aprobada. Antes de publicar, designar
+suplente y confirmar quién cubre cada revisión en su ausencia.
 Ambos usarán cuentas administrativas individuales y el rol
 `WITHDRAWAL_OPERATOR`, sin acceso directo a Atlas. Un administrador autorizado
 ejecutará `npm run db:sync:withdrawal-permissions` después de sincronizar el
@@ -172,14 +204,13 @@ exacta por código ARR completo o número de pedido y prioridad para no resuelta
 de más antiguas a más recientes. El detalle muestra contacto e historial.
 No hay avisos automáticos. Procedimiento mínimo:
 
-1. Revisar pendientes y en gestión al menos dos veces al día, incluyendo
-   domingos, feriados y días sin atención comercial. Confirmar por escrito
-   quién cubre cada revisión y su reemplazo; el contador requiere abrir o
-   refrescar la página. La antigüedad usa tiempo calendario, no días hábiles.
+1. Revisar pendientes y en gestión a las 10:00 y 18:00 todos los días,
+   incluidos domingos y feriados. El contador del panel se actualiza al abrir
+   o refrescar la página. La antigüedad se mide en tiempo calendario.
 2. Abrir la solicitud y registrar una actuación al comenzar la gestión. Verificar
-   identidad y compra por email o WhatsApp; solicitar número de pedido solo
-   cuando sea necesario para localizarla. La falta de número no anula la
-   recepción.
+   identidad y compra por email o WhatsApp. Aceptar un email alternativo
+   si el cliente perdió acceso al original. Pedir el número sólo si hace falta
+   para localizar la compra. La solicitud se recibe también sin ese número.
 3. Contactar al consumidor, coordinar devolución y conservar constancia de
    fechas, comunicaciones y decisión. Para pagos Mercado Pago, comprobar si
    ya hubo reembolso y seguir el procedimiento seguro existente.
@@ -222,6 +253,39 @@ responsable, proveedores y ubicaciones reales de tratamiento, posibles
 transferencias internacionales, conservación por categoría, eliminación y
 procedimiento de acceso, rectificación, actualización y supresión. Verificar
 si hay herramientas ajenas al repositorio. No iniciar marketing por defecto.
+
+### Revisión técnica de privacidad — propuesta
+
+El texto público identifica los usos comprobables. La conformidad legal, los
+destinos y las condiciones efectivas de tratamiento se confirman antes de abrir.
+
+| Flujo | Evidencia disponible | Dato pendiente |
+| --- | --- | --- |
+| Alojamiento y logs | VPS con Nginx, PM2 y journal de systemd. Los logs de aplicación omiten secretos y payloads personales completos. | Región efectiva del VPS, tratamiento de accesos/IP, quién consulta los logs y rotación/retención por origen. |
+| Persistencia | MongoDB Atlas conserva los datos operativos de la aplicación. | Proveedor de nube, región del clúster, procesamiento de soporte y transferencias. |
+| Correo y pagos | Resend para correo transaccional. Mercado Pago Checkout Pro procesa pagos. | Destinos, subencargados y tratamiento efectivo de cada cuenta. |
+| Respaldos | MongoDB e imágenes se guardan cifrados en Google Drive mediante Rclone Crypt. La recuperación A1 se verificó en Windows local. | Región aplicable a la cuenta de Drive, acceso, conservación y descarte de las copias. |
+| Cookies y medición | Cookies de sesión, carrito y pedidos históricos. La búsqueda dirigida no detectó integraciones habituales de medición en el código del candidato. | Confirmar inyecciones o herramientas externas al repositorio, si existen. |
+
+Atención al cliente — Lauril recibe las solicitudes de derechos en el correo
+público. Persona B registra la fecha de recepción y conserva la constancia,
+verifica identidad de forma proporcionada y gestiona el pedido con el
+responsable. Plazos desde recepción: acceso, 10 días corridos desde la
+solicitud fehaciente. Rectificación, actualización o supresión, 5 días
+hábiles. Registrar respuesta o escalar impedimentos antes del vencimiento.
+
+El titular y su asesor deben confirmar el inventario de proveedores desde
+sus consolas o contratos, incluidos destinos y garantías de transferencia.
+Definir conservación y eliminación por categoría, incluidas solicitudes,
+logs, pedidos y respaldos, y verificar la inscripción del responsable y
+las bases que correspondan ante el Registro Nacional de Bases de Datos
+Personales. La evidencia local acredita usos, sin acreditar jurisdicciones,
+cláusulas, períodos concretos ni inscripción.
+
+Fuentes oficiales: [Ley 25.326](https://www.argentina.gob.ar/normativa/nacional/ley-25326-64790/actualizacion),
+[derechos](https://www.argentina.gob.ar/aaip/datospersonales/derechos),
+[registro](https://www.argentina.gob.ar/aaip/datospersonales/tramites) y
+[transferencias internacionales](https://www.argentina.gob.ar/transferencias-internacionales).
 
 ## Desarrollo independiente pendiente: efectivo al retirar
 

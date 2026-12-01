@@ -1118,6 +1118,89 @@ de MongoDB es una operación de incidente separada: requiere evaluar los datos
 posteriores al backup, la compatibilidad y el impacto antes de autorizarla.
 No se ejecuta automáticamente como parte de los procedimientos siguientes.
 
+## Preparación del lanzamiento con acceso controlado
+
+Propuesta para que el propietario revise y autorice por separado. La preparación
+técnica puede avanzar con los datos fiscales pendientes. La apertura al público
+requiere identidad, CUIT, domicilio fiscal, encuadre y comprobante confirmados,
+960/D y logo oficiales, textos aprobados y suplente de arrepentimientos designado.
+
+1. Revisar y confirmar el diff de textos. El candidato local parte de
+   `eff8c7b`. Al corte, el `main` remoto consultado por lectura estaba en
+   `493feaf`, ancestro del candidato, y la referencia remota de B2 en
+   `3c5023f`. Conservar los commits y evidencias. Tras autorización posterior,
+   publicar el candidato por la vía habitual, validar CI y fijar el SHA
+   exacto del release y el SHA efectivo de rollback. Si se mueve `main`,
+   volver a cotejar el ancestro antes de integrar.
+2. Registrar la resolución de la alerta de Secret Scanning del commit
+   `e4497a53` como usada en pruebas, según la evidencia de esta sección.
+   Confirmar, como parte del preflight normal, el destino y la conectividad
+   de la aplicación y los jobs con la configuración autorizada. Conservar
+   los valores de conexión fuera de registros compartidos.
+3. Confirmar las rutas y versiones efectivas de Node de PM2 y de ambos jobs
+   systemd, junto con la configuración de arranque. El runbook previo registra
+   22.23.2. Si sigue en uso, proponer un parche de seguridad de la misma serie,
+   al menos 22.23.5, validando en el entorno autorizado el arranque de Next.js,
+   Prisma y `tsx` y la ruta de reversión. Evaluar la versión disponible en la
+   ventana. El alcance documentado usa Next.js detrás de Nginx y jobs sin
+   servidor público. Los avisos de HTTP/2, TLS y Brotli dependen del uso efectivo.
+   [Publicación de seguridad de Node.js](https://nodejs.org/en/blog/vulnerability/november-2026-security-releases/).
+4. Acordar el control de acceso de la ventana productiva antes de tocar el
+   release. Restringir el sitio y las acciones de compradores al personal
+   autorizado usando el perímetro existente. Mientras falten las condiciones
+   comerciales, conservar el acceso restringido y evitar pedidos, pagos y
+   reembolsos de prueba. La excepción para el webhook firmado se define aparte
+   para los pagos preexistentes. La bandera `MERCADO_PAGO_ENABLED` también
+   gobierna ese webhook. Evitar cambiarla como sustituto del perímetro y
+   acordar cómo se preservarán los eventos si hubiera una pausa.
+5. Verificar por lectura los pedidos invitados vigentes y acordar su tratamiento.
+   Confirmar el respaldo restaurable, su vigencia para la ventana y el destino
+   productivo. Con autorización del propietario, aplicar el esquema e índices
+   aditivos y sincronizar los permisos de arrepentimiento según la guía
+   comercial. Verificar destino, webhook, timers, lock y checkpoint productivos.
+   Preparar los métodos de entrega y cuentas operativas desde administración.
+6. Desplegar sólo en la ventana autorizada y bajo control de acceso. Validar
+   únicamente el release, health, jobs y los valores efectivos de entrega y
+   permisos. Revisar checkout sin crear pedidos ni iniciar pagos. Si falla
+   una guarda, conservar el acceso restringido y usar el rollback de código
+   documentado, conservando el esquema aditivo y los registros existentes.
+7. Con el release controlado y las decisiones profesionales aprobadas, cargar
+   nombre, CUIT, domicilio y URLs HTTPS del 960/D en `/admin/configuracion`.
+   El guardado actualiza las páginas y el pie de la tienda. El encuadre y
+   tipo de comprobante quedan en el circuito fiscal de ARCA. El panel carece de
+   un editor de textos legales, por lo que un cambio posterior de redacción
+   requiere editar y publicar. El propietario autoriza la apertura por separado.
+
+Referencias: [guía comercial](B1-COMERCIAL-LEGAL.md), [condiciones operativas
+de B1](B1-PAYMENT-STATUS.md#condiciones-antes-de-autorizar-producción) y
+[rollback de código](#rollback-de-código).
+
+### Secret Scanning de MongoDB — propuesta de cierre
+
+La alerta del commit `e4497a53`, línea 50 de
+`tests/b1-scoped-reconciliation.test.ts`, corresponde a un fixture. La URI
+se construye bajo `NODE_ENV=test` y se pasa a `validateScopedEnvironment`
+para comprobar las guardas previas a la conexión. El mismo caso altera el
+host de ejemplo y la base para comprobar que el validador los rechaza.
+El host pertenece al espacio de nombres que acepta el validador, contiene
+un marcador de ejemplo y su consulta DNS SRV devolvió NXDOMAIN el 01/12/2026.
+El caso usa el fixture de pagos simulado y no autentica con esa URI.
+
+El cotejo del literal y sus componentes de autenticación encontró una única
+referencia versionada, en ese test, tanto en el candidato como en
+`origin/codex/b2-storefront` al corte. `origin/main` no la contiene.
+La revisión de los archivos de entorno locales disponibles en cuatro
+worktrees no encontró coincidencias de la pareja, el usuario ni el host.
+La aplicación, los jobs, los runners de staging y el respaldo obtienen sus
+conexiones de variables operativas independientes. No se inspeccionaron
+los valores efectivos de sistemas remotos.
+
+No se obtuvo evidencia de revocación o rotación en Atlas y el análisis
+atribuye la alerta a una credencial ficticia usada en el test. Se propone
+cerrar esa alerta concreta como **Used in tests**. La alerta de GitHub
+no se modificó. No se probó autenticación ni se registraron valores de
+conexión, nombres de usuario o secretos.
+
 ## Deploy productivo
 
 Este procedimiento se ejecuta en el VPS, en `/root/ecommerce-lauril`, después de
