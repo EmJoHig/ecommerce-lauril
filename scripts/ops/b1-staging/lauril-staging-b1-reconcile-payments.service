@@ -1,0 +1,19 @@
+[Unit]
+Description=Lauril staging B1 - Conciliacion independiente
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/root/ecommerce-lauril-staging
+Environment="PATH=/root/.nvm/versions/node/v22.23.2/bin:/usr/local/bin:/usr/bin:/bin"
+Environment="PM2_HOME=/root/.pm2"
+UMask=0077
+ExecStart=/usr/bin/flock --verbose -n -E 75 /run/lauril-staging-b1-reconcile-payments.lock /root/.nvm/versions/node/v22.23.2/bin/node /root/ecommerce-lauril-staging/reconcile-payments.mjs
+SuccessExitStatus=75
+TimeoutStartSec=240
+KillMode=control-group
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=lauril-staging-b1-reconcile-payments

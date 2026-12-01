@@ -645,12 +645,370 @@ siguen pendientes. No habilita producción ni demuestra otro intento tras rechaz
 | REG-02 | Clasificación created / null | Aprobado (PASOS 25B/26) |
 | REG-03 | Reembolso sin webhook | Pendiente de evidencia integrada; ensayo local aislado en GOAL-B1-02 |
 | REG-04 | Webhook y reconciliación concurrentes | L verificada en GOAL-B1-03; MP/staging pendiente |
-| REG-05 | Reembolsos parciales acumulativos | L verificada en GOAL-B1-03; MP/staging pendiente |
-| REG-06 | Acreditación tardía y auto-reembolso | L verificada en GOAL-B1-03; MP/staging pendiente |
-| REG-07 | Timeout y recuperación financiera | L verificada en GOAL-B1-03; MP/staging pendiente |
-| REG-08 | Índices y rendimiento MongoDB | Índices/concurrencia L verificados; auditoría/rendimiento staging pendientes |
+| REG-05 | Reembolsos parciales acumulativos | Aprobada en #10032/8fde510: secuencia manual, integridad local/inventario y cotejo externo de los tres refunds procesados completos |
+| REG-06 | Acreditación tardía y auto-reembolso | Parcialmente validada: expiración, cancelación, liberación/integridad de inventario, detección de acreditación tardía y generación del FULL comprobadas; pendiente exclusivamente confirmación externa del FULL antes de producción por HTTP 422 unprocessable_content |
+| REG-07 | Timeout y recuperación financiera | #10021 aporta correlación no demostrada y bloqueo seguro informados; no acredita timeout ni recuperación |
+| REG-08 | Índices y rendimiento MongoDB | Parcialmente validada: índices/selector/rendimiento conservados; solución operativa del conciliador aceptada y diferida a la etapa final de B1, sin autorización de instalación/activación actual |
 | REG-09 | Estados, presentación y horarios | Aprobado 10/10 |
-| REG-10 | Procedimiento operativo de recuperación | Recuperación L verificada; aprobación funcional/operativa pendiente |
+| REG-10 | Procedimiento operativo de recuperación | Parte operativa aceptada: Persona B responsable operativa y propietario/desarrollador responsable técnico; recuperaciones técnicas integradas no demostradas permanecen pendientes |
+
+**Evidencia manual informada por el propietario — 30/11/2026:** en staging,
+commit `8fde510a3260036d9ad403ddba9a762a4b5fa1ac`, #10032 completó parciales de
+150000 y 100000 centavos confirmados con referencias externas diferentes, y FULL
+del saldo de 200000 con referencia externa. Historial final informado:
+«Reembolso parcial → Reembolsado», 30/11/2026 17:27:23, según pantalla; el defecto
+de #10021 no se reprodujo. Se conservan los nueve casos locales dirigidos,
+typecheck y build aprobados de la corrección, sin repetirlos.
+
+**Lectura staging comprobada:** salida mongosh adjunta por el propietario
+(`Texto pegado.txt`), capturada el 30/11/2026 a las 20:51:04.577 UTC, base
+`lauril_ecommerce_staging`. #10032 y su único intento están REFUNDED; importe y
+acumulado 450000 centavos, saldo cero. Exactamente tres solicitudes CONFIRMED del
+mismo intento, referencias únicas y ninguna solicitud sin resolver:
+
+| Tipo | Importe (centavos) | Referencia externa registrada localmente | Confirmado UTC, 30/11/2026 |
+| --- | ---: | --- | --- |
+| PARTIAL | 150000 | `REF01M8Q26DCBWGM3M3687YBP2GWY` | 20:26:32.227 |
+| PARTIAL | 100000 | `REF01M8Q272YBK08XVBXQXCQ7Y9A7` | 20:26:55.960 |
+| FULL | 200000 | `REF01M8Q281CANFK8TVF8WYASDR2M` | 20:27:23.966 |
+
+Recurso externo del intento: `ORDTST01M8Q20FSSG55HS4X70YJDXK0Y`. El ítem registra
+una unidad y su inventario una única SALE de cantidad -1, stock 96 → 95 el
+30/11/2026 a las 20:25:18.244 UTC; stock actual 95, reservado 0. No hay movimientos
+positivos desde el primer reembolso hasta la captura ni otras SALE vinculadas al
+pedido. `allOriginalSalesMatch=false` es un falso negativo de la consulta: produjo
+`expectedQuantity="01"` por coerción de cantidad y esperaba incorrectamente una
+SALE positiva; la implementación registra `quantity: -sale.quantity`. Se evalúan
+los valores originales, sin repetir la consulta ni modificar código funcional.
+
+La lectura acredita integridad y ausencia de duplicados locales. No contiene
+respuesta de Mercado Pago y no se encontró un artefacto externo con los tres IDs
+exactos para cotejar. Único pendiente de cierre REG-05: evidencia autoritativa de
+ese mismo recurso que muestre esas tres referencias procesadas, con importes
+150000/100000/200000 centavos y sin operaciones adicionales. No se requiere otra
+prueba financiera ni repetir las comprobaciones locales.
+
+#10021, según capturas descritas por el propietario: original 450000 centavos,
+primer parcial 150000 confirmado con referencia; segundo parcial 100000 en
+revisión sin referencia, solicitado/enviado el 30/11/2026 17:03:00 según pantalla;
+acumulado 250000 y saldo 200000, con nuevas solicitudes bloqueadas. Es evidencia
+de contención de una correlación incierta para REG-07/10, no de timeout,
+recuperación ni cierre operativo. No se interviene en ese pedido. La nueva
+autorización permite sólo documentación B1 y comprobaciones de lectura; no
+reactiva la propuesta histórica de reembolsos sobre #10021.
+
+**REG-06 — diagnóstico operativo informado, 30/11/2026:** #10033, SKU BAT-003,
+cantidad 1, total 450000 centavos, creado 17:57:22 y vencido 18:12:22 (hora de
+pantalla). A las 18:21 sigue PENDING_PAYMENT, reserva no liberada y sin cancelación
+en historial. El diagnóstico VPS capturado a las 21:21:01.889547 UTC muestra
+`lauril-staging-b1` online, PID 1098561, release `b1-8fde510`, HEAD
+`8fde510a3260036d9ad403ddba9a762a4b5fa1ac`, services=[] y cron=[]. Es evidencia de
+ausencia de un expirador identificable por ese diagnóstico, compatible con una
+carencia operativa de staging; no prueba ausencia de cualquier wrapper opaco.
+El commit de la corrección de refunds no incorporó scheduler. Se prepara una
+propuesta independiente en OPERATIONS.md, sin instalarla ni activarla. Antes de
+autorizarla debe leerse el conjunto completo de pedidos vencidos elegibles de
+staging: el job existente procesa hasta 100 por ejecución, no sólo #10033.
+Se conserva #10033 sin pago ni expiración manual, sujeto a comprobar que continúa
+sin acreditación/SALE y que su checkout original permite el recorrido posterior.
+
+**REG-06 — primera expiración programada comprobada con evidencia aportada:** el
+propietario instaló y habilitó el servicio/timer independientes de staging. Las
+prelecturas de las 21:40:53.786 y 21:40:56.287 UTC validaron exclusivamente #10033,
+450000 centavos, BAT-003 × 1, intento PENDING, approved_at=null, reembolsado 0,
+sin SALE. El lanzador confirmó lectura autenticada con la configuración existente
+de staging y release `b1-8fde510`; no se imprimieron credenciales. La ejecución
+programada comenzó 30/11/2026 21:45:58 UTC y terminó 21:46:00 UTC (18:45:58–18:46:00
+ART), Result=success, ExecMainStatus=0, expired=1, con adquisición de flock
+registrada. No hubo invocación manual del expirador en el procedimiento aportado.
+Las capturas posteriores muestran #10033 CANCELLED, reserva liberada el
+30/11/2026 18:45:59 ART y transición Pendiente de pago → Cancelado por Sistema,
+motivo «La reserva venció sin confirmación de pago». En cliente ya no hay botón
+de pago y aparece el mensaje correcto de cancelación. La incidencia visual previa
+no se considera corregida: sólo dejó de manifestarse al cambiar el estado.
+Esto acredita cancelación/liberación registradas tras la primera activación del
+nuevo timer, no la rama completa de REG-06 ni el stock reservado efectivo, el
+stock físico o ausencia de SALE posteriores. Siguiente paso autorizado: lectura
+puntual de #10033 y BAT-003 antes de evaluar el pago desde el checkout original
+de Mercado Pago de Prueba; no generar otro pedido, pago ni reembolso.
+
+**REG-06 — lectura previa a acreditación tardía recibida:** captura mongosh de
+30/11/2026 21:52:57.018 UTC (18:52:57.018 ART), base
+`lauril_ecommerce_staging`. #10033 sigue CANCELLED, reserva liberada a las
+21:45:59.788 UTC, cancelación en historial a las 21:45:59.991 UTC. BAT-003 × 1,
+inventario `88c81a30-d8b9-489a-8013-ef7068b61383`: físico 98, reservado 0,
+disponible 98, versión 7. Sin movimientos físicos desde la creación del pedido
+ni movimientos/SALE vinculados a #10033; el último movimiento físico anterior
+termina en 98. Todos los checks de la lectura son true. El único intento
+`723976a5-0e3f-4862-8ff6-bb5fb77906fe` permanece PENDING, proveedor created/null,
+importe 450000, approved_at=null y reembolsado 0; refunds=[]. Recurso original:
+`ORDTST01M8Q3Z728TKAQE2KDRZAM3DGV`. Quedan acreditadas la liberación efectiva y
+la integridad local de inventario antes del siguiente paso. No es prueba de
+acreditación externa ni de disponibilidad del checkout. Próxima comprobación:
+inspeccionar exclusivamente el checkout original de Prueba, sin confirmar aún
+el pago ni crear otro recurso. REG-06 continúa abierta por acreditación tardía
+y confirmación del único auto-FULL; no se repiten consultas ni pruebas aprobadas.
+
+**REG-06 — acreditación tardía informada y capturas posteriores:** el propietario
+completó el pago de Prueba de 450000 centavos exclusivamente desde el checkout
+original de #10033, aproximadamente el 30/11/2026 18:58 ART, operación Mercado Pago
+`192564218456`. No efectuó reembolso manual. Las capturas mantienen CANCELLED,
+la liberación original 18:45:59 ART y el historial sin transición a Pagado. El
+intento aparece REQUIRES_REVIEW con proveedor processed/accredited y el mismo
+recurso `ORDTST01M8Q3Z728TKAQE2KDRZAM3DGV`. Se observa una solicitud total de
+450000 centavos creada 18:57:58 ART, sin estado/referencia externa informados,
+envío pendiente y confirmación pendiente; acumulado confirmado 0. El cliente
+muestra «Reembolso solicitado. Esperamos la confirmación de Mercado Pago».
+No se atribuye CONFIRMED ni envío efectivo a esas capturas. Próximo paso: única
+lectura de solicitud, intento, eventos, checkpoint e inventario de este caso.
+
+Límite diagnóstico relevante: approved_at puede permanecer null en la ruta de
+acreditación tardía sobre CANCELLED, porque se conserva el valor local anterior;
+refund.created_at y event.received_at son fechas de observación, no la fecha
+autoritaria de acreditación del proveedor. El reconciliador existente realiza
+GET/confirmación, no el POST inicial del auto-FULL. El timer recién instalado es
+exclusivamente de expiración y no demuestra existencia ni ejecución de un
+scheduler de reconciliación. Si persiste CREATED sin submitted_at/ID, no consta
+envío local confirmado; MongoDB por sí solo no distingue preparación por GET,
+envío interrumpido, timeout o falta de notificación auténtica. No repetir el envío
+ni ejecutar manualmente el reconciliador para inferir la causa.
+
+**REG-06 — lectura de seguimiento aportada, 30/11/2026 22:05:32.605 UTC:** salida
+mongosh adjunta (`Texto pegado.txt`). #10033 continúa CANCELLED, sin transición a
+Pagado, con liberación original 21:45:59.788 UTC preservada. Físico 98, reservado
+0, versión 7, cero movimientos/SALE y cero cambios físicos desde su creación.
+Existe exactamente una solicitud FULL de 450000 centavos,
+`fd13da27-7898-4ea1-9299-c6665ff80689`, del intento/recurso originales: CREATED,
+sin provider_refund_id, submitted_at, confirmed_at ni failure_code; creada y
+actualizada a las 21:57:58.695 UTC. El intento sigue REQUIRES_REVIEW,
+processed/accredited, approved_at=null, acumulado reembolsado 0 y updated_at
+21:57:59.254 UTC. No hay confirmación de refund ni referencia externa local.
+
+Dos eventos auténticos order.processed constan FAILED, recibidos a las
+21:57:58.695 y 21:58:00.623 UTC, ambos sin processed_at. Esto acota la incidencia
+al procesamiento fallido del webhook, tras prepararse una única solicitud local;
+no es evidencia suficiente para determinar el error HTTP ni demostrar ausencia
+de intentos POST. El checkpoint de reconciliación conserva versión 26, ciclo
+cerrado y updated_at 16:50:58.422 UTC, anterior al caso: no aporta evidencia de
+seguimiento posterior. La ausencia de seguimiento no explica por sí sola el
+fallo inicial, y el reconciliador GET-only no envía el FULL pendiente. Se requiere
+únicamente leer la trazabilidad payment.provider_http del recurso original para
+distinguir respuesta HTTP, timeout/red o fallo posterior; no reenviar webhooks,
+ejecutar jobs ni crear otra solicitud. REG-06 permanece abierta.
+
+**REG-06 — trazas de transporte aportadas para #10033:** el filtro PM2 devuelve
+10 registros del recurso original: dos GET state con respuesta 200 y dos POST
+refund, ambos con respuesta HTTP 422. Los POST tienen requestId
+`0276374f-ce9a-496d-8b5e-0945c4dee610` y
+`04073a65-892e-401c-880e-c7ab218f89d9`; ambos usan la misma huella de idempotencia
+`096db3dfc80ea3a0c3ddb889a9fca4445887b031ed41341c6472e5c54b6a4572`.
+dispatch/response/failed son fases de cada envío, no tres operaciones: la evidencia
+muestra dos intentos de transporte para una misma solicitud/clave, no dos
+reembolsos confirmados. Las respuestas 422 acreditan un rechazo HTTP de Mercado
+Pago en esos intentos; no una mera espera de confirmación local. No hay timeout
+sin respuesta HTTP en esas trazas. Continúa pendiente determinar el código
+sanitizado y motivo exacto del 422: el instrumento registra HTTP, pero no
+providerCode. CREATED y los webhooks FAILED son compatibles con un error tratado
+como transitorio (el código contempla INVALID_REQUEST con providerCode
+unprocessable_content), sin demostrar esa clasificación por sí solos; tampoco
+excluyen un fallo posterior de persistencia. No se registra una causa exacta
+inventada. El expirador no origina estos POST y el reconciliador GET-only no
+reintenta el envío inicial. No repetir POST/webhooks ni ejecutar jobs para obtener
+el error. REG-06 permanece pendiente de devolución confirmada e identificación
+de la respuesta del proveedor, conservando la integridad local ya verificada.
+
+**REG-06 — código HTTP 422 confirmado en el panel oficial de Mercado Pago:**
+capturas aportadas por el propietario para la aplicación Lauril Ecommerce.
+Primer rechazo el 30/11/2026 21:58:00 UTC, request ID del proveedor
+`b820e386-8c7d-426f-ab18-bc77cd27950e`, duración 574 ms; segundo a las 21:58:01
+UTC, request ID `6e0f41b1-e6ce-43f0-81cc-94fa52dc6f10`, duración 285 ms. Ambos
+responden únicamente `{"errors":[{"code":"unprocessable_content"}]}`. Estos IDs
+son del proveedor y no deben confundirse con los UUID locales de transporte ni
+sus duraciones. Queda comprobado el código, no un motivo de negocio más preciso
+ni su carácter temporal. La excepción existente para ese código explica el
+tratamiento transitorio esperado: conserva CREATED y propaga fallo al webhook.
+No se infiere insuficiencia de saldo ni que una espera garantice éxito.
+
+Siguiente evidencia: GET directos de sólo lectura a las dos Orders originales
+de #10032 y #10033 con las credenciales existentes de staging; emitir sólo
+estados/importes y referencias sanitizadas. Para #10033, si existe refund remoto
+no se reenvía: debe correlacionarse con la solicitud original antes de evaluar
+confirmación local. Sin refund remoto, completar CREATED implica enviar un POST,
+no una recuperación GET; sigue sin autorización en esta etapa. El runner recover
+actual exige SUBMITTED e ID conocido, por lo que no sirve directamente para este
+CREATED sin referencia. No cambiar clave ni asociar sólo por importe/horario.
+
+Propuesta sin implementar para evitar CREATED indefinido: registrar el código
+sanitizado también en errores transitorios, seguimiento GET de la operación y
+escalamiento acotado a revisión/responsable sin nuevos envíos ciegos. La regla de
+24 h existente depende de que se ejecute el reconciliador y observe un estado
+que alcance esa rama; no es garantía general ante todos los snapshots, ni crea
+un scheduler. No se habilita ninguno ni se añade un mecanismo de POST automático
+en este diagnóstico. Preservar identidad, clave e inventario.
+
+**Cotejo externo y cierre de REG-05 — GET aportados, 30/11/2026:** captura de
+22:30:43.121–22:30:44.170 UTC, dos GET HTTP 200, release `b1-8fde510`, PID 1098561,
+configuración existente de staging. #10032: request ID de consulta del proveedor
+`385e032a-a456-41d0-ba04-22793ee2a79e`, Order refunded/refunded y único pago
+`PAY01M8Q2478T3QZ2RGPRJS9GHG9T`, referencia `192542043652`, también refunded.
+Original/acreditado 450000 centavos. La lista explícita devuelve exactamente los
+tres IDs de la tabla local, todos processed y asociados a esa misma transacción:
+150000 (`3622560188`), 100000 (`3622560352`) y 200000 (`3622558726`) centavos, donde
+los valores entre paréntesis son reference_id del proveedor. Acumulado 450000,
+saldo 0 y ningún refund sin procesar. Coinciden las tres referencias REF locales
+con las externas, sin duplicados locales ni externos en las capturas. Junto con
+la secuencia manual, el rechazo de pestaña obsoleta y la integridad de inventario
+ya documentados, se cierra REG-05 para el escenario aceptado; no se atribuye
+prueba de doble clic simultáneo ni de concurrencia real REG-04. Estado integrado
+vigente: REG-01/02/05/09 aprobadas, 4/10; B1 continúa sin aprobación completa.
+Los recuentos 3/10 previos corresponden a sus cortes históricos.
+
+**REG-06 — estado externo actual de #10033 en esa lectura:** request ID del GET
+`cf312030-199f-4f27-ae2f-4d6227df8b0e`, Order processed/accredited, importe y
+acreditado 450000. Pago único `PAY01M8Q7DXGN31F9Z85G27VKDGT3`, referencia
+`192564218456`, coincide con la operación informada del checkout original.
+last_updated_date=21:57:57.91 UTC; no se interpreta como fecha específica de
+aprobación. La respuesta no contiene la propiedad refunds; el normalizador
+muestra refunds=[] y cero devuelto observado, saldo aritmético observado 450000,
+pero balanceConclusive=false por ausencia de lista explícita. No es fallo del
+GET ni evidencia de refund confirmado. No existe en este artefacto un ID externo
+que permita confirmar directamente la solicitud local CREATED mediante GET/CAS.
+No inferir un procesamiento oculto ni autorizar otro POST por ese saldo calculado.
+Los dos 422 conocidos siguen sin motivo de negocio más detallado; la espera no
+prueba que la causa haya desaparecido. Una recuperación que requiera enviar la
+devolución es una operación financiera nueva de transporte sobre la MISMA
+solicitud/clave, no una simple lectura; continúa sin implementarse ni ejecutarse.
+
+**Decisión vigente del propietario sobre REG-05/06:** conservar REG-05 aprobada
+y toda su evidencia. REG-06 se acepta parcialmente con expiración, cancelación,
+liberación/integridad del inventario, detección de acreditación tardía y generación
+de la solicitud FULL comprobadas. Queda exclusivamente pendiente la confirmación
+externa de ese FULL, cuyo envío recibió HTTP 422 unprocessable_content en Prueba;
+debe resolverse en la validación final antes de producción. No se considera
+REG-06 completamente aprobada ni se atribuye el rechazo a un defecto del ecommerce
+o a una limitación confirmada del entorno de Prueba. Se detiene la investigación
+de #10033 en esta etapa; no intervenir tampoco sobre #10021. Los apartados previos
+de diagnóstico/recuperación se conservan como antecedentes, no como autorización
+para continuar esas operaciones. La próxima validación independiente es la
+aceptación operativa de REG-10, mediante las evidencias ya obtenidas, sin nuevos
+envíos ni cambios de estado; no acredita una recuperación financiera no ejecutada.
+
+**REG-10 — aceptación operativa expresa del propietario:** responsable operativa:
+Persona B de Lauril, encargada de ventas, administración y finanzas. Responsable
+técnico: propietario y desarrollador del ecommerce. Persona B revisará diariamente
+solicitudes abiertas, estados en revisión e incidencias mediante las herramientas
+administrativas disponibles. Ante referencia faltante, timeout, HTTP 404, saldo
+discordante o incertidumbre financiera, conservará evidencia y escalará al técnico
+antes de cualquier nuevo envío. También escalará la ausencia de confirmación por
+24 horas; el riesgo de duplicación exige escalamiento inmediato. Sólo se cierra
+con consistencia local/externa de identidad, importe y estado, nunca por importe
+solamente. Persona B no ejecuta comandos VPS, modifica MongoDB ni realiza
+recuperaciones financieras técnicas. Estas reglas quedan aceptadas como
+procedimiento operativo.
+
+La aceptación cubre responsabilidades, control, escalamiento y criterio de cierre;
+no demuestra recuperaciones técnicas aún no contrastadas, resolución de #10021,
+confirmación del FULL de #10033 ni aprobación íntegra de REG-10. Se conservan REG-05
+cerrada y REG-06 parcialmente validada con su pendiente externo antes de producción.
+No se interviene en ninguno de esos dos pedidos. La siguiente validación
+independiente es REG-08: lectura acotada de índices y selector/explain mediante
+el modo audit de la instrumentación existente, sin ejecutar conciliación ni
+operaciones financieras. Las verificaciones de scheduler/locks de conciliación
+siguen separadas de la expiración de pedidos y no se consideran acreditadas por
+el timer de expiración instalado. No se repiten las pruebas locales aprobadas.
+
+**REG-08 — captura única audit staging aportada:** ejecutada el 30/11/2026
+23:40:44.968–23:40:46.853 UTC, base `lauril_ecommerce_staging`, release
+`b1-8fde510`, HEAD `8fde510a3260036d9ad403ddba9a762a4b5fa1ac`, instrumento SHA256
+`0ded6fcc123c891203aaf28721006927d99275c344b667c1d9c9038c94fe18c2`.
+Evidencia privada del VPS:
+`/root/ecommerce-lauril-staging/deployment-records/reg08-audit-VzlGUa/evidence.json`.
+Exit 0 y status=captured. El selector real, incluido el filtro relacional de
+refunds, devolvió 13 candidatos de un máximo 25 en 42,421834 ms, por debajo del
+umbral aprobado de 2000 ms; cutoff 23:35:45.108 UTC, checkpoint versión 26,
+sin cursor. Volumen observado: 30 intentos y 11 refunds, sin carga sintética.
+
+Las validaciones del instrumento comprobaron los índices requeridos, claves,
+unicidad y filtros parciales de intentos, refunds, eventos y SALE. El explain
+capturado muestra IXSCAN de `payment_attempts_reconciliation_cursor_idx`, 30
+documentos/30 claves examinadas y usedDisk=false. Los 4 ms corresponden al tramo
+de ejecución del cursor expuesto por las estadísticas sanitizadas; no se atribuye
+esa cifra a la duración total de toda la agregación. nReturned=30 de ese tramo
+previo a los filtros relacionales no contradice los 13 candidatos finales ni
+viola el límite de página 25. El maxTimeMS servidor del explain fue 2000; el
+umbral Prisma se verifica al retornar la consulta, no cancela su ejecución a 2 s.
+El unique=false emitido para _id_ es producto de normalizar el atributo unique
+ausente mediante !!unique, no evidencia de pérdida de la unicidad inherente de _id.
+
+Se acepta esta evidencia de índices/selector/rendimiento para el volumen actual
+de staging; no representa rendimiento productivo ni prueba nuevas carreras.
+No se ejecutó conciliación ni se modificaron índices/pedidos desde la captura.
+REG-08 sigue parcial: falta contrastar la configuración y exclusión operativa
+del scheduler de conciliación de staging con sus registros existentes; el timer
+de expiración no la sustituye. No repetir esta captura ni los tests U/L aprobados.
+
+**REG-08 — diagnóstico operativo de conciliación aportado:** captura de sólo
+lectura del 30/11/2026 23:51:54.919 UTC. PM2 `lauril-staging-b1` online, PID
+1098561, release `b1-8fde510`, HEAD `8fde510a3260036d9ad403ddba9a762a4b5fa1ac`.
+La configuración de la aplicación apunta a `lauril_ecommerce_staging` y
+`staging.tecnoclean.shop`, Mercado Pago habilitado y token presente, sin exponerlo.
+Esto describe la aplicación, no un conciliador independiente en ejecución.
+
+Las unidades `lauril-staging-b1-reconcile-payments.service` y
+`lauril-staging-b1-reconcile-payments.timer` devuelven LoadState=not-found,
+inactive/dead, sin FragmentPath, DropInPaths ni habilitación. services=[],
+timers=[], cron=[], pm2Reconcilers=[], locks=[], discoveryReadable=true:
+faltan las unidades esperadas y no se detectaron alternativas en el alcance
+inspeccionado. No se afirma ausencia universal de wrappers opacos ni de crontabs
+de otros usuarios. No existen aquí frecuencia, bloqueo ni ejecuciones de ese
+servicio que puedan acreditarse. La captura de índices/rendimiento ya validada
+se conserva y no se repite; REG-08 continúa parcial por este faltante operativo.
+
+Solución mínima propuesta, sin instalar ni activar: reutilizar el patrón del
+expirador con lanzador independiente que resuelva el release activo, compruebe
+base/host y configuración de staging y registre resultados sanitizados; ejecutar
+el `db:reconcile-payments` existente bajo Type=oneshot y
+`/run/lauril-staging-b1-reconcile-payments.lock`, flock -n -E 75. Timer propio:
+primera activación a 5 min, posteriores 10 min después del final, precisión 30 s.
+Requiere revisión del conjunto seleccionable y autorización separada: el job hace
+GET externos pero actualiza snapshots/estados y checkpoint locales, y puede
+alcanzar #10021/#10033. No activarlo mientras esas intervenciones sigan excluidas.
+No modifica producción ni resuelve por sí solo el POST 422 del FULL de #10033.
+No se crean scripts ni se aplican cambios operativos en este diagnóstico.
+
+**REG-08 — solución operativa aceptada y diferida por el propietario:** conservar
+las comprobaciones aprobadas de índices y rendimiento, sin repetirlas. Pendientes
+exclusivos de la etapa final de B1: instalar servicio y timer de conciliación de
+staging; resolver release dinámico y demostrar aislamiento de producción; lock
+exclusivo; frecuencia de diez minutos después de finalizar cada ejecución;
+registros sanitizados; comprobar y autorizar previamente el alcance financiero;
+observar la primera ejecución programada y verificar sus resultados. Esta
+aceptación del diseño no autoriza implementar, instalar ni activar ahora.
+Permanecen excluidas las intervenciones sobre #10021 y #10033.
+
+**Continuidad bajo las restricciones vigentes:** no queda una REG independiente
+que pueda completarse sólo repitiendo lecturas o pruebas ya aprobadas. REG-05
+permanece cerrada; REG-06 y REG-08 parciales; parte operativa de REG-10 aceptada.
+Dependencias para el cierre: (1) puesta en marcha y comprobación del conciliador
+staging, con autorización de alcance; (2) confirmación externa del FULL pendiente
+de REG-06 tras el 422, sin atribuir una causa no demostrada; (3) evidencia integrada
+segura y autorizada de REG-03 (recuperación sin webhook), REG-04 (concurrencia real
+webhook/conciliación), REG-07 (timeout/recuperación sin duplicación) y la parte
+técnica aún no demostrada de REG-10. Reutilizar U/L y evidencia real existentes;
+no fabricar fallos, nuevos pagos ni carreras para cerrar criterios. Si un caso no
+puede obtenerse con seguridad, requiere una decisión explícita del propietario
+antes de declarar cerrado B1; no se convierte en aprobado por falta de escenario.
+La incidencia visual registrada conserva pendiente su corrección o decisión
+expresa de aceptación; no se transforma en una nueva prueba REG ni se corrige ahora.
+
+**Incidencia visual registrada, sin corregir:** en la página del cliente de
+#10033 el botón desaparece al vencer `reservationActive`, pero sigue el mensaje
+«Podés continuar pagando en Mercado Pago. Usarás el mismo pago». El presentador
+considera el intento de pago, sin contexto del vencimiento; la alternativa de
+mensaje por cancelación sólo se aplica cuando el pedido ya está CANCELLED. El
+botón y StartPaymentCheckout sí bloquean iniciar/continuar desde la tienda con
+reserva vencida. Este defecto de presentación no demuestra liberación de reserva
+ni explica la falta de ejecución del expirador. No se modificó código funcional.
 
 Codex prepara localmente y analiza evidencia sanitizada. Las validaciones manuales
 en staging y todas las operaciones en VPS, Atlas o Mercado Pago corresponden al
@@ -666,9 +1024,9 @@ despliegues ni ejecuciones del reconciliador.
 | REG-05 | Acumulados, saldo y formulario obsoleto. | Original = reembolsado + saldo; último parcial o FULL del saldo completa el total, sin restock. |
 | REG-06 | Carrera expiración/acreditación y recuperación. | Si gana expiración: CANCELLED, reserva liberada, cero SALE y una operación FULL. Job prepara sin POST; envío inicial por webhook auténtico o intervención autorizada. |
 | REG-07 | Timeout, POST demorado y snapshots atrasados. | Misma operación/clave; confirmación con correlación suficiente. Sin ID/evidencia suficiente permanece revisión, sin reenvío ciego. |
-| REG-08 | Contratos de selección y checkpoint simulados. | Propietario comprueba índices/locks, carreras reales, explain y latencia. Volumen y umbral de rendimiento requieren aprobación técnica previa. |
+| REG-08 | Contratos de selección/checkpoint y concurrencia local conservados. | Índices y selector/explain staging verificados sobre 30 intentos/11 refunds, umbral 2 s; pendiente configuración/exclusión operativa del conciliador, sin extrapolar a producción. |
 | REG-09 | Cobertura existente de presentación y horarios. | Conservar 10/10; repetir sólo aspectos afectados por cambios posteriores o evidencia contradictoria. |
-| REG-10 | Procedimiento y salidas operativas simuladas. | Responsable, control diario, escalamiento y cierre con nueva lectura consistente; aprobación funcional/financiera pendiente. |
+| REG-10 | Procedimiento y salidas operativas simuladas. | Responsables, control diario, escalamiento y criterio de cierre aceptados; no sustituye la comprobación de recuperaciones técnicas integradas pendientes. |
 
 Los criterios detallados corresponden al plan técnico aprobado para preparar la
 regresión; no son evidencias de ejecución ni autorizaciones financieras. Cualquier
@@ -1506,3 +1864,114 @@ Simplificaciones justificadas de AGENTS.md, sólo propuestas: unir «Validación
 Corrección adicional necesaria para el bloqueante runtime ya registrado: overrides acotados de minimatch 3.1.5 → brace-expansion 1.1.21 y minimatch 5.1.9 → brace-expansion 2.1.7; source-map-js 1.2.2. Resolución e instalación exclusivamente con caché npm offline, sin scripts ni red. Se comprobó glob en ambas ramas, roundtrip de source maps y exportación/lectura Excel. Se conserva brace-expansion 5.0.9 de tooling y uuid con su clasificación previa; no se declara auditoría completa ni ausencia de vulnerabilidades. Los tres parches runtime quedan resueltos en el código local; todavía no están desplegados ni contrastados mediante build/CI del release. No se ejecutó build porque el layout usa next/font/google y la instrucción vigente impide operaciones remotas antes de autorización; no sustituirlo por una compilación con configuración alterada.
 
 Validación final de esta preparación: ocho casos dirigidos distintos aprobados (cuatro guardas/parser/transporte, auditoría completa con selector real e índices/explain, recuperación del comando tras gracia natural y bloqueo previo a ella, trazabilidad sanitizada tolerante a fallo de logger, compatibilidad de los tres parches runtime). Hubo correcciones y repeticiones acotadas del arnés de recuperación y de auditoría al endurecer sus guardas; no se repitieron las REG aprobadas ni el laboratorio 9/9. Typecheck, lint de los tres archivos de código afectados y revisión de diff satisfactorios. [Evidencia local del instrumento](evidence/b1-staging-instrument-local-20261130.json): audit/recovery con huellas registradas por corrida; la corrección posterior de la variable del subproceso mongosh afecta sólo audit, no el recorrido recover ya validado; no nuevas aprobaciones integradas. No build ni auditoría online. Recomendación: revisión e incorporación a staging después de la autorización agrupada, sin merge ni habilitación productiva hasta resolver criterios y bloqueantes restantes.
+
+
+## Finalización consolidada B1 — corte local vigente, 30/11/2026
+
+La autorización consolidada permite cambios funcionales/pruebas/documentación
+exclusivamente en b1-integration. Sustituye las restricciones históricas que
+impedían preparar código; no habilita remotos, instalación/activación, push ni
+despliegue. Los registros anteriores se conservan como evidencia histórica.
+No se intervino en #10021/#10033 ni en B2/C1/producción. REG-05 sigue aprobada;
+REG-06 conserva toda su evidencia aceptada y el pendiente externo del FULL tras
+HTTP 422 unprocessable_content, sin atribuir una causa no demostrada.
+
+### Corrección visual y trazas
+
+El detalle del cliente usa reservationActive también para el mensaje: con reserva
+vencida/liberada o pedido cancelado no invita a continuar pagando, aun si el pedido
+sigue PENDING_PAYMENT antes del expirador. No cambia estados ni afirma liberación
+por vencimiento; mantiene mensajes de acreditación/revisión/reembolso y prioridad
+de solicitudes abiertas. Se verificó el render con el arnés existente y mocks;
+no acredita una sesión E2E de Next.js ni actualización automática de una pestaña
+que permanezca abierta al vencer.
+
+payment.provider_http agrega providerCode al registro failed de la misma requestId,
+usando el parser/sanitizador existente (máximo 100 caracteres, alfanumérico,
+guion/guion bajo). Conserva status HTTP en failed cuando hubo respuesta; timeout
+sin respuesta conserva null. dispatch/response siguen registrados antes de leer
+el cuerpo; providerCode es null hasta extraerlo. No registra body/headers/URL/PII,
+ni cambia clasificación financiera. Código inválido/no parseable queda null;
+fallar el logger no altera el resultado del gateway. Esto permite diagnosticar
+futuros errores sin explicar retroactivamente el 422 conocido.
+
+### REG-03 — recuperación sin webhook
+
+Laboratorio existente con MongoDB real efímero y proveedor HTTP loopback: refund
+con ID conocido, gracia natural de cinco minutos, cero eventos webhook, GET-only
+en conciliación, exactamente un POST inicial y un refund remoto simulado. Termina
+CONFIRMED/REFUNDED, saldo cero, misma solicitud/clave, SALE e inventario intactos;
+repetición sin cambios. Cobertura técnica local aprobable. Falta confirmación
+integrada equivalente con recurso de Prueba autorizado si se exige cierre de REG.
+
+### REG-04 — concurrencia webhook/conciliación
+
+Ambas intercalaciones del procesador real y conciliador sobre MongoDB local
+pasaron: gana webhook y gana job, con lectura concurrente demorada. Misma solicitud,
+ID y huella; sin degradación de CONFIRMED ni segunda SALE/refund/POST. Los webhooks
+se invocan como caso de uso, sin entrega HTTP/firma real. Cobertura local aprobable;
+la carrera integrada requiere intervalos superpuestos y correlacionados de
+notificación auténtica y conciliación en staging, no una secuencia manual.
+
+### REG-07 — timeout y ausencia de duplicación
+
+POST demorado y timeout después de aceptación simulada pasaron sin duplicación.
+Cuando no se recibe ID externo, el GET recupera acumulado/saldo autoritativos pero
+la solicitud queda REQUIRES_REVIEW con refund_correlation_unproven; una nueva
+solicitud se bloquea. No es una confirmación por importe ni una recuperación
+financiera cerrada. Con ID conocido, la recuperación GET conserva la identidad y
+confirma sin reenvío. Contención e idempotencia locales aprobables; demostrar
+un timeout real y su recuperación/correlación suficiente sigue siendo externo.
+No fabricar fallos sobre pagos reales ni usar #10021 como prueba de timeout.
+
+### REG-10 — comprobaciones técnicas
+
+R10_RECOVERY verificó HTTP 404, preservación de SUBMITTED, siguiente conciliación
+GET exitosa, confirmación única, repetición sin cambios e inventario intacto.
+Dos pruebas dirigidas adicionales acreditan escalamiento a las 24 horas sin POST
+y que un 503 global no adelanta el candidato/checkpoint. Se reutiliza, sin repetir,
+la evidencia previa del instrumento recover con baseline, GET acotado y CAS
+(evidence/b1-staging-instrument-local-20261130.json). Cobertura técnica local
+completada; responsables y procedimiento aceptados se conservan. Su aprobación
+integrada sigue dependiendo de recuperación externa y cierre consistente.
+
+### REG-08 — paquete operativo preparado, sin instalar ni activar
+
+Lanzador y service/timer revisables en scripts/ops/b1-staging; procedimiento en
+OPERATIONS.md, sección del paquete independiente. Reutiliza guardas del expirador,
+resuelve release dinámico, base/host exactos, flag/token existentes, lock exclusivo
+propio, logs permitidos y timer diez minutos después del fin. Sintaxis comprobada;
+PM2/proc/dotenv reales, systemd-analyze verify, flock y primera ejecución programada
+quedan para Linux/staging con autorización separada. No repetir índices/selector/
+rendimiento aprobados. No activar mientras el conjunto seleccionable pueda
+intervenir en #10021/#10033 bajo la exclusión vigente.
+
+### Resultados y evidencia preservada
+
+Diez casos dirigidos distintos, diez aprobados: cuatro Vitest y seis del laboratorio
+(REG-03, dos REG-04, dos REG-07, un REG-10). Sin repetir REG-05/06/08 aprobadas.
+Typecheck, lint sólo de código modificado, node --check del lanzador y diff --check
+satisfactorios. MongoDB efímero y simuladores cerrados con cleanupOk=true. No suite
+completa, build, consultas ni escrituras remotas. El selector del laboratorio ahora
+admite varios nombres explícitos, rechaza desconocidos/duplicados y conserva el
+comportamiento por defecto; permite compartir una sola espera natural de gracia.
+
+- [Índice y hashes de esta preparación](evidence/b1-consolidated-local-20261130.json).
+- [REG-03 nueva evidencia](evidence/b1-consolidated-reg03-20261130.json).
+- [REG-04/07/10 nueva evidencia](evidence/b1-consolidated-group-20261130.json).
+- [Cuatro pruebas Vitest](evidence/b1-consolidated-vitest-20261130.json).
+
+No se aprueba una REG integrada nueva mediante simulación. Permanecen REG-01/02/
+05/09 aprobadas (4/10), REG-06/08 parciales y aceptación operativa REG-10 preservada.
+Se puede aprobar el alcance técnico local indicado de REG-03/04/07/10; no confundir
+esas aprobaciones con cierre externo. Se conservan complementos externos históricos
+como OBS-16/E2E pendientes, sin repetir evidencias válidas ni ampliarlos aquí.
+
+Próximo paso: revisión del paquete y autorización separada de incorporación a
+staging y del conjunto seleccionable. Resolver antes la incompatibilidad entre el
+job global y los pedidos excluidos; luego comprobar las unidades y una primera
+corrida programada. Agrupar la evidencia externa imprescindible REG-03/04/07/10 y
+el pendiente 422/confirmación FULL de REG-06 bajo alcance expresamente autorizado,
+reutilizando casos existentes permitidos. Si un escenario externo obligatorio no
+ocurre con seguridad, sigue pendiente o requiere una decisión explícita de alcance;
+no se aprueba por simulación ni por ausencia de oportunidad.

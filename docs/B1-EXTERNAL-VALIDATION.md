@@ -1,5 +1,86 @@
 # B1 — procedimiento externo consolidado
 
+## Corte vigente — incorporación consolidada, 30/11/2026
+
+El propietario aceptó las correcciones y las diez pruebas locales. Se preparan
+commits locales en b1-integration para un único despliegue posterior; no hay
+push, despliegue, activación ni operación financiera autorizados por este corte.
+Esta sección prevalece sobre las propuestas históricas inferiores: #10021 y
+#10033 están excluidos de observación/recuperación/operación y no se reutilizan.
+REG-05 y las evidencias aceptadas de REG-06 se conservan sin repetirlas.
+
+### Compatibilidad y alcance revisados
+
+Base local y último release de staging acreditado: 8fde510a3260036d9ad403ddba9a762a4b5fa1ac
+(b1-8fde510, PM2 lauril-staging-b1). Compatibilidad estática respecto de esa
+base: sin cambios de schema, índices, dependencias, variables obligatorias,
+contratos financieros ni configuración de despliegue. Código funcional nuevo:
+sólo mensaje de reserva y campos sanitizados de trazabilidad. REG-03/04/07/10
+reutilizan la lógica de negocio existente; se incorpora selección múltiple del
+laboratorio, pruebas y evidencia local. El paquete REG-08 es inerte hasta su
+instalación y activación separadas. Node 22.23.2 documentado en staging admite
+las APIs del lanzador. No se hizo acceso remoto ni se afirma el estado actual
+del VPS: antes de desplegar, el propietario debe comprobar que la base/release
+no cambió y ejecutar el build normal/CI del candidato. No repetir los diez casos
+aceptados si el código validado no cambia.
+
+### Aislamiento mínimo propuesto
+
+Primero reutilizar validate-b1-staging.ts en observe/recover con manifest de un
+único fixture permitido: pedido/intento/recurso/refund/importe/huella, revisión y
+vencimiento exactos. Su transporte bloquea POST y otros recursos; recover exige
+SUBMITTED e ID externo conocido, aplica el finalizador real/CAS y no usa el
+selector ni checkpoint global. No introducir exclusiones por número de pedido
+en negocio ni cambiar estados/fechas. Preferir un recurso de Prueba ya elegible
+no protegido; si no existe, proponer un solo pedido dedicado con variante y stock
+propios, usando los flujos normales, sujeto a autorización financiera expresa.
+No ejecutar contra staging los fixtures del laboratorio local ni copiar pedidos.
+
+Para probar el bucle real ReconcileMercadoPagoPayments sin alcance global,
+la alternativa mínima es un adaptador transitorio del instrumento de validación:
+lista positiva del único fixture, gateway GET-only y checkpoint exclusivo en
+memoria de la corrida, reutilizando los contratos y el patrón del laboratorio.
+Debe comprobar identidad, elegibilidad y gracia antes de devolver el candidato;
+fallar antes de escribir ante desacuerdo. No modificar el selector productivo ni
+el checkpoint compartido. Este modo NO existe todavía en el instrumento y NO
+forma parte del paquete listo: requiere implementación y pruebas dirigidas antes
+de incluirlo en el mismo despliegue si se elige esta alternativa. recover actual
+no acredita ese bucle ni su scheduler. Se evita así otra base, aplicación o
+credenciales, sin simular Mercado Pago ni la entrega de webhooks.
+
+El servicio global preparado permanece deshabilitado: con el alcance actual no
+puede activarse de forma segura si selecciona pedidos protegidos. El ensayo
+acotado no aprueba automáticamente su operación global. La comprobación de
+systemd/flock y primera corrida programada deberá usar el runner acotado ya
+validado, con unidad/lock de ensayo separados, o esperar una autorización de
+alcance compatible con el job global. No simular esto con exit 0 ni un job vacío.
+
+### Un solo lote integrado propuesto, sin ejecución autorizada
+
+- Una prelectura del release/entorno, identidad del fixture y alcance; una captura
+  conjunta de unidades/logs. Conservar índices/explain aprobados, sin repetirlos.
+- Sobre el mismo fixture: UI/OBS-16 cuando su estado lo permita, una operación de
+  Prueba autorizada y su única devolución. observe puede capturar hasta veinte
+  muestras, cada treinta segundos, en un comando por fase/recurso; no agregar
+  consultas mongosh manuales entre pasos si el artefacto ya contiene los datos.
+- Si queda SUBMITTED con ID conocido durante la gracia natural: recuperar por
+  GET/CAS para REG-03 y REG-10; si coincide con webhook auténtico y hay intervalos
+  correlacionados, evaluar REG-04. Para exigir carrera con el bucle del job,
+  usar únicamente el runner acotado propuesto después de implementarlo/validarlo.
+- REG-07 sólo se acredita con timeout real y correlación suficiente. No forzarlo
+  sobre la operación financiera ni crear otro pedido para perseguirlo. Sin ID,
+  conservar revisión; si no ocurre, queda pendiente sin nueva aprobación.
+- REG-08: combinar verify, inspección de unidad/lock y primera corrida programada
+  segura con el lote anterior cuando exista el runner acotado. REG-10 reutiliza
+  esa evidencia y los responsables/escalamiento aceptados. No repetir REG-05/06.
+
+El FULL pendiente de REG-06 tras 422 unprocessable_content no puede completarse
+sin intervenir en #10033: conserva su pendiente y requerirá autorización específica
+o decisión expresa de alcance. No inferir causa del 422. Detener ante identidad,
+saldo, entorno, referencia o alcance incierto; preservar artefactos sin reenviar.
+El propietario ejecuta todo paso VPS; no se autoriza ahora ninguno de estos pasos.
+
+
 Preparación del 30/11/2026. Sustituye las propuestas externas anteriores que exigían otra aplicación o una ventana artificial sin webhook. Sólo **Lauril Ecommerce**, Prueba en staging y Producción en producción; Tecnoclean Ecommerce excluida. No cambia criterios ni autoriza ejecución.
 
 ## Ejecución y evidencia únicas

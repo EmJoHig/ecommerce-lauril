@@ -1,0 +1,12 @@
+[Unit]
+Description=Lauril staging B1 - Conciliacion diez minutos despues de finalizar
+
+[Timer]
+OnActiveSec=5min
+OnUnitInactiveSec=10min
+AccuracySec=30s
+RandomizedDelaySec=0
+Unit=lauril-staging-b1-reconcile-payments.service
+
+[Install]
+WantedBy=timers.target

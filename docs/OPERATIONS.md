@@ -111,6 +111,257 @@ conectividad y estado del proveedor por canales privados. Para pagos con
 [PAYMENTS.md](PAYMENTS.md) antes de reintentar o intervenir datos. No compartir
 logs sin revisar y ocultar cualquier dato sensible presente.
 
+## Propuesta de expiración automática de staging B1 — no instalada
+
+Propuesta preparada el 30/11/2026 para evaluación del propietario. No autoriza
+instalación, activación ni ejecución manual. El diagnóstico de staging no halló
+unidades/cron de expiración identificables; #10033 sigue pendiente tras vencer.
+La programación productiva descrita más abajo no se reutiliza ni se modifica.
+
+### 1. Alcance previo: sólo lectura
+
+En la sesión mongosh existente, consultar exclusivamente la base de staging. El
+filtro replica el selector de `db:expire-orders`: pendiente, vencido y reserva
+no liberada (null o campo ausente). Se listan todos los elegibles al corte, aunque
+el job toma como máximo 100 por ejecución. La programación permanente procesará
+también los que venzan después: la autorización debe contemplar ambos alcances.
+No activar si aparecen pedidos inesperados o estados locales contradictorios.
+
+```javascript
+(() => {
+  const d = db.getSiblingDB("lauril_ecommerce_staging");
+  const cutoff = new Date();
+  const candidates = d.orders.aggregate([
+    {$match: {status: "PENDING_PAYMENT", payment_expires_at: {$lte: cutoff},
+      reservation_released_at: null}},
+    {$sort: {payment_expires_at: 1, _id: 1}},
+    {$project: {_id: 1, order_number: 1, status: 1, total_in_cents: 1,
+      payment_expires_at: 1, reservation_released_at: 1}},
+    {$lookup: {from: "order_items", localField: "_id", foreignField: "order_id",
+      pipeline: [{$project: {_id: 0, sku: 1, quantity: 1}}], as: "items"}},
+    {$lookup: {from: "payment_attempts", localField: "_id", foreignField: "order_id",
+      pipeline: [{$project: {_id: 0, status: 1, amount_in_cents: 1,
+        refunded_amount_in_cents: 1, approved_at: 1}}], as: "payments"}},
+    {$lookup: {from: "inventory_movements", localField: "_id", foreignField: "reference_id",
+      pipeline: [{$match: {reference_type: "ORDER", type: "SALE"}},
+        {$project: {_id: 0, quantity: 1, created_at: 1}}], as: "sales"}}
+  ], {maxTimeMS: 5000}).toArray();
+  print(EJSON.stringify({database: d.getName(), cutoff, count: candidates.length,
+    maxPerExecution: 100, candidates}, null, 2));
+})();
+```
+
+Conservar #10033: no pagar, cancelar, editar ni invocar el expirador manualmente.
+Si aparece elegible, sin acreditación local ni SALE, puede servir para observar
+la primera cancelación programada tras instalar el timer. La acreditación tardía
+posterior depende de que su checkout original siga admitiendo el flujo de Prueba.
+Una programación creada ahora no acredita que existiera antes de este diagnóstico.
+
+### 2. Definición revisable del lanzador operativo
+
+Sólo después de autorización, el propietario guardará el contenido siguiente en
+`/root/ecommerce-lauril-staging/expire-orders.mjs`, root:root y modo 0700. No
+sobrescribir un archivo existente sin revisarlo. Es un lanzador del script actual,
+sin reglas nuevas de cancelación ni llamadas al proveedor de pagos.
+
+Resuelve el directorio real del proceso PM2 exacto en cada ejecución; no depende
+de `current`, de un symlink ni de un SHA fijo. Lee privadamente la configuración
+del proceso y los archivos dotenv de ese release, sin ejecutar archivos como
+shell. Aborta si el proceso no está online, cambia durante la preparación, la
+ruta no pertenece a releases de staging, faltan datos, o la URI/APP_URL no
+corresponden a la base y host exactos de staging. No modifica credenciales.
+
+```javascript
+import fs from "node:fs";
+import path from "node:path";
+import { parseEnv } from "node:util";
+import { spawnSync } from "node:child_process";
+
+const base = "/root/ecommerce-lauril-staging";
+const bin = "/root/.nvm/versions/node/v22.23.2/bin";
+const name = "lauril-staging-b1";
+const commandEnv = { PATH: `${bin}:/usr/local/bin:/usr/bin:/bin`,
+  HOME: "/root", PM2_HOME: "/root/.pm2" };
+let stage = "configuration";
+const requireCondition = (ok, code) => { if (!ok) throw new Error(code); };
+const active = () => {
+  const daemon = Number(fs.readFileSync("/root/.pm2/pm2.pid", "utf8").trim());
+  requireCondition(daemon > 1, "PM2_UNAVAILABLE");
+  process.kill(daemon, 0);
+  const result = spawnSync(`${bin}/pm2`, ["jlist"], { env: commandEnv,
+    encoding: "utf8", timeout: 10000, maxBuffer: 8 * 1024 * 1024 });
+  requireCondition(result.status === 0 && !result.error, "PM2_READ_FAILED");
+  const apps = JSON.parse(result.stdout).filter(app => app.name === name);
+  requireCondition(apps.length === 1 && apps[0].pid > 0 &&
+    apps[0].pm2_env.status === "online", "STAGING_NOT_ONLINE");
+  const app = apps[0], release = fs.realpathSync(app.pm2_env.pm_cwd);
+  requireCondition(release.startsWith(`${base}/releases/`) &&
+    fs.realpathSync(`/proc/${app.pid}/cwd`) === release, "RELEASE_MISMATCH");
+  return { app, release };
+};
+
+try {
+  const { app, release } = active();
+  const runtime = Object.fromEntries(fs.readFileSync(`/proc/${app.pid}/environ`, "utf8")
+    .split("\0").filter(Boolean).map(value => {
+      const i = value.indexOf("="); return [value.slice(0, i), value.slice(i + 1)];
+    }));
+  const config = { ...runtime };
+  for (const source of [app.pm2_env.env || {}, app.pm2_env])
+    for (const key of ["MONGODB_URI", "APP_URL", "NODE_ENV"])
+      if (config[key] === undefined && typeof source[key] === "string") config[key] = source[key];
+  requireCondition((config.NODE_ENV || "production") === "production", "NODE_ENV_MISMATCH");
+  for (const file of [".env.production.local", ".env.local", ".env.production", ".env"]) {
+    const full = path.join(release, file);
+    if (!fs.existsSync(full)) continue;
+    for (const [key, value] of Object.entries(parseEnv(fs.readFileSync(full, "utf8"))))
+      if (config[key] === undefined) config[key] = value;
+  }
+  requireCondition(config.MONGODB_URI && config.APP_URL &&
+    !config.MONGODB_URI.includes("${") && !config.APP_URL.includes("${"), "ENV_UNRESOLVED");
+  const uri = new URL(config.MONGODB_URI), host = new URL(config.APP_URL);
+  requireCondition(["mongodb:", "mongodb+srv:"].includes(uri.protocol) &&
+    decodeURIComponent(uri.pathname) === "/lauril_ecommerce_staging", "DATABASE_MISMATCH");
+  requireCondition(host.protocol === "https:" && host.hostname === "staging.tecnoclean.shop",
+    "APP_URL_MISMATCH");
+  const pkg = JSON.parse(fs.readFileSync(path.join(release, "package.json"), "utf8"));
+  requireCondition(pkg.scripts?.["db:expire-orders"] === "tsx scripts/expire-pending-orders.ts",
+    "EXPIRATION_COMMAND_MISMATCH");
+  const again = active();
+  requireCondition(again.app.pid === app.pid && again.release === release, "RELEASE_CHANGED");
+  stage = "execution";
+  const result = spawnSync(`${bin}/npm`, ["run", "db:expire-orders"], {
+    cwd: release, env: { ...commandEnv, NODE_ENV: "production", TZ: "UTC",
+      MONGODB_URI: config.MONGODB_URI, APP_URL: config.APP_URL },
+    encoding: "utf8", timeout: 210000, maxBuffer: 1024 * 1024,
+    stdio: ["ignore", "pipe", "pipe"]
+  });
+  const summaries = (result.stdout || "").split(/\r?\n/).flatMap(line => {
+    try { return [JSON.parse(line)]; } catch { return []; }
+  }).filter(value => value && value.job === "expire-pending-orders");
+  const summary = summaries.at(-1);
+  requireCondition(!result.error && result.status === 0 && summary?.status === "ok" &&
+    Number.isInteger(summary.expired) && summary.expired >= 0, "EXPIRATION_FAILED");
+  console.info(JSON.stringify({ job: "staging-b1-expire-orders", status: "ok",
+    release, expired: summary.expired, at: new Date().toISOString() }));
+} catch (error) {
+  console.error(JSON.stringify({ job: "staging-b1-expire-orders", status: "error", stage,
+    reasonCode: /^[A-Z][A-Z0-9_]+$/.test(error.message) ? error.message : "REDACTED",
+    at: new Date().toISOString() }));
+  process.exitCode = 1;
+}
+```
+
+No copiar URI/tokens a los archivos systemd, argumentos ni registros. Dotenv se
+interpreta sin expansión; si la configuración requiere interpolación `${...}`, el
+lanzador se detiene y debe revisarse esa dependencia antes de autorizarlo. Las
+llamadas capturan stdout/stderr y publican sólo el resumen permitido; un error no
+imprime mensajes del proveedor, Prisma, variables ni payloads. Se preservan los
+errores por código/etapa y exit status. No ejecutarlo para «probar» su configuración:
+ejecutarlo ya procesa pedidos. La validación previa de abajo sólo comprueba sintaxis.
+
+### 3. Unidades nuevas, exclusivas de staging
+
+Después de autorización, crear root:root, modo 0644, sin sobrescribir unidades
+existentes. Archivo `/etc/systemd/system/lauril-staging-b1-expire-orders.service`:
+
+```ini
+[Unit]
+Description=Lauril staging B1 - Expirar pedidos pendientes
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/root/ecommerce-lauril-staging
+Environment="PATH=/root/.nvm/versions/node/v22.23.2/bin:/usr/local/bin:/usr/bin:/bin"
+Environment="PM2_HOME=/root/.pm2"
+UMask=0077
+ExecStart=/usr/bin/flock --verbose -n -E 75 /run/lauril-staging-b1-expire-orders.lock /root/.nvm/versions/node/v22.23.2/bin/node /root/ecommerce-lauril-staging/expire-orders.mjs
+SuccessExitStatus=75
+TimeoutStartSec=240
+KillMode=control-group
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=lauril-staging-b1-expire-orders
+```
+
+Archivo `/etc/systemd/system/lauril-staging-b1-expire-orders.timer`:
+
+```ini
+[Unit]
+Description=Lauril staging B1 - Expiracion cada cinco minutos
+
+[Timer]
+OnActiveSec=5min
+OnUnitActiveSec=5min
+AccuracySec=30s
+RandomizedDelaySec=0
+Unit=lauril-staging-b1-expire-orders.service
+
+[Install]
+WantedBy=timers.target
+```
+
+La primera ejecución será programada aproximadamente cinco minutos después de
+activar el timer, con precisión de 30 s; no ejecutar el servicio manualmente.
+Luego la referencia es la última activación. El bloqueo y el nombre de unidad
+son distintos de producción; una ejecución ya activa no se solapa por systemd y
+`flock` protege otras invocaciones que utilicen ese mismo lock. Exit 75 significa
+omisión por bloqueo, no cancelación comprobada. No se reutiliza el lock productivo.
+
+### 4. Comprobación e instalación: diferidas hasta autorización
+
+Requisitos: paths de Node/npm/PM2 existentes, `flock`, PM2 de root ya activo,
+release con tsx/Prisma generados y configuración de staging sin ambigüedad. No
+instalar dependencias ni copiar credenciales. Revisar y autorizar el resultado
+del paso 1 antes de crear archivos; refrescar esa lectura antes de activar si el
+alcance pudo cambiar. Si hay interpolación dotenv, unidad/archivo previo, proceso
+ambiguo o un candidato inesperado, detenerse sin cambiar estados/configuración.
+
+Una vez autorizados y creados los tres archivos anteriores, el propietario hará:
+
+```bash
+(
+set -euo pipefail
+for file in /root/ecommerce-lauril-staging/expire-orders.mjs /etc/systemd/system/lauril-staging-b1-expire-orders.service /etc/systemd/system/lauril-staging-b1-expire-orders.timer; do
+  test -f "$file" && test ! -L "$file"
+  test "$(stat -c '%U:%G' "$file")" = root:root
+done
+test "$(stat -c '%a' /root/ecommerce-lauril-staging/expire-orders.mjs)" = 700
+test "$(stat -c '%a' /etc/systemd/system/lauril-staging-b1-expire-orders.service)" = 644
+test "$(stat -c '%a' /etc/systemd/system/lauril-staging-b1-expire-orders.timer)" = 644
+/root/.nvm/versions/node/v22.23.2/bin/node --check /root/ecommerce-lauril-staging/expire-orders.mjs
+systemd-analyze verify /etc/systemd/system/lauril-staging-b1-expire-orders.service /etc/systemd/system/lauril-staging-b1-expire-orders.timer
+# Sólo si ambas comprobaciones son satisfactorias:
+systemctl daemon-reload
+systemctl enable --now lauril-staging-b1-expire-orders.timer
+)
+```
+
+No ejecutar esta secuencia todavía. No se reinicia PM2 ni ninguna unidad
+productiva. La recarga registra las unidades nuevas; no edita unidades de producción.
+
+Después de su primera ejecución natural, comprobar sólo estas unidades y #10033:
+
+```bash
+systemctl show lauril-staging-b1-expire-orders.timer --property=ActiveState,LastTriggerUSec,NextElapseUSecMonotonic,TimersMonotonic
+systemctl show lauril-staging-b1-expire-orders.service --property=Result,ExecMainStatus,ExecMainStartTimestamp,ExecMainExitTimestamp
+journalctl -u lauril-staging-b1-expire-orders.service -n 30 --no-pager --utc
+```
+
+Esperado: timer activo; ejecución status ok con release dinámico y número de
+expirados; #10033 CANCELLED, reserva liberada, historial de cancelación y cero
+SALE. No pagar hasta comprobarlo. Si falla, detener sólo este timer mediante
+`systemctl disable --now lauril-staging-b1-expire-orders.timer` y conservar logs;
+ello no interrumpe un servicio ya en ejecución ni revierte cancelaciones. No
+restaurar estados/reservas manualmente. Esperar que finalice antes de intervenir.
+
+Los cambios futuros de release deben conservar el directorio elegido hasta que
+termine cualquier ejecución en curso. La próxima activación resolverá de nuevo
+el proceso activo; no hay ruta fija a `8fde510` ni dependencia de `current`.
+
 ## Expiración programada
 
 El timer activa el servicio aproximadamente cada cinco minutos. `OnBootSec=2min`
@@ -991,3 +1242,89 @@ de entorno, código, base de datos, PM2 ni configuración de Mercado Pago.
 Al registrar evidencias, conservar únicamente resultados operativos necesarios;
 no copiar emails de clientes, tokens, secretos, IDs internos de MongoDB o Mercado
 Pago ni otros datos sensibles. Revisar y redactar los logs antes de compartirlos.
+
+
+## REG-08 — paquete preparado del conciliador independiente de staging (B1)
+
+Preparación local autorizada el 30/11/2026. Complementa el diseño aceptado;
+no se instaló, activó ni ejecutó. Las restricciones históricas de preparación
+quedan sustituidas únicamente por esta autorización local. Se conservan las
+comprobaciones aprobadas de índices, selector y rendimiento, sin repetirlas.
+
+Archivos revisables en el repositorio:
+
+- scripts/ops/b1-staging/reconcile-payments.mjs
+- scripts/ops/b1-staging/lauril-staging-b1-reconcile-payments.service
+- scripts/ops/b1-staging/lauril-staging-b1-reconcile-payments.timer
+
+El lanzador reutiliza las guardas del expirador documentado: proceso PM2 exacto
+lauril-staging-b1 online, directorio real bajo /root/ecommerce-lauril-staging/releases/,
+cwd efectivo coincidente y segunda lectura de PID/release antes de ejecutar.
+Resuelve cada release dinámicamente, sin SHA fijo ni symlink current. Reutiliza
+privadamente su configuración existente y dotenv sin expansión; exige base exacta
+lauril_ecommerce_staging, HTTPS staging.tecnoclean.shop, flag de pagos true y token
+presente. No puede certificar que el token sea de Prueba: el propietario debe
+confirmar su procedencia antes de autorizar activación. No crear credenciales.
+
+Ejecuta sólo el comando existente db:reconcile-payments y valida su definición.
+Mantiene límites de 100 candidatos/páginas de 25, gracia de cinco minutos,
+checkpoint/CAS e invariantes actuales. Realiza GET al proveedor y escrituras
+locales; no envía el POST inicial de una devolución pendiente. No resuelve el
+422 unprocessable_content ni demuestra su causa. Todo el conjunto seleccionable
+puede resultar afectado: no es una herramienta de recuperación por pedido.
+
+La unidad independiente usa flock --verbose -n -E 75 sobre
+/run/lauril-staging-b1-reconcile-payments.lock; 75 significa omisión por lock
+ocupado, no ejecución exitosa. Todas las invocaciones operativas deben pasar por
+ese mismo lock. systemd no solapa la misma unidad; el CAS sigue defendiendo la
+aplicación frente a invocaciones que omitan flock. El timer espera cinco minutos
+desde su activación y luego diez minutos desde la finalización de cada ejecución
+(OnUnitInactiveSec), precisión 30 s. No hay Restart automático. Timeout del hijo:
+210 s; servicio: 240 s, KillMode=control-group. Un corte puede dejar trabajo
+parcial: conservar evidencia y evaluar antes de otro envío.
+
+El lanzador captura stdout/stderr y publica sólo campos escalares permitidos de
+trazas HTTP, resultados por intento y resumen/checkpoint; no publica cuerpos,
+URLs, headers, entorno ni errores crudos. Conserva providerCode sanitizado y
+huellas. Fallo, revisión, conflicto de checkpoint, timeout o resumen ausente
+producen exit 1. Los logs no sustituyen una alarma: Persona B controla diariamente
+el estado y escala al responsable técnico según REG-10. No confundir el timer
+de expiración ya instalado con este conciliador aún no instalado.
+
+### Condiciones previas a una futura instalación
+
+El propietario debe autorizar separadamente release/código y alcance después de
+leer candidatos/checkpoint sin ejecutarlos. #10021 y #10033 siguen excluidos: si
+pueden seleccionarse, NO activar este job global mientras esa exclusión siga
+vigente. No agregar filtros temporales ni editar estados para sortearla. Confirmar
+la procedencia de Prueba del token, rutas reales de Node/PM2 y ausencia de otra
+unidad/cron equivalente. No repetir índices/explain ya aprobados sin un cambio
+que invalide su evidencia.
+
+Validaciones previas sin ejecutar el job, desde el futuro release de staging:
+
+~~~sh
+node --check scripts/ops/b1-staging/reconcile-payments.mjs
+systemd-analyze verify scripts/ops/b1-staging/lauril-staging-b1-reconcile-payments.service scripts/ops/b1-staging/lauril-staging-b1-reconcile-payments.timer
+~~~
+
+La comprobación systemd debe hacerse en Linux con las rutas aprobadas disponibles;
+no se considera cubierta por node --check en Windows. Las guardas reales de
+PM2/proc/dotenv y la exclusión mediante flock permanecen pendientes de ese entorno.
+
+Sólo tras autorización, el propietario copiará sin sobrescribir archivos previos
+no revisados: lanzador a /root/ecommerce-lauril-staging/reconcile-payments.mjs
+(root:root 0700), las dos unidades a /etc/systemd/system/ (root:root 0644).
+Tras verify y revisión, daemon-reload y enable --now del timer exacto de staging;
+no iniciar manualmente el servicio para simular la primera ejecución.
+Conservar systemctl cat/show/list-timers y journalctl de la unidad de staging,
+primera activación programada, inicio/fin, adquisición/omisión de lock y resumen.
+Una omisión 75 no acredita conciliación ni exclusión concurrente por sí sola.
+Comprobar resultados locales/externos consistentes y ausencia de POST del job;
+los saldos/estados no se aprueban sólo porque el proceso termina con exit 0.
+
+Detener ante entorno/release/alcance discordante, fallo, revisión o duplicado.
+Reversión operativa autorizable: disable --now del timer exacto de staging
+(no cancela una ejecución ya activa), preservar logs y esperar su fin; no editar
+MongoDB, revertir confirmaciones financieras ni eliminar checkpoint. Producción,
+su servicio/timer/lock y su configuración quedan fuera de todo este paquete.
