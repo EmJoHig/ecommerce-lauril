@@ -1975,3 +1975,31 @@ el pendiente 422/confirmación FULL de REG-06 bajo alcance expresamente autoriza
 reutilizando casos existentes permitidos. Si un escenario externo obligatorio no
 ocurre con seguridad, sigue pendiente o requiere una decisión explícita de alcance;
 no se aprueba por simulación ni por ausencia de oportunidad.
+
+
+## Runner acotado — preparación local autorizada para el candidato consolidado
+
+Implementado scripts/validate-b1-scoped-reconciliation.ts, sin cambio de negocio,
+esquema, dependencias ni exposición pública. Reutiliza selector/finalizador/job
+reales; única allowlist de fixture, GET-only, checkpoint propio en memoria y
+escrituras transaccionales limitadas al seguimiento del refund autorizado.
+Rechaza #10021/#10033 por manifest y por número real en la transacción; no se
+accedió a los pedidos reales. Los centinelas de prueba con esos números existen
+sólo en MongoDB efímero local. Preservar todas las aprobaciones anteriores,
+especialmente REG-05 y la parte aceptada de REG-06; 422/FULL externo sigue pendiente.
+
+Diez casos NUEVOS de aislamiento aprobados; no se repitieron los diez anteriores.
+Se corrigió durante desarrollo el aborto de violaciones de alcance en GET: el job
+normal las trataría como error de candidato, el runner las propaga como aborto.
+Se repitieron sólo comprobaciones afectadas por ese cambio y guardas adicionales.
+MongoDB real local acredita rollback y ausencia de cambios en pedidos ajenos,
+inventario/SALE, eventos, auditorías y checkpoint global; selección antes de la
+gracia devuelve cero sin GET. La prueba inyecta reloj sólo localmente; el CLI no
+admite override de tiempo y las integradas requieren gracia natural.
+
+Resultados/huellas: evidence/b1-scoped-local.json y artefactos vinculados.
+Typecheck, lint dirigido y diff check aprobados; sin build/suite global, remotos,
+push, despliegue, servicios ni finanzas externas. No nueva REG integrada aprobada.
+Secuencia y alcance vigentes: B1-EXTERNAL-VALIDATION.md, sección del runner
+implementado. REG-03/10 comparten devolución; REG-04/08 otra fase del mismo pedido
+cuando sea viable; timeout financiero REG-07 no se sustituye por timeout GET.

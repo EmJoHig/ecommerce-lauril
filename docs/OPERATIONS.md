@@ -1328,3 +1328,23 @@ Reversión operativa autorizable: disable --now del timer exacto de staging
 (no cancela una ejecución ya activa), preservar logs y esperar su fin; no editar
 MongoDB, revertir confirmaciones financieras ni eliminar checkpoint. Producción,
 su servicio/timer/lock y su configuración quedan fuera de todo este paquete.
+
+
+## B1 — validación acotada sin activar el conciliador global
+
+Runner local implementado: scripts/validate-b1-scoped-reconciliation.ts.
+Procedimiento vigente, manifest y agrupación en B1-EXTERNAL-VALIDATION.md,
+sección «Runner acotado implementado». No hay instalación/activación autorizada.
+Usa lógica real y selector restringido al fixture antes de paginar, GET-only,
+checkpoint por invocación en memoria y guardas transaccionales de identidad.
+No crea refunds ni toca inventario/SALE; #10021/#10033 quedan bloqueados por
+manifest y por número real releído dentro de cada transacción.
+
+Para ensayo programado futuro usar unidad/timer TRANSITORIOS del runner acotado,
+manifest y output nuevos, lock exclusivo de fixture. El servicio permanente
+preparado continúa llamando al job GLOBAL y NO debe activarse bajo la exclusión
+vigente. No reemplazar silenciosamente su ExecStart con una invocación distinta.
+Una corrida del runner no acredita recurrencia ni operación global; conservar
+pendientes esos criterios de REG-08. Tras refund terminal no reprogramar intentos
+sobre el mismo fixture. Sólo el propietario puede administrar el VPS, después de
+la autorización específica, conservando evidencia y sin tocar producción.

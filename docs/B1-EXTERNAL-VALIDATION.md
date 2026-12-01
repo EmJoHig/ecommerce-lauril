@@ -1,5 +1,126 @@
 # B1 — procedimiento externo consolidado
 
+## Runner acotado implementado — candidato consolidado vigente
+
+Este corte sustituye la propuesta anterior de runner aún inexistente. Autorización
+actual: implementación y comprobación LOCAL; no publicación, VPS, despliegue,
+activación, modificación remota ni operación financiera. Conserva todas las
+aprobaciones/evidencias, especialmente REG-05/06; el FULL tras 422 sigue pendiente
+sin inferir causa ni intervenir en #10033. #10021 también permanece excluido.
+
+scripts/validate-b1-scoped-reconciliation.ts es CLI privado, sin ruta pública,
+script npm de arranque ni importación por la aplicación. Usa el selector real de
+Prisma restringido ANTES de ordenar/paginar, ReconcileMercadoPagoPayments y su
+finalizador/UOW transaccional real. Sólo sigue un refund existente: no aprueba
+pagos, no crea refunds, no procesa eventos ni modifica inventario/SALE. Permite
+únicamente actualizar ese refund/intento y transicionar el pedido por reembolso.
+Cada transacción/reintento relee identidad, número real, importe y huella; bloquea
+pedidos protegidos aun si el manifest declara otro número. Cualquier acceso ajeno
+aborta y revierte la transacción. Los fallos de alcance durante GET se propagan
+como aborto, aunque el conciliador normal trate errores GET como recuperables.
+
+El checkpoint es nuevo en memoria por invocación: no lee/escribe el global ni
+reanuda otra corrida. El GET se restringe al único recurso ORDTST autorizado,
+sin redirecciones, POST ni otros destinos. Un ID externo desconocido puede quedar
+REQUIRES_REVIEW por correlación no demostrada; nunca se asocia sólo por importe.
+Una ejecución sin candidato, con fallo o revisión no aprueba ninguna REG.
+
+### Preparación privada y comando único por fase (NO ejecutar aún)
+
+Desde el release real /root/ecommerce-lauril-staging/releases/<release>, el
+propietario confirma Prueba de Lauril Ecommerce y exporta privadamente
+B1_STAGING_APP_URL, B1_STAGING_MONGODB_URI y B1_STAGING_MP_ACCESS_TOKEN.
+No dotenv implícito: exige host Atlas aprobado, base exacta staging, HTTPS de
+staging, TLS seguro, release de staging, código rastreado limpio y HEAD exacto.
+NODE_ENV=production en staging no certifica entorno ni procedencia del token.
+El propietario debe confirmar esas identidades, sin compartir credenciales.
+
+Manifest privado, modo 0600, por corrida, reemplazando todos los placeholders:
+
+~~~json
+{
+  "mode": "reconcile-scoped",
+  "approval": "REEMPLAZAR_AUTORIZACION_EXPRESA",
+  "runId": "REEMPLAZAR_UUID",
+  "application": "Lauril Ecommerce",
+  "environment": "staging-test",
+  "testCredentialsAndUnchangedWebhooksConfirmed": true,
+  "database": "lauril_ecommerce_staging",
+  "appUrl": "https://staging.tecnoclean.shop",
+  "mongoHost": "REEMPLAZAR_HOST_ATLAS_APROBADO.mongodb.net",
+  "sourceHead": "REEMPLAZAR_HEAD_FINAL_40_HEX",
+  "expiresAt": "REEMPLAZAR_UTC_MAXIMO_24_HORAS",
+  "allowlist": [{
+    "orderId": "REEMPLAZAR_UUID",
+    "orderNumber": "REEMPLAZAR_NUMERO_NO_PROTEGIDO",
+    "attemptId": "REEMPLAZAR_UUID",
+    "attemptNumber": 1,
+    "resourceId": "ORDTST_REEMPLAZAR_SIN_GUIONES",
+    "totalInCents": "REEMPLAZAR_CENTAVOS_ENTEROS",
+    "refundId": "REEMPLAZAR_UUID",
+    "refundInCents": "REEMPLAZAR_CENTAVOS_ENTEROS",
+    "keySha256": "REEMPLAZAR_HUELLA_64_HEX",
+    "providerRefundId": "REEMPLAZAR_ID_CONOCIDO_O_NULL_JSON"
+  }]
+}
+~~~
+
+Tomar los identificadores y huella de una captura observe ya autorizada del
+fixture, sin copiar la clave completa ni correlacionar por importe/horario.
+El manifest no concede autorización por sí mismo; debe vincularse con la decisión
+expresa del propietario. La lista admite exactamente UN fixture y rechaza ambos
+números protegidos. No usar fixtures/seed del laboratorio contra staging.
+
+~~~sh
+node node_modules/tsx/dist/cli.mjs scripts/validate-b1-scoped-reconciliation.ts /ruta/privada/manifest.json /ruta/privada/evidencia-nueva.json
+~~~
+
+Output creado exclusivamente, modo 0600: no reutilizar archivo ni runId. Captura
+baseline, GET, resultados por intento, checkpoint propio y estado final, incluidos
+metadatos de eventos del recurso para cotejar intervalos. No contiene cuerpos,
+credenciales, datos personales ni claves completas. Exit 1 exige preservar y
+revisar: no reintentar automáticamente. Tras confirmación completa, el fixture
+ya no tiene solicitud abierta: no programar recurrencia indiscriminada.
+
+### Secuencia integrada mínima y límites de fixture compartido
+
+1. Una sola prelectura agrupada: release/entorno de staging, procedencia de Prueba,
+   fixture/stock dedicados, identidades y saldo. Preferir fixture existente apto y
+   autorizado. Si no existe, proponer un solo pedido/pago de Prueba nuevo, con dos
+   devoluciones de su saldo; importes y operaciones requieren autorización aparte.
+   No repetir índices/explain, REG-05 ni ramas aceptadas de REG-06.
+2. REG-03 + REG-10: primera devolución con ID inequívoco, pendiente local sin
+   webhook recuperador. Tras gracia natural, una invocación acotada y su artefacto
+   verifican confirmación, saldo, inventario y ausencia de nuevo POST. Si webhook
+   ya confirmó, no alterar estados ni generar otra operación para forzar la rama.
+3. REG-04 + parte operativa REG-08: segunda devolución del saldo del MISMO pedido
+   puede usar ejecución programada del runner y notificación auténtica concurrente.
+   Exige solicitud todavía elegible y solapamiento acreditado; no basta secuencia
+   manual. REG-03 sin webhook y REG-04 con webhook concurrente no se prometen sobre
+   la misma fase terminal. Cada solicitud requiere su propio manifest/captura.
+4. REG-07 sólo se comparte si ocurre naturalmente un timeout del envío financiero
+   y hay correlación inequívoca. Este runner no envía ni provoca ese timeout; un
+   timeout GET o una respuesta 422 no lo acreditan. Sin ID mantiene revisión.
+   Si queda incierto y bloquea el saldo, no continuar con otra devolución; puede
+   requerir fixture aparte y nueva autorización. No garantizar cierre con un pedido.
+
+Para REG-08 el propietario podrá, con autorización posterior, programar UNA
+invocación mediante unidad/timer transitorios exclusivos de staging: mismo
+comando, WorkingDirectory del release exacto, EnvironmentFile privado, UMask=0077,
+Type=oneshot, KillMode=control-group, timeout 240 s, inicio a cinco minutos y
+flock --verbose -n -E 75 /run/lauril-staging-b1-reconcile-fixture.lock.
+No usar el servicio global preparado: sigue fuera de alcance. La omisión 75 sólo
+acredita lock ocupado, no conciliación. Reunir configuración/estado, adquisición
+del lock, primera ejecución programada, JSON y logs de todos los procesos en una
+captura; cotejar webhook por recurso e intervalos sin otras consultas manuales si
+los artefactos ya contienen los datos. No retrasar/reinyectar webhooks para forzarla.
+Una corrida transitoria no prueba recurrencia cada diez minutos ni el servicio
+GLOBAL: esos criterios operativos conservan su pendiente y autorización separados.
+Detener ante alcance, saldo o identidad discordante; preservar estado/logs. Una
+reversión operativa futura detiene sólo la unidad/timer transitorios propios,
+sin editar MongoDB, checkpoint global ni revertir confirmaciones financieras.
+
+
 ## Corte vigente — incorporación consolidada, 30/11/2026
 
 El propietario aceptó las correcciones y las diez pruebas locales. Se preparan
