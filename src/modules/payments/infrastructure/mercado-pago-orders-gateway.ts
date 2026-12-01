@@ -200,21 +200,27 @@ export class MercadoPagoOrdersGateway implements PaymentGateway {
     };
     const started = performance.now();
     // Logging must never change a financial operation's outcome. No headers/body/URL.
+    let responseStatus: number | null = null;
+    let providerCode: string | null = null;
     const report = (phase: string, status: number | null = null) => {
-      try { console.info(JSON.stringify({ ...correlation, phase, status, elapsedMs: Math.round(performance.now() - started) })); } catch { /* transport remains authoritative */ }
+      try { console.info(JSON.stringify({ ...correlation, phase, status, providerCode, elapsedMs: Math.round(performance.now() - started) })); } catch { /* transport remains authoritative */ }
     };
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
       report("dispatch");
       const response = await this.fetchFn(`${this.baseUrl}${path}`, { ...init, signal: controller.signal });
-      report("response", response.status);
+      responseStatus = response.status;
+      report("response", responseStatus);
       const text = await readLimitedText(response);
-      if (!response.ok) throw httpError(response.status, providerErrorCode(text));
+      if (!response.ok) {
+        providerCode = providerErrorCode(text);
+        throw httpError(response.status, providerCode);
+      }
       try { return JSON.parse(text) as unknown; }
       catch { throw invalidResponse(); }
     } catch (error) {
-      report("failed");
+      report("failed", responseStatus);
       if (error instanceof PaymentGatewayError) throw error;
       if (controller.signal.aborted) {
         throw new PaymentGatewayError("TIMEOUT", "Mercado Pago no respondió a tiempo.");

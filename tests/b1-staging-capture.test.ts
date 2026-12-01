@@ -141,3 +141,32 @@ it("parches runtime conservan glob de ambas ramas, mapas de fuente y exportació
   const ExcelJS=(await import("exceljs")).default;const w=new ExcelJS.Workbook();w.addWorksheet("Pagos").addRow(["ARS",4500]);
   const copy=new ExcelJS.Workbook();await copy.xlsx.load(await w.xlsx.writeBuffer());expect(copy.getWorksheet("Pagos")!.getCell("B1").value).toBe(4500);
 });
+
+
+it("B1 consolidado: traza providerCode sanitizado y estado HTTP sin exponer respuestas", async () => {
+  const { MercadoPagoOrdersGateway } = await import("../src/modules/payments/infrastructure/mercado-pago-orders-gateway");
+  const log = vi.spyOn(console, "info").mockImplementation(() => {});
+  try {
+    for (const [body, code] of [
+      [{ errors: [{ code: "unprocessable_content", message: "PRIVATE-PII" }], token: "SECRET-TOKEN" }, "unprocessable_content"],
+      [{ code: "bad code SECRET-TOKEN" }, null],
+      [{ errors: [{ code: "x".repeat(101) }] }, null],
+      ["PRIVATE-PII", null],
+    ] as const) {
+      log.mockClear();
+      const gateway = new MercadoPagoOrdersGateway("SECRET-TOKEN", "https://example.test", {
+        fetchFn: async () => new Response(JSON.stringify(body), { status: 422 }),
+      });
+      await expect(gateway.getPaymentState("PRIVATE-RESOURCE")).rejects.toMatchObject({ code: "INVALID_REQUEST", providerCode: code });
+      const records = log.mock.calls.map(([s]) => JSON.parse(String(s)));
+      expect(records.map(r => r.phase)).toEqual(["dispatch", "response", "failed"]);
+      expect(records[2]).toMatchObject({ status: 422, providerCode: code, requestId: records[0].requestId });
+      for (const secret of ["PRIVATE-PII", "SECRET-TOKEN", "PRIVATE-RESOURCE", "message", "errors"]) expect(JSON.stringify(records)).not.toContain(secret);
+    }
+    log.mockImplementation(() => { throw Error("logger unavailable"); });
+    const gateway = new MercadoPagoOrdersGateway("SECRET", "https://example.test", {
+      fetchFn: async () => new Response('{"errors":[{"code":"unprocessable_content"}]}', { status: 422 }),
+    });
+    await expect(gateway.getPaymentState("PRIVATE")).rejects.toMatchObject({ providerCode: "unprocessable_content" });
+  } finally { log.mockRestore(); }
+});

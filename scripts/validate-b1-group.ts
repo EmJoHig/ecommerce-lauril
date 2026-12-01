@@ -277,10 +277,12 @@ async function prepare(c: Case, record: Record<string, unknown>): Promise<{ veri
 async function main() {
   assertLabConfiguration(process.env, []);
   const args = process.argv.slice(2);
-  assert.ok(args.length === 0 || (args.length === 1 && names.includes(args[0] as Name)), "B1_INVALID_SCENARIO");
-  const selected = args.length ? names.filter((name) => name === args[0]) : names;
+  assert.ok(args.length <= names.length && new Set(args).size === args.length
+    && args.every((name) => names.includes(name as Name)), "B1_INVALID_SCENARIO");
+  const selected = args.length ? names.filter((name) => args.includes(name)) : names;
   const directory = await createRunDirectory(), file = join(directory, "group-evidence.json");
-  const sourceFiles = ["scripts/validate-b1-group.ts", "scripts/validate-b1-reg03.ts", "scripts/b1-reg03-lab.ts"];
+  const sourceFiles = ["scripts/validate-b1-group.ts", "scripts/validate-b1-reg03.ts", "scripts/b1-reg03-lab.ts",
+    "src/modules/payments/infrastructure/mercado-pago-orders-gateway.ts"];
   const evidence: Record<string, unknown> = { goal: "GOAL-B1-03", startedAt: new Date(), status: "running",
     validationLevel: "isolated-mongodb-local-http-simulator", regressionsApproved: [],
     sourceHead: execFileSync("git", ["rev-parse", "HEAD"], { cwd: project, encoding: "utf8", windowsHide: true }).trim(),

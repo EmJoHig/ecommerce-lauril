@@ -1,0 +1,1426 @@
+{
+  "goal": "GOAL-B1-03",
+  "startedAt": "2026-11-30T23:59:43.209Z",
+  "status": "passed",
+  "validationLevel": "isolated-mongodb-local-http-simulator",
+  "regressionsApproved": [],
+  "sourceHead": "8fde510a3260036d9ad403ddba9a762a4b5fa1ac",
+  "sourceFilesSha256": {
+    "scripts/validate-b1-group.ts": "43e898819f54dffe658e66e3aa4db61669e81f161b5c02d3ecf901ec90cd7de0",
+    "scripts/validate-b1-reg03.ts": "7ff44b2d7b140e1100c8f9abab9b076bfd4b025b6e1fce10ad7ea09b4d6e665b",
+    "scripts/b1-reg03-lab.ts": "f3fe14aad0e3c9ba6dac103d12bdde2eda94adf4de147fb47f1913a1a8842f66",
+    "src/modules/payments/infrastructure/mercado-pago-orders-gateway.ts": "9cf6d0d79b99c9faf9f5639a4aacd85236f11ea472d382c7146194e16ccfd90d"
+  },
+  "limitations": [
+    "No Mercado Pago/staging",
+    "Processor de webhook sin HTTP/firma entrante",
+    "Sin explain representativo ni aprobación de procedimientos humanos"
+  ],
+  "scenarios": [
+    {
+      "name": "R04_WEBHOOK_FIRST",
+      "status": "passed",
+      "http": {
+        "request": [
+          {
+            "phase": "request",
+            "method": "GET",
+            "path": "/v1/orders/LAB-GROUP",
+            "allowed": true
+          },
+          {
+            "phase": "request",
+            "method": "GET",
+            "path": "/v1/orders/LAB-GROUP",
+            "allowed": true
+          },
+          {
+            "phase": "request",
+            "method": "POST",
+            "path": "/v1/orders/LAB-GROUP/refund",
+            "allowed": true
+          },
+          {
+            "phase": "request",
+            "method": "GET",
+            "path": "/v1/orders/LAB-GROUP",
+            "allowed": true
+          }
+        ],
+        "reconciliation": [
+          {
+            "phase": "reconciliation",
+            "method": "GET",
+            "path": "/v1/orders/LAB-GROUP",
+            "allowed": true
+          }
+        ]
+      },
+      "providerReceived": [
+        {
+          "method": "GET",
+          "path": "/v1/orders/LAB-GROUP"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/orders/LAB-GROUP"
+        },
+        {
+          "method": "POST",
+          "path": "/v1/orders/LAB-GROUP/refund"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/orders/LAB-GROUP"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/orders/LAB-GROUP"
+        }
+      ],
+      "logs": [
+        {
+          "source": "reconciliation",
+          "paymentAttemptId": "6dec64da-b6df-44a0-8ec4-892094cbcd5d",
+          "outcome": "ignored",
+          "scope": "refund_followup",
+          "reasonCode": "candidate_changed"
+        }
+      ],
+      "before": {
+        "order": {
+          "id": "f3f1f6db-2cff-4114-b9fe-2cfd3d3ba395",
+          "status": "PAID",
+          "totalInCents": "450000",
+          "currency": "ARS",
+          "reservationReleasedAt": null
+        },
+        "attempt": {
+          "id": "6dec64da-b6df-44a0-8ec4-892094cbcd5d",
+          "orderId": "f3f1f6db-2cff-4114-b9fe-2cfd3d3ba395",
+          "status": "APPROVED",
+          "providerResourceId": "LAB-GROUP",
+          "amountInCents": "450000",
+          "refundedAmountInCents": "0"
+        },
+        "remainingInCents": "450000",
+        "refunds": [],
+        "history": [
+          {
+            "id": "45406b71-ac2e-488a-bb4b-28d9ec05026b",
+            "fromStatus": "PENDING_PAYMENT",
+            "toStatus": "PAID",
+            "createdAt": "2026-11-30T23:59:59.200Z"
+          }
+        ],
+        "inventory": {
+          "id": "7a62b5f0-51f6-49cb-9482-9d8633aebf1e",
+          "stockOnHand": 99,
+          "stockReserved": 0,
+          "version": 1
+        },
+        "movements": [
+          {
+            "id": "920b630d-3ee2-47e4-af49-fc49120b0fa3",
+            "type": "SALE",
+            "quantity": -1,
+            "stockBefore": 100,
+            "stockAfter": 99,
+            "referenceType": "ORDER",
+            "referenceId": "f3f1f6db-2cff-4114-b9fe-2cfd3d3ba395"
+          }
+        ],
+        "events": 0,
+        "audits": 0
+      },
+      "pending": {
+        "order": {
+          "id": "f3f1f6db-2cff-4114-b9fe-2cfd3d3ba395",
+          "status": "PAID",
+          "totalInCents": "450000",
+          "currency": "ARS",
+          "reservationReleasedAt": null
+        },
+        "attempt": {
+          "id": "6dec64da-b6df-44a0-8ec4-892094cbcd5d",
+          "orderId": "f3f1f6db-2cff-4114-b9fe-2cfd3d3ba395",
+          "status": "APPROVED",
+          "providerResourceId": "LAB-GROUP",
+          "amountInCents": "450000",
+          "refundedAmountInCents": "0"
+        },
+        "remainingInCents": "450000",
+        "refunds": [
+          {
+            "id": "88793f10-1dc2-4707-a42b-a9de9a3f126c",
+            "paymentAttemptId": "6dec64da-b6df-44a0-8ec4-892094cbcd5d",
+            "providerResourceId": "LAB-GROUP",
+            "providerRefundId": "LAB-REFUND",
+            "kind": "FULL",
+            "amountInCents": "450000",
+            "status": "SUBMITTED",
+            "confirmedAt": null,
+            "failureCode": null,
+            "keySha256": "498e18e7faff3caf5add8bf77b15b6037aff798045b14f10e41f6a1124d81d97"
+          }
+        ],
+        "history": [
+          {
+            "id": "45406b71-ac2e-488a-bb4b-28d9ec05026b",
+            "fromStatus": "PENDING_PAYMENT",
+            "toStatus": "PAID",
+            "createdAt": "2026-11-30T23:59:59.200Z"
+          }
+        ],
+        "inventory": {
+          "id": "7a62b5f0-51f6-49cb-9482-9d8633aebf1e",
+          "stockOnHand": 99,
+          "stockReserved": 0,
+          "version": 1
+        },
+        "movements": [
+          {
+            "id": "920b630d-3ee2-47e4-af49-fc49120b0fa3",
+            "type": "SALE",
+            "quantity": -1,
+            "stockBefore": 100,
+            "stockAfter": 99,
+            "referenceType": "ORDER",
+            "referenceId": "f3f1f6db-2cff-4114-b9fe-2cfd3d3ba395"
+          }
+        ],
+        "events": 0,
+        "audits": 1
+      },
+      "winner": {
+        "kind": "refunded",
+        "orderNumber": "1"
+      },
+      "loser": {
+        "job": "mercado-pago-reconciliation",
+        "status": "ok",
+        "scanned": 1,
+        "reconciled": 0,
+        "unchanged": 0,
+        "skipped": 1,
+        "requiresReview": 0,
+        "failed": 0,
+        "nextCursor": null,
+        "cycleCutoff": "2026-12-01T00:00:19.335Z",
+        "cycleCompleted": true,
+        "checkpointAdvanced": true,
+        "checkpointConflict": false,
+        "checkpointVersion": 2
+      },
+      "repeatSummary": {
+        "job": "mercado-pago-reconciliation",
+        "status": "ok",
+        "scanned": 0,
+        "reconciled": 0,
+        "unchanged": 0,
+        "skipped": 0,
+        "requiresReview": 0,
+        "failed": 0,
+        "nextCursor": null,
+        "cycleCutoff": "2026-12-01T00:00:19.611Z",
+        "cycleCompleted": true,
+        "checkpointAdvanced": true,
+        "checkpointConflict": false,
+        "checkpointVersion": 4
+      },
+      "after": {
+        "order": {
+          "id": "f3f1f6db-2cff-4114-b9fe-2cfd3d3ba395",
+          "status": "REFUNDED",
+          "totalInCents": "450000",
+          "currency": "ARS",
+          "reservationReleasedAt": null
+        },
+        "attempt": {
+          "id": "6dec64da-b6df-44a0-8ec4-892094cbcd5d",
+          "orderId": "f3f1f6db-2cff-4114-b9fe-2cfd3d3ba395",
+          "status": "REFUNDED",
+          "providerResourceId": "LAB-GROUP",
+          "amountInCents": "450000",
+          "refundedAmountInCents": "450000"
+        },
+        "remainingInCents": "0",
+        "refunds": [
+          {
+            "id": "88793f10-1dc2-4707-a42b-a9de9a3f126c",
+            "paymentAttemptId": "6dec64da-b6df-44a0-8ec4-892094cbcd5d",
+            "providerResourceId": "LAB-GROUP",
+            "providerRefundId": "LAB-REFUND",
+            "kind": "FULL",
+            "amountInCents": "450000",
+            "status": "CONFIRMED",
+            "confirmedAt": "2026-12-01T00:05:19.361Z",
+            "failureCode": null,
+            "keySha256": "498e18e7faff3caf5add8bf77b15b6037aff798045b14f10e41f6a1124d81d97"
+          }
+        ],
+        "history": [
+          {
+            "id": "45406b71-ac2e-488a-bb4b-28d9ec05026b",
+            "fromStatus": "PENDING_PAYMENT",
+            "toStatus": "PAID",
+            "createdAt": "2026-11-30T23:59:59.200Z"
+          },
+          {
+            "id": "ab192938-a971-4cce-b1d5-4cba0e683b60",
+            "fromStatus": "PAID",
+            "toStatus": "REFUNDED",
+            "createdAt": "2026-12-01T00:05:19.361Z"
+          }
+        ],
+        "inventory": {
+          "id": "7a62b5f0-51f6-49cb-9482-9d8633aebf1e",
+          "stockOnHand": 99,
+          "stockReserved": 0,
+          "version": 1
+        },
+        "movements": [
+          {
+            "id": "920b630d-3ee2-47e4-af49-fc49120b0fa3",
+            "type": "SALE",
+            "quantity": -1,
+            "stockBefore": 100,
+            "stockAfter": 99,
+            "referenceType": "ORDER",
+            "referenceId": "f3f1f6db-2cff-4114-b9fe-2cfd3d3ba395"
+          }
+        ],
+        "events": 1,
+        "audits": 1
+      },
+      "counts": {
+        "GET": 4,
+        "POST": 1,
+        "reconciliationPOST": 0
+      }
+    },
+    {
+      "name": "R04_JOB_FIRST",
+      "status": "passed",
+      "http": {
+        "request": [
+          {
+            "phase": "request",
+            "method": "GET",
+            "path": "/v1/orders/LAB-GROUP",
+            "allowed": true
+          },
+          {
+            "phase": "request",
+            "method": "GET",
+            "path": "/v1/orders/LAB-GROUP",
+            "allowed": true
+          },
+          {
+            "phase": "request",
+            "method": "POST",
+            "path": "/v1/orders/LAB-GROUP/refund",
+            "allowed": true
+          },
+          {
+            "phase": "request",
+            "method": "GET",
+            "path": "/v1/orders/LAB-GROUP",
+            "allowed": true
+          }
+        ],
+        "reconciliation": [
+          {
+            "phase": "reconciliation",
+            "method": "GET",
+            "path": "/v1/orders/LAB-GROUP",
+            "allowed": true
+          }
+        ]
+      },
+      "providerReceived": [
+        {
+          "method": "GET",
+          "path": "/v1/orders/LAB-GROUP"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/orders/LAB-GROUP"
+        },
+        {
+          "method": "POST",
+          "path": "/v1/orders/LAB-GROUP/refund"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/orders/LAB-GROUP"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/orders/LAB-GROUP"
+        }
+      ],
+      "logs": [
+        {
+          "source": "reconciliation",
+          "paymentAttemptId": "1634eccb-1c34-4843-a9c0-29ad687d6fe3",
+          "outcome": "refunded",
+          "scope": "refund_followup"
+        }
+      ],
+      "before": {
+        "order": {
+          "id": "fa00ff68-eb15-4118-b2b9-8ab8c817e78b",
+          "status": "PAID",
+          "totalInCents": "450000",
+          "currency": "ARS",
+          "reservationReleasedAt": null
+        },
+        "attempt": {
+          "id": "1634eccb-1c34-4843-a9c0-29ad687d6fe3",
+          "orderId": "fa00ff68-eb15-4118-b2b9-8ab8c817e78b",
+          "status": "APPROVED",
+          "providerResourceId": "LAB-GROUP",
+          "amountInCents": "450000",
+          "refundedAmountInCents": "0"
+        },
+        "remainingInCents": "450000",
+        "refunds": [],
+        "history": [
+          {
+            "id": "b2f1c974-6608-4633-9b62-3d976bf3b1a7",
+            "fromStatus": "PENDING_PAYMENT",
+            "toStatus": "PAID",
+            "createdAt": "2026-12-01T00:00:03.710Z"
+          }
+        ],
+        "inventory": {
+          "id": "330462d3-b0c0-45a0-a5af-be6ead235e8b",
+          "stockOnHand": 99,
+          "stockReserved": 0,
+          "version": 1
+        },
+        "movements": [
+          {
+            "id": "4d3a477a-e025-45ac-a12a-006791b04370",
+            "type": "SALE",
+            "quantity": -1,
+            "stockBefore": 100,
+            "stockAfter": 99,
+            "referenceType": "ORDER",
+            "referenceId": "fa00ff68-eb15-4118-b2b9-8ab8c817e78b"
+          }
+        ],
+        "events": 0,
+        "audits": 0
+      },
+      "pending": {
+        "order": {
+          "id": "fa00ff68-eb15-4118-b2b9-8ab8c817e78b",
+          "status": "PAID",
+          "totalInCents": "450000",
+          "currency": "ARS",
+          "reservationReleasedAt": null
+        },
+        "attempt": {
+          "id": "1634eccb-1c34-4843-a9c0-29ad687d6fe3",
+          "orderId": "fa00ff68-eb15-4118-b2b9-8ab8c817e78b",
+          "status": "APPROVED",
+          "providerResourceId": "LAB-GROUP",
+          "amountInCents": "450000",
+          "refundedAmountInCents": "0"
+        },
+        "remainingInCents": "450000",
+        "refunds": [
+          {
+            "id": "b00981b6-d898-46b3-b7fc-ccfa2e82b45a",
+            "paymentAttemptId": "1634eccb-1c34-4843-a9c0-29ad687d6fe3",
+            "providerResourceId": "LAB-GROUP",
+            "providerRefundId": "LAB-REFUND",
+            "kind": "FULL",
+            "amountInCents": "450000",
+            "status": "SUBMITTED",
+            "confirmedAt": null,
+            "failureCode": null,
+            "keySha256": "4d362044b67d318ef89c8bdcc97b984f588a33c424314cb3b3562a3ebdebe13e"
+          }
+        ],
+        "history": [
+          {
+            "id": "b2f1c974-6608-4633-9b62-3d976bf3b1a7",
+            "fromStatus": "PENDING_PAYMENT",
+            "toStatus": "PAID",
+            "createdAt": "2026-12-01T00:00:03.710Z"
+          }
+        ],
+        "inventory": {
+          "id": "330462d3-b0c0-45a0-a5af-be6ead235e8b",
+          "stockOnHand": 99,
+          "stockReserved": 0,
+          "version": 1
+        },
+        "movements": [
+          {
+            "id": "4d3a477a-e025-45ac-a12a-006791b04370",
+            "type": "SALE",
+            "quantity": -1,
+            "stockBefore": 100,
+            "stockAfter": 99,
+            "referenceType": "ORDER",
+            "referenceId": "fa00ff68-eb15-4118-b2b9-8ab8c817e78b"
+          }
+        ],
+        "events": 0,
+        "audits": 1
+      },
+      "winner": {
+        "job": "mercado-pago-reconciliation",
+        "status": "ok",
+        "scanned": 1,
+        "reconciled": 1,
+        "unchanged": 0,
+        "skipped": 0,
+        "requiresReview": 0,
+        "failed": 0,
+        "nextCursor": null,
+        "cycleCutoff": "2026-12-01T00:00:19.693Z",
+        "cycleCompleted": true,
+        "checkpointAdvanced": true,
+        "checkpointConflict": false,
+        "checkpointVersion": 2
+      },
+      "loser": {
+        "kind": "refunded",
+        "orderNumber": "1"
+      },
+      "repeatSummary": {
+        "job": "mercado-pago-reconciliation",
+        "status": "ok",
+        "scanned": 0,
+        "reconciled": 0,
+        "unchanged": 0,
+        "skipped": 0,
+        "requiresReview": 0,
+        "failed": 0,
+        "nextCursor": null,
+        "cycleCutoff": "2026-12-01T00:00:19.906Z",
+        "cycleCompleted": true,
+        "checkpointAdvanced": true,
+        "checkpointConflict": false,
+        "checkpointVersion": 4
+      },
+      "after": {
+        "order": {
+          "id": "fa00ff68-eb15-4118-b2b9-8ab8c817e78b",
+          "status": "REFUNDED",
+          "totalInCents": "450000",
+          "currency": "ARS",
+          "reservationReleasedAt": null
+        },
+        "attempt": {
+          "id": "1634eccb-1c34-4843-a9c0-29ad687d6fe3",
+          "orderId": "fa00ff68-eb15-4118-b2b9-8ab8c817e78b",
+          "status": "REFUNDED",
+          "providerResourceId": "LAB-GROUP",
+          "amountInCents": "450000",
+          "refundedAmountInCents": "450000"
+        },
+        "remainingInCents": "0",
+        "refunds": [
+          {
+            "id": "b00981b6-d898-46b3-b7fc-ccfa2e82b45a",
+            "paymentAttemptId": "1634eccb-1c34-4843-a9c0-29ad687d6fe3",
+            "providerResourceId": "LAB-GROUP",
+            "providerRefundId": "LAB-REFUND",
+            "kind": "FULL",
+            "amountInCents": "450000",
+            "status": "CONFIRMED",
+            "confirmedAt": "2026-12-01T00:05:19.693Z",
+            "failureCode": null,
+            "keySha256": "4d362044b67d318ef89c8bdcc97b984f588a33c424314cb3b3562a3ebdebe13e"
+          }
+        ],
+        "history": [
+          {
+            "id": "b2f1c974-6608-4633-9b62-3d976bf3b1a7",
+            "fromStatus": "PENDING_PAYMENT",
+            "toStatus": "PAID",
+            "createdAt": "2026-12-01T00:00:03.710Z"
+          },
+          {
+            "id": "e9d13c60-6984-43c9-aa9d-530204f1fa23",
+            "fromStatus": "PAID",
+            "toStatus": "REFUNDED",
+            "createdAt": "2026-12-01T00:05:19.693Z"
+          }
+        ],
+        "inventory": {
+          "id": "330462d3-b0c0-45a0-a5af-be6ead235e8b",
+          "stockOnHand": 99,
+          "stockReserved": 0,
+          "version": 1
+        },
+        "movements": [
+          {
+            "id": "4d3a477a-e025-45ac-a12a-006791b04370",
+            "type": "SALE",
+            "quantity": -1,
+            "stockBefore": 100,
+            "stockAfter": 99,
+            "referenceType": "ORDER",
+            "referenceId": "fa00ff68-eb15-4118-b2b9-8ab8c817e78b"
+          }
+        ],
+        "events": 1,
+        "audits": 1
+      },
+      "counts": {
+        "GET": 4,
+        "POST": 1,
+        "reconciliationPOST": 0
+      }
+    },
+    {
+      "name": "R07_DELAYED_POST",
+      "status": "passed",
+      "http": {
+        "request": [
+          {
+            "phase": "request",
+            "method": "GET",
+            "path": "/v1/orders/LAB-GROUP",
+            "allowed": true
+          },
+          {
+            "phase": "request",
+            "method": "GET",
+            "path": "/v1/orders/LAB-GROUP",
+            "allowed": true
+          },
+          {
+            "phase": "request",
+            "method": "POST",
+            "path": "/v1/orders/LAB-GROUP/refund",
+            "allowed": true
+          },
+          {
+            "phase": "request",
+            "method": "GET",
+            "path": "/v1/orders/LAB-GROUP",
+            "allowed": true
+          }
+        ],
+        "reconciliation": [
+          {
+            "phase": "reconciliation",
+            "method": "GET",
+            "path": "/v1/orders/LAB-GROUP",
+            "allowed": true
+          }
+        ]
+      },
+      "providerReceived": [
+        {
+          "method": "GET",
+          "path": "/v1/orders/LAB-GROUP"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/orders/LAB-GROUP"
+        },
+        {
+          "method": "POST",
+          "path": "/v1/orders/LAB-GROUP/refund"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/orders/LAB-GROUP"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/orders/LAB-GROUP"
+        }
+      ],
+      "logs": [
+        {
+          "source": "reconciliation",
+          "paymentAttemptId": "b05ec417-0529-4d20-a768-fcb645be8876",
+          "outcome": "refunded",
+          "scope": "refund_followup"
+        }
+      ],
+      "before": {
+        "order": {
+          "id": "04440796-ee4c-404a-b181-a6f2c02064bd",
+          "status": "PAID",
+          "totalInCents": "450000",
+          "currency": "ARS",
+          "reservationReleasedAt": null
+        },
+        "attempt": {
+          "id": "b05ec417-0529-4d20-a768-fcb645be8876",
+          "orderId": "04440796-ee4c-404a-b181-a6f2c02064bd",
+          "status": "APPROVED",
+          "providerResourceId": "LAB-GROUP",
+          "amountInCents": "450000",
+          "refundedAmountInCents": "0"
+        },
+        "remainingInCents": "450000",
+        "refunds": [],
+        "history": [
+          {
+            "id": "b3f1d0f0-0d6a-43df-bbb6-3f7125eabe34",
+            "fromStatus": "PENDING_PAYMENT",
+            "toStatus": "PAID",
+            "createdAt": "2026-12-01T00:00:08.566Z"
+          }
+        ],
+        "inventory": {
+          "id": "146867a6-d01f-4c25-8056-6c16d0b88618",
+          "stockOnHand": 99,
+          "stockReserved": 0,
+          "version": 1
+        },
+        "movements": [
+          {
+            "id": "d9c020b7-045b-4ada-b9f7-02e3b5cf6b1a",
+            "type": "SALE",
+            "quantity": -1,
+            "stockBefore": 100,
+            "stockAfter": 99,
+            "referenceType": "ORDER",
+            "referenceId": "04440796-ee4c-404a-b181-a6f2c02064bd"
+          }
+        ],
+        "events": 0,
+        "audits": 0
+      },
+      "pending": {
+        "order": {
+          "id": "04440796-ee4c-404a-b181-a6f2c02064bd",
+          "status": "REFUNDED",
+          "totalInCents": "450000",
+          "currency": "ARS",
+          "reservationReleasedAt": null
+        },
+        "attempt": {
+          "id": "b05ec417-0529-4d20-a768-fcb645be8876",
+          "orderId": "04440796-ee4c-404a-b181-a6f2c02064bd",
+          "status": "REFUNDED",
+          "providerResourceId": "LAB-GROUP",
+          "amountInCents": "450000",
+          "refundedAmountInCents": "450000"
+        },
+        "remainingInCents": "0",
+        "refunds": [
+          {
+            "id": "c66815cf-539f-47b6-bd13-3337f5df9191",
+            "paymentAttemptId": "b05ec417-0529-4d20-a768-fcb645be8876",
+            "providerResourceId": "LAB-GROUP",
+            "providerRefundId": "LAB-REFUND",
+            "kind": "FULL",
+            "amountInCents": "450000",
+            "status": "REQUIRES_REVIEW",
+            "confirmedAt": null,
+            "failureCode": "refund_correlation_unproven",
+            "keySha256": "7268b65a981f2bd4165c3d72198265a4d098d663f3c057aa614a13228c15ac8e"
+          }
+        ],
+        "history": [
+          {
+            "id": "63b8c46a-5d09-47fc-8afb-f8adc84653df",
+            "fromStatus": "PAID",
+            "toStatus": "REFUNDED",
+            "createdAt": "2026-12-01T00:00:08.680Z"
+          },
+          {
+            "id": "b3f1d0f0-0d6a-43df-bbb6-3f7125eabe34",
+            "fromStatus": "PENDING_PAYMENT",
+            "toStatus": "PAID",
+            "createdAt": "2026-12-01T00:00:08.566Z"
+          }
+        ],
+        "inventory": {
+          "id": "146867a6-d01f-4c25-8056-6c16d0b88618",
+          "stockOnHand": 99,
+          "stockReserved": 0,
+          "version": 1
+        },
+        "movements": [
+          {
+            "id": "d9c020b7-045b-4ada-b9f7-02e3b5cf6b1a",
+            "type": "SALE",
+            "quantity": -1,
+            "stockBefore": 100,
+            "stockAfter": 99,
+            "referenceType": "ORDER",
+            "referenceId": "04440796-ee4c-404a-b181-a6f2c02064bd"
+          }
+        ],
+        "events": 1,
+        "audits": 1
+      },
+      "summary": {
+        "job": "mercado-pago-reconciliation",
+        "status": "ok",
+        "scanned": 1,
+        "reconciled": 1,
+        "unchanged": 0,
+        "skipped": 0,
+        "requiresReview": 0,
+        "failed": 0,
+        "nextCursor": null,
+        "cycleCutoff": "2026-12-01T00:00:19.963Z",
+        "cycleCompleted": true,
+        "checkpointAdvanced": true,
+        "checkpointConflict": false,
+        "checkpointVersion": 2
+      },
+      "repeatSummary": {
+        "job": "mercado-pago-reconciliation",
+        "status": "ok",
+        "scanned": 0,
+        "reconciled": 0,
+        "unchanged": 0,
+        "skipped": 0,
+        "requiresReview": 0,
+        "failed": 0,
+        "nextCursor": null,
+        "cycleCutoff": "2026-12-01T00:00:20.102Z",
+        "cycleCompleted": true,
+        "checkpointAdvanced": true,
+        "checkpointConflict": false,
+        "checkpointVersion": 4
+      },
+      "after": {
+        "order": {
+          "id": "04440796-ee4c-404a-b181-a6f2c02064bd",
+          "status": "REFUNDED",
+          "totalInCents": "450000",
+          "currency": "ARS",
+          "reservationReleasedAt": null
+        },
+        "attempt": {
+          "id": "b05ec417-0529-4d20-a768-fcb645be8876",
+          "orderId": "04440796-ee4c-404a-b181-a6f2c02064bd",
+          "status": "REFUNDED",
+          "providerResourceId": "LAB-GROUP",
+          "amountInCents": "450000",
+          "refundedAmountInCents": "450000"
+        },
+        "remainingInCents": "0",
+        "refunds": [
+          {
+            "id": "c66815cf-539f-47b6-bd13-3337f5df9191",
+            "paymentAttemptId": "b05ec417-0529-4d20-a768-fcb645be8876",
+            "providerResourceId": "LAB-GROUP",
+            "providerRefundId": "LAB-REFUND",
+            "kind": "FULL",
+            "amountInCents": "450000",
+            "status": "CONFIRMED",
+            "confirmedAt": "2026-12-01T00:05:19.963Z",
+            "failureCode": null,
+            "keySha256": "7268b65a981f2bd4165c3d72198265a4d098d663f3c057aa614a13228c15ac8e"
+          }
+        ],
+        "history": [
+          {
+            "id": "63b8c46a-5d09-47fc-8afb-f8adc84653df",
+            "fromStatus": "PAID",
+            "toStatus": "REFUNDED",
+            "createdAt": "2026-12-01T00:00:08.680Z"
+          },
+          {
+            "id": "b3f1d0f0-0d6a-43df-bbb6-3f7125eabe34",
+            "fromStatus": "PENDING_PAYMENT",
+            "toStatus": "PAID",
+            "createdAt": "2026-12-01T00:00:08.566Z"
+          }
+        ],
+        "inventory": {
+          "id": "146867a6-d01f-4c25-8056-6c16d0b88618",
+          "stockOnHand": 99,
+          "stockReserved": 0,
+          "version": 1
+        },
+        "movements": [
+          {
+            "id": "d9c020b7-045b-4ada-b9f7-02e3b5cf6b1a",
+            "type": "SALE",
+            "quantity": -1,
+            "stockBefore": 100,
+            "stockAfter": 99,
+            "referenceType": "ORDER",
+            "referenceId": "04440796-ee4c-404a-b181-a6f2c02064bd"
+          }
+        ],
+        "events": 1,
+        "audits": 1
+      },
+      "counts": {
+        "GET": 4,
+        "POST": 1,
+        "reconciliationPOST": 0
+      }
+    },
+    {
+      "name": "R07_TIMEOUT",
+      "status": "passed",
+      "http": {
+        "request": [
+          {
+            "phase": "request",
+            "method": "GET",
+            "path": "/v1/orders/LAB-GROUP",
+            "allowed": true
+          },
+          {
+            "phase": "request",
+            "method": "GET",
+            "path": "/v1/orders/LAB-GROUP",
+            "allowed": true
+          },
+          {
+            "phase": "request",
+            "method": "POST",
+            "path": "/v1/orders/LAB-GROUP/refund",
+            "allowed": true
+          }
+        ],
+        "reconciliation": [
+          {
+            "phase": "reconciliation",
+            "method": "GET",
+            "path": "/v1/orders/LAB-GROUP",
+            "allowed": true
+          }
+        ]
+      },
+      "providerReceived": [
+        {
+          "method": "GET",
+          "path": "/v1/orders/LAB-GROUP"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/orders/LAB-GROUP"
+        },
+        {
+          "method": "POST",
+          "path": "/v1/orders/LAB-GROUP/refund"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/orders/LAB-GROUP"
+        }
+      ],
+      "logs": [
+        {
+          "source": "reconciliation",
+          "paymentAttemptId": "e6e6a403-2a7c-4321-9f29-15c1f5b3b605",
+          "outcome": "requires_review",
+          "scope": "refund_followup",
+          "reasonCode": "refund_correlation_unproven"
+        }
+      ],
+      "before": {
+        "order": {
+          "id": "5f277c27-e6d0-4f9a-9a84-68f854ee0ea9",
+          "status": "PAID",
+          "totalInCents": "450000",
+          "currency": "ARS",
+          "reservationReleasedAt": null
+        },
+        "attempt": {
+          "id": "e6e6a403-2a7c-4321-9f29-15c1f5b3b605",
+          "orderId": "5f277c27-e6d0-4f9a-9a84-68f854ee0ea9",
+          "status": "APPROVED",
+          "providerResourceId": "LAB-GROUP",
+          "amountInCents": "450000",
+          "refundedAmountInCents": "0"
+        },
+        "remainingInCents": "450000",
+        "refunds": [],
+        "history": [
+          {
+            "id": "0cdc63e1-5c7b-41a6-9b30-7b8a6f75b45c",
+            "fromStatus": "PENDING_PAYMENT",
+            "toStatus": "PAID",
+            "createdAt": "2026-12-01T00:00:13.347Z"
+          }
+        ],
+        "inventory": {
+          "id": "94c64820-ed65-4edb-8b06-498454dd1323",
+          "stockOnHand": 99,
+          "stockReserved": 0,
+          "version": 1
+        },
+        "movements": [
+          {
+            "id": "bebada32-018a-46fe-a60f-00ae78726412",
+            "type": "SALE",
+            "quantity": -1,
+            "stockBefore": 100,
+            "stockAfter": 99,
+            "referenceType": "ORDER",
+            "referenceId": "5f277c27-e6d0-4f9a-9a84-68f854ee0ea9"
+          }
+        ],
+        "events": 0,
+        "audits": 0
+      },
+      "pending": {
+        "order": {
+          "id": "5f277c27-e6d0-4f9a-9a84-68f854ee0ea9",
+          "status": "PAID",
+          "totalInCents": "450000",
+          "currency": "ARS",
+          "reservationReleasedAt": null
+        },
+        "attempt": {
+          "id": "e6e6a403-2a7c-4321-9f29-15c1f5b3b605",
+          "orderId": "5f277c27-e6d0-4f9a-9a84-68f854ee0ea9",
+          "status": "APPROVED",
+          "providerResourceId": "LAB-GROUP",
+          "amountInCents": "450000",
+          "refundedAmountInCents": "0"
+        },
+        "remainingInCents": "450000",
+        "refunds": [
+          {
+            "id": "be1aea44-42f5-46fa-b0ac-52a9125450da",
+            "paymentAttemptId": "e6e6a403-2a7c-4321-9f29-15c1f5b3b605",
+            "providerResourceId": "LAB-GROUP",
+            "providerRefundId": null,
+            "kind": "FULL",
+            "amountInCents": "450000",
+            "status": "CREATED",
+            "confirmedAt": null,
+            "failureCode": null,
+            "keySha256": "13d2efb80fea95e9f06f75f14651581676fd5d2490c13a24d26fd40d45d496d8"
+          }
+        ],
+        "history": [
+          {
+            "id": "0cdc63e1-5c7b-41a6-9b30-7b8a6f75b45c",
+            "fromStatus": "PENDING_PAYMENT",
+            "toStatus": "PAID",
+            "createdAt": "2026-12-01T00:00:13.347Z"
+          }
+        ],
+        "inventory": {
+          "id": "94c64820-ed65-4edb-8b06-498454dd1323",
+          "stockOnHand": 99,
+          "stockReserved": 0,
+          "version": 1
+        },
+        "movements": [
+          {
+            "id": "bebada32-018a-46fe-a60f-00ae78726412",
+            "type": "SALE",
+            "quantity": -1,
+            "stockBefore": 100,
+            "stockAfter": 99,
+            "referenceType": "ORDER",
+            "referenceId": "5f277c27-e6d0-4f9a-9a84-68f854ee0ea9"
+          }
+        ],
+        "events": 0,
+        "audits": 1
+      },
+      "summary": {
+        "job": "mercado-pago-reconciliation",
+        "status": "partial",
+        "scanned": 1,
+        "reconciled": 0,
+        "unchanged": 0,
+        "skipped": 0,
+        "requiresReview": 1,
+        "failed": 0,
+        "nextCursor": null,
+        "cycleCutoff": "2026-12-01T00:00:20.159Z",
+        "cycleCompleted": true,
+        "checkpointAdvanced": true,
+        "checkpointConflict": false,
+        "checkpointVersion": 2
+      },
+      "after": {
+        "order": {
+          "id": "5f277c27-e6d0-4f9a-9a84-68f854ee0ea9",
+          "status": "REFUNDED",
+          "totalInCents": "450000",
+          "currency": "ARS",
+          "reservationReleasedAt": null
+        },
+        "attempt": {
+          "id": "e6e6a403-2a7c-4321-9f29-15c1f5b3b605",
+          "orderId": "5f277c27-e6d0-4f9a-9a84-68f854ee0ea9",
+          "status": "REFUNDED",
+          "providerResourceId": "LAB-GROUP",
+          "amountInCents": "450000",
+          "refundedAmountInCents": "450000"
+        },
+        "remainingInCents": "0",
+        "refunds": [
+          {
+            "id": "be1aea44-42f5-46fa-b0ac-52a9125450da",
+            "paymentAttemptId": "e6e6a403-2a7c-4321-9f29-15c1f5b3b605",
+            "providerResourceId": "LAB-GROUP",
+            "providerRefundId": null,
+            "kind": "FULL",
+            "amountInCents": "450000",
+            "status": "REQUIRES_REVIEW",
+            "confirmedAt": null,
+            "failureCode": "refund_correlation_unproven",
+            "keySha256": "13d2efb80fea95e9f06f75f14651581676fd5d2490c13a24d26fd40d45d496d8"
+          }
+        ],
+        "history": [
+          {
+            "id": "0cdc63e1-5c7b-41a6-9b30-7b8a6f75b45c",
+            "fromStatus": "PENDING_PAYMENT",
+            "toStatus": "PAID",
+            "createdAt": "2026-12-01T00:00:13.347Z"
+          },
+          {
+            "id": "8bdea1eb-bf07-4413-b9a0-7f527782db55",
+            "fromStatus": "PAID",
+            "toStatus": "REFUNDED",
+            "createdAt": "2026-12-01T00:05:20.159Z"
+          }
+        ],
+        "inventory": {
+          "id": "94c64820-ed65-4edb-8b06-498454dd1323",
+          "stockOnHand": 99,
+          "stockReserved": 0,
+          "version": 1
+        },
+        "movements": [
+          {
+            "id": "bebada32-018a-46fe-a60f-00ae78726412",
+            "type": "SALE",
+            "quantity": -1,
+            "stockBefore": 100,
+            "stockAfter": 99,
+            "referenceType": "ORDER",
+            "referenceId": "5f277c27-e6d0-4f9a-9a84-68f854ee0ea9"
+          }
+        ],
+        "events": 0,
+        "audits": 1
+      },
+      "counts": {
+        "GET": 3,
+        "POST": 1,
+        "reconciliationPOST": 0
+      }
+    },
+    {
+      "name": "R10_RECOVERY",
+      "status": "passed",
+      "http": {
+        "request": [
+          {
+            "phase": "request",
+            "method": "GET",
+            "path": "/v1/orders/LAB-GROUP",
+            "allowed": true
+          },
+          {
+            "phase": "request",
+            "method": "GET",
+            "path": "/v1/orders/LAB-GROUP",
+            "allowed": true
+          },
+          {
+            "phase": "request",
+            "method": "POST",
+            "path": "/v1/orders/LAB-GROUP/refund",
+            "allowed": true
+          }
+        ],
+        "reconciliation": [
+          {
+            "phase": "reconciliation",
+            "method": "GET",
+            "path": "/v1/orders/LAB-GROUP",
+            "allowed": true
+          },
+          {
+            "phase": "reconciliation",
+            "method": "GET",
+            "path": "/v1/orders/LAB-GROUP",
+            "allowed": true
+          }
+        ]
+      },
+      "providerReceived": [
+        {
+          "method": "GET",
+          "path": "/v1/orders/LAB-GROUP"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/orders/LAB-GROUP"
+        },
+        {
+          "method": "POST",
+          "path": "/v1/orders/LAB-GROUP/refund"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/orders/LAB-GROUP"
+        },
+        {
+          "method": "GET",
+          "path": "/v1/orders/LAB-GROUP"
+        }
+      ],
+      "logs": [
+        {
+          "source": "reconciliation",
+          "paymentAttemptId": "b0f365b4-cf75-4d28-ad9e-a046c2be528b",
+          "outcome": "failed",
+          "scope": "refund_followup",
+          "reasonCode": "provider_resource_not_found"
+        },
+        {
+          "source": "reconciliation",
+          "paymentAttemptId": "b0f365b4-cf75-4d28-ad9e-a046c2be528b",
+          "outcome": "refunded",
+          "scope": "refund_followup"
+        }
+      ],
+      "before": {
+        "order": {
+          "id": "c15cc427-af68-4638-bc98-65b568069c4d",
+          "status": "PAID",
+          "totalInCents": "450000",
+          "currency": "ARS",
+          "reservationReleasedAt": null
+        },
+        "attempt": {
+          "id": "b0f365b4-cf75-4d28-ad9e-a046c2be528b",
+          "orderId": "c15cc427-af68-4638-bc98-65b568069c4d",
+          "status": "APPROVED",
+          "providerResourceId": "LAB-GROUP",
+          "amountInCents": "450000",
+          "refundedAmountInCents": "0"
+        },
+        "remainingInCents": "450000",
+        "refunds": [],
+        "history": [
+          {
+            "id": "6caafff9-ccf5-4cae-a9f3-2e1a7230f1ce",
+            "fromStatus": "PENDING_PAYMENT",
+            "toStatus": "PAID",
+            "createdAt": "2026-12-01T00:00:18.281Z"
+          }
+        ],
+        "inventory": {
+          "id": "3c186fd9-e26e-40f6-b450-c890741ccd64",
+          "stockOnHand": 99,
+          "stockReserved": 0,
+          "version": 1
+        },
+        "movements": [
+          {
+            "id": "080af08d-e144-4c32-91d6-f2c0da65f4e8",
+            "type": "SALE",
+            "quantity": -1,
+            "stockBefore": 100,
+            "stockAfter": 99,
+            "referenceType": "ORDER",
+            "referenceId": "c15cc427-af68-4638-bc98-65b568069c4d"
+          }
+        ],
+        "events": 0,
+        "audits": 0
+      },
+      "pending": {
+        "order": {
+          "id": "c15cc427-af68-4638-bc98-65b568069c4d",
+          "status": "PAID",
+          "totalInCents": "450000",
+          "currency": "ARS",
+          "reservationReleasedAt": null
+        },
+        "attempt": {
+          "id": "b0f365b4-cf75-4d28-ad9e-a046c2be528b",
+          "orderId": "c15cc427-af68-4638-bc98-65b568069c4d",
+          "status": "APPROVED",
+          "providerResourceId": "LAB-GROUP",
+          "amountInCents": "450000",
+          "refundedAmountInCents": "0"
+        },
+        "remainingInCents": "450000",
+        "refunds": [
+          {
+            "id": "c18543c2-d317-4a74-8c91-63f66a0c164a",
+            "paymentAttemptId": "b0f365b4-cf75-4d28-ad9e-a046c2be528b",
+            "providerResourceId": "LAB-GROUP",
+            "providerRefundId": "LAB-REFUND",
+            "kind": "FULL",
+            "amountInCents": "450000",
+            "status": "SUBMITTED",
+            "confirmedAt": null,
+            "failureCode": null,
+            "keySha256": "26868bab1fa0d9a5f3bf3950cfd66c7eb9b44e17a3b1770757ff20232b9283f3"
+          }
+        ],
+        "history": [
+          {
+            "id": "6caafff9-ccf5-4cae-a9f3-2e1a7230f1ce",
+            "fromStatus": "PENDING_PAYMENT",
+            "toStatus": "PAID",
+            "createdAt": "2026-12-01T00:00:18.281Z"
+          }
+        ],
+        "inventory": {
+          "id": "3c186fd9-e26e-40f6-b450-c890741ccd64",
+          "stockOnHand": 99,
+          "stockReserved": 0,
+          "version": 1
+        },
+        "movements": [
+          {
+            "id": "080af08d-e144-4c32-91d6-f2c0da65f4e8",
+            "type": "SALE",
+            "quantity": -1,
+            "stockBefore": 100,
+            "stockAfter": 99,
+            "referenceType": "ORDER",
+            "referenceId": "c15cc427-af68-4638-bc98-65b568069c4d"
+          }
+        ],
+        "events": 0,
+        "audits": 1
+      },
+      "failureSummary": {
+        "job": "mercado-pago-reconciliation",
+        "status": "partial",
+        "scanned": 1,
+        "reconciled": 0,
+        "unchanged": 0,
+        "skipped": 0,
+        "requiresReview": 0,
+        "failed": 1,
+        "nextCursor": null,
+        "cycleCutoff": "2026-12-01T00:00:20.304Z",
+        "cycleCompleted": true,
+        "checkpointAdvanced": true,
+        "checkpointConflict": false,
+        "checkpointVersion": 2
+      },
+      "summary": {
+        "job": "mercado-pago-reconciliation",
+        "status": "ok",
+        "scanned": 1,
+        "reconciled": 1,
+        "unchanged": 0,
+        "skipped": 0,
+        "requiresReview": 0,
+        "failed": 0,
+        "nextCursor": null,
+        "cycleCutoff": "2026-12-01T00:00:20.373Z",
+        "cycleCompleted": true,
+        "checkpointAdvanced": true,
+        "checkpointConflict": false,
+        "checkpointVersion": 5
+      },
+      "repeatSummary": {
+        "job": "mercado-pago-reconciliation",
+        "status": "ok",
+        "scanned": 0,
+        "reconciled": 0,
+        "unchanged": 0,
+        "skipped": 0,
+        "requiresReview": 0,
+        "failed": 0,
+        "nextCursor": null,
+        "cycleCutoff": "2026-12-01T00:00:20.502Z",
+        "cycleCompleted": true,
+        "checkpointAdvanced": true,
+        "checkpointConflict": false,
+        "checkpointVersion": 7
+      },
+      "after": {
+        "order": {
+          "id": "c15cc427-af68-4638-bc98-65b568069c4d",
+          "status": "REFUNDED",
+          "totalInCents": "450000",
+          "currency": "ARS",
+          "reservationReleasedAt": null
+        },
+        "attempt": {
+          "id": "b0f365b4-cf75-4d28-ad9e-a046c2be528b",
+          "orderId": "c15cc427-af68-4638-bc98-65b568069c4d",
+          "status": "REFUNDED",
+          "providerResourceId": "LAB-GROUP",
+          "amountInCents": "450000",
+          "refundedAmountInCents": "450000"
+        },
+        "remainingInCents": "0",
+        "refunds": [
+          {
+            "id": "c18543c2-d317-4a74-8c91-63f66a0c164a",
+            "paymentAttemptId": "b0f365b4-cf75-4d28-ad9e-a046c2be528b",
+            "providerResourceId": "LAB-GROUP",
+            "providerRefundId": "LAB-REFUND",
+            "kind": "FULL",
+            "amountInCents": "450000",
+            "status": "CONFIRMED",
+            "confirmedAt": "2026-12-01T00:05:20.373Z",
+            "failureCode": null,
+            "keySha256": "26868bab1fa0d9a5f3bf3950cfd66c7eb9b44e17a3b1770757ff20232b9283f3"
+          }
+        ],
+        "history": [
+          {
+            "id": "6b10858d-adc3-45e1-9097-f376a6c7b607",
+            "fromStatus": "PAID",
+            "toStatus": "REFUNDED",
+            "createdAt": "2026-12-01T00:05:20.373Z"
+          },
+          {
+            "id": "6caafff9-ccf5-4cae-a9f3-2e1a7230f1ce",
+            "fromStatus": "PENDING_PAYMENT",
+            "toStatus": "PAID",
+            "createdAt": "2026-12-01T00:00:18.281Z"
+          }
+        ],
+        "inventory": {
+          "id": "3c186fd9-e26e-40f6-b450-c890741ccd64",
+          "stockOnHand": 99,
+          "stockReserved": 0,
+          "version": 1
+        },
+        "movements": [
+          {
+            "id": "080af08d-e144-4c32-91d6-f2c0da65f4e8",
+            "type": "SALE",
+            "quantity": -1,
+            "stockBefore": 100,
+            "stockAfter": 99,
+            "referenceType": "ORDER",
+            "referenceId": "c15cc427-af68-4638-bc98-65b568069c4d"
+          }
+        ],
+        "events": 0,
+        "audits": 1
+      },
+      "counts": {
+        "GET": 4,
+        "POST": 1,
+        "reconciliationPOST": 0
+      }
+    }
+  ],
+  "runtime": {
+    "node": "v24.18.1",
+    "mongodb": "7.0.9"
+  },
+  "eligibleAt": "2026-12-01T00:05:19.333Z",
+  "cleanupOk": true,
+  "finishedAt": "2026-12-01T00:05:28.338Z"
+}

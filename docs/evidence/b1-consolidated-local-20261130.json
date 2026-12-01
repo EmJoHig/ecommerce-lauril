@@ -1,0 +1,63 @@
+{
+  "validationLevel": "local-only-real-mongodb-simulated-provider",
+  "recordedAt": "2026-12-01T00:06:35.602Z",
+  "sourceHead": "8fde510a3260036d9ad403ddba9a762a4b5fa1ac",
+  "sourceDirty": true,
+  "sourceFilesSha256": {
+    "src/app/(store)/pedido/[number]/page.tsx": "f2e5722f07a88cd3d8f52c75394e19b82c5ca0f47a308058ab57d0d3941372c7",
+    "src/modules/payments/infrastructure/mercado-pago-orders-gateway.ts": "9cf6d0d79b99c9faf9f5639a4aacd85236f11ea472d382c7146194e16ccfd90d",
+    "scripts/validate-b1-group.ts": "43e898819f54dffe658e66e3aa4db61669e81f161b5c02d3ecf901ec90cd7de0",
+    "tests/b1-payment-status.test.ts": "50acfefb077c469d9d82bfb49aaea186213bd51d7a63e31ce707b78846b723b2",
+    "tests/b1-staging-capture.test.ts": "f88e5bd646b0b041addc964b6beca831ce25a2fc9830768a31b5e7144f0502c8",
+    "scripts/ops/b1-staging/reconcile-payments.mjs": "09528ad16e105a79ed6e3f5b7b680eb128100ed569277ccf6f8c9ce060045cd8",
+    "scripts/ops/b1-staging/lauril-staging-b1-reconcile-payments.service": "e3dfb93b3b7a3392313fb5d2802c83c6c618813c1f84587895a912b03a9e93b7",
+    "scripts/ops/b1-staging/lauril-staging-b1-reconcile-payments.timer": "15f60aefe6c983c11d30d2e544d5d2b3a8be0242f81d91fbead08592ea719845"
+  },
+  "directedCases": {
+    "vitest": 4,
+    "lab": 6,
+    "total": 10,
+    "passed": 10,
+    "failed": 0
+  },
+  "checks": {
+    "typecheck": "passed",
+    "modifiedCodeLint": "passed",
+    "launcherSyntax": "passed",
+    "diffCheck": "passed"
+  },
+  "evidence": [
+    "b1-consolidated-reg03-20261130.json",
+    "b1-consolidated-group-20261130.json",
+    "b1-consolidated-vitest-20261130.json"
+  ],
+  "localTechnicalCoverage": [
+    "REG-03 known refund GET-only recovery",
+    "REG-04 both webhook/job interleavings",
+    "REG-07 delayed POST and timeout containment without duplicate",
+    "REG-10 404 recovery, 503 checkpoint safety and 24h escalation"
+  ],
+  "integratedRegressionsNewlyApproved": [],
+  "preserved": [
+    "REG-05 approved",
+    "REG-06 partial approved evidence and pending HTTP 422 unprocessable_content",
+    "existing approved REG/evidence"
+  ],
+  "operationalPackage": {
+    "prepared": true,
+    "installed": false,
+    "activated": false,
+    "linuxPm2SystemdFlockValidation": "pending"
+  },
+  "excludedOrders": [
+    "10021",
+    "10033"
+  ],
+  "externalOperationsPerformed": false,
+  "limitations": [
+    "MongoDB isolated on loopback; provider simulated, no real webhook signature/delivery",
+    "Timeout without provider refund ID stays REQUIRES_REVIEW, not a confirmed recovery",
+    "Async page rendered via existing mocked unit harness, not browser E2E",
+    "No staging/VPS/Atlas/Mercado Pago/production access; no financial operations, push or deployment"
+  ]
+}

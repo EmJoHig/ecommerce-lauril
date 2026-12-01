@@ -244,3 +244,32 @@ it("OBS-16: el cliente ve continuar created/null y no ve el botón durante proce
   const processing = renderToStaticMarkup(await Page({ params: Promise.resolve({ number: "10001" }), searchParams: Promise.resolve({}) }));
   expect(processing).not.toContain('type="submit"'); expect(processing).toContain("Esperamos la confirmación");
 });
+
+
+it("B1 consolidado: reserva vencida oculta invitacion a pagar sin ocultar estados financieros", async () => {
+  const { default: Page } = await import("@/app/(store)/pedido/[number]/page");
+  const f = await pendingFixture();
+  ui.customer.mockResolvedValue({ id: customerId });
+  const render = async () => renderToStaticMarkup(await Page({ params: Promise.resolve({ number: "10001" }), searchParams: Promise.resolve({}) }));
+  for (const attempt of [null, { ...f.attempt, providerStatus: "created", providerStatusDetail: null }, f.attempt]) {
+    ui.list.mockResolvedValue(attempt ? [attempt] : []);
+    for (const overrides of [{ paymentExpiresAt: now }, { reservationReleasedAt: now }, { status: "CANCELLED" }]) {
+      ui.findPublic.mockResolvedValue({ ...publicOrder(), ...overrides });
+      const html = await render();
+      expect(html).toContain("El pedido venció o fue cancelado");
+      expect(html).not.toContain("Podés continuar pagando");
+      expect(html).not.toContain("Si continuás");
+      expect(html).not.toContain('type="submit"');
+    }
+  }
+  ui.findPublic.mockResolvedValue({ ...publicOrder(), paymentExpiresAt: now });
+  for (const status of ["APPROVED", "PARTIALLY_REFUNDED", "REFUNDED", "REQUIRES_REVIEW"] as const) {
+    const attempt = { ...f.attempt, status };
+    ui.list.mockResolvedValue([attempt]);
+    expect(await render()).toContain(paymentStatusLabel(attempt));
+    expect(await render()).not.toContain("El pedido venció o fue cancelado");
+  }
+  ui.list.mockResolvedValue([f.attempt]);
+  ui.refundStatus.mockResolvedValue("SUBMITTED");
+  expect(await render()).toContain("Reembolso solicitado");
+});
