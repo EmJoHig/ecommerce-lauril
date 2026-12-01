@@ -2003,3 +2003,53 @@ push, despliegue, servicios ni finanzas externas. No nueva REG integrada aprobad
 Secuencia y alcance vigentes: B1-EXTERNAL-VALIDATION.md, sección del runner
 implementado. REG-03/10 comparten devolución; REG-04/08 otra fase del mismo pedido
 cuando sea viable; timeout financiero REG-07 no se sustituye por timeout GET.
+
+
+## Decisión vigente de aceptación y guarda REG-08 — 30/11/2026
+
+Esta sección actualiza el estado operativo; conserva intactas las evidencias
+históricas y sustituye sus restricciones de selección de #10021/#10033 sólo
+para el seguimiento GET/CAS autorizado. No autoriza nuevos POST, claves de
+idempotencia ni modificaciones manuales de estados financieros.
+
+- REG-03, REG-04 y REG-07: aceptadas por el titular para esta etapa mediante la
+  cobertura automatizada existente. Recuperación externa sin webhook,
+  concurrencia auténtica y timeout financiero real, respectivamente, no ejercitados.
+- REG-10: aceptados el procedimiento, cierre financiero consistente y cobertura
+  técnica local; recuperación externa no ejercitada.
+- REG-05: definitivamente aprobada. Evidencias anteriores conservadas sin repetir.
+- Pedido #10034: lote integrado finalizado; un pago de Prueba ARS 4.500,
+  PARTIAL ARS 1.500 y FULL del saldo ARS 3.000 confirmados; saldo cero e inventario
+  sin cambios por devoluciones. El timer transitorio verificó la guarda terminal,
+  no recuperación ni recurrencia permanente. Registro privado comunicado por el
+  propietario: b1-10034-v3fUk8, closure-result-2fe752f7-4394-41a9-a508-8ed1cc717366.json.
+- REG-08: guarda local implementada exclusivamente en conciliación antes de los
+  dos caminos que pueden adquirir una devolución nueva. Persiste REQUIRES_REVIEW
+  y registra late_payment_requires_review; no crea devolución ni clave. El estado
+  sigue visible en la alerta administrativa existente. La revisión diaria de
+  intentos REQUIRES_REVIEW incluye expresamente los que carecen de devolución;
+  no depender del selector automático ni de la permanencia del journal para
+  mantener abierto el caso. Webhook conserva su auto-refund legítimo. Solicitudes
+  existentes conservan confirmación GET/CAS con correlación suficiente.
+
+Nueve casos dirigidos aprobados, typecheck satisfactorio. Evidencia nueva:
+[evidencia de la guarda](evidence/b1-reg08-guard-vitest.json). Se reutilizan fixtures
+unitarios existentes; sin pedidos ni operaciones externas, build ni suite completa.
+REG-08 no se considera validada operativamente hasta ejecutar y observar la
+recurrencia en staging con el candidato publicado y desplegado bajo autorización.
+
+### Excepción REG-06 abierta
+
+Pedido #10033; HTTP 422 unprocessable_content pendiente, causa no demostrada.
+Se conservan todas las evidencias aprobadas. Responsable: titular técnico del
+proyecto. Primera revisión acordada: 01/12/2026 10:00 ART (13:00 UTC); si la
+instalación ocurre después, revisar inmediatamente. Seguimiento diario hasta
+resolución y escalamiento inmediato ante rechazo, discrepancia o incertidumbre.
+
+Conservar referencias y claves existentes. Cotejar mediante GET identidad,
+moneda, importes y devoluciones con el pedido, intento e inventario; registrar
+hora UTC, resultado, responsable y siguiente revisión en el registro privado de
+incidentes. REQUIRES_REVIEW o la antigüedad no demuestran ni resuelven la devolución.
+No reenviar POST, generar claves ni forzar confirmaciones. Cerrar la excepción
+sólo con evidencia externa suficiente o resolución expresamente autorizada.
+El conciliador GET no resuelve por sí mismo un envío que continúa rechazado.

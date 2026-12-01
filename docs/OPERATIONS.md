@@ -1294,9 +1294,13 @@ de expiración ya instalado con este conciliador aún no instalado.
 ### Condiciones previas a una futura instalación
 
 El propietario debe autorizar separadamente release/código y alcance después de
-leer candidatos/checkpoint sin ejecutarlos. #10021 y #10033 siguen excluidos: si
-pueden seleccionarse, NO activar este job global mientras esa exclusión siga
-vigente. No agregar filtros temporales ni editar estados para sortearla. Confirmar
+leer candidatos/checkpoint sin ejecutarlos. #10021 y #10033 están autorizados exclusivamente para seguimiento GET/CAS.
+Antes de activar, conservar sus pedidos, intentos, devoluciones, claves hasheadas,
+inventarios y movimientos en un paquete privado; enumerar todos los candidatos
+(sin confundir el límite de 100 por ejecución con el alcance total). Leer también
+el checkpoint y distinguir el ciclo en curso del siguiente. Informar candidatos
+inesperados o inconsistencias antes de activar. No crear devoluciones, claves ni
+POST desde conciliación, ni editar estados manualmente. Confirmar
 la procedencia de Prueba del token, rutas reales de Node/PM2 y ausencia de otra
 unidad/cron equivalente. No repetir índices/explain ya aprobados sin un cambio
 que invalide su evidencia.
@@ -1348,3 +1352,135 @@ Una corrida del runner no acredita recurrencia ni operación global; conservar
 pendientes esos criterios de REG-08. Tras refund terminal no reprogramar intentos
 sobre el mismo fixture. Sólo el propietario puede administrar el VPS, después de
 la autorización específica, conservando evidencia y sin tocar producción.
+
+
+### B1 — publicación y activación controlada de la guarda REG-08
+
+Procedimiento preparado localmente el 30/11/2026; NO ejecutado. Requiere nueva
+autorización expresa de push, despliegue e instalación/activación. No hay cambio
+de esquema, índices, dependencias, variables ni credenciales. No ejecutar db:push,
+seed, fixtures, pagos, reembolsos o pruebas ya aprobadas.
+
+1. En el worktree b1-integration, registrar git rev-parse HEAD como EXPECTED_HEAD
+   aprobado, publicar exclusivamente HEAD:refs/heads/codex/b1-integration y
+   comprobar con git ls-remote --heads origin refs/heads/codex/b1-integration que
+   coincida exactamente. No merge a main/dev. CI valida la matriz completa;
+   no repetirla localmente.
+2. En el VPS, el propietario reutiliza el bloque de releases que desplegó
+   e4497a538142176012d322fdbea790ef195e708b: sustituir únicamente el SHA destino y
+   el nombre del nuevo release b1-<SHA corto>. Mantener la misma configuración
+   privada de staging, env -i HOME/PATH/NODE_ENV npm start -- --port 3002, PM2
+   lauril-staging-b1 y rollback automático. Conservar b1-e4497a5 y b1-8fde510;
+   no borrar releases ni restaurar base de datos. Build sólo del nuevo release,
+   sin tests ni operaciones de base de datos. Exigir HEAD efectivo, PM2 online,
+   health check, Nginx con Basic Auth y timer de expiración activo e inalterado.
+   No tocar configuración Nginx/PM2 productiva ni habilitar conciliación en el deploy.
+3. Antes de instalar/activar, una captura privada agrupada y de solo lectura:
+   pedidos #10021/#10033, todos sus intentos y refunds (claves sólo SHA-256),
+   inventarios/versions y movimientos ORDER/SALE; checkpoint global sin crearlo;
+   enumeración completa del selector real paginada, incluyendo el ciclo en curso
+   y los candidatos de próximos ciclos. El límite de 100 no es el alcance total.
+   Comparar importes/referencias, correlaciones y estados mediante GET únicamente.
+   Contrastar la configuración efectiva del proceso env -i y dotenv con la que
+   resolverá el lanzador; no confiar sólo en metadatos heredados de PM2. Confirmar
+   credenciales de Prueba, las guardas de host/base, ausencia de otro cron/unidad
+   equivalente, y que las rutas de conciliación sólo llegan a GET y actualizaciones
+   transaccionales CAS. Revisar todos los candidatos: si hay inconsistencias o
+   candidatos inesperados, informar y detener antes de activar. No modificar estados
+   para limpiar la lista. Copiar el registro REG-06 del estado B1 al registro privado,
+   con responsable, revisión diaria y próxima fecha concreta; no perder su seguimiento.
+4. Con alcance revisado, instalar los TRES archivos existentes del candidato, sin
+   sobrescribir archivos o drop-ins discordantes. El siguiente bloque es únicamente
+   para después de autorizar y completar los pasos anteriores. EXPECTED_HEAD debe
+   ser el SHA completo aprobado, exportado por el propietario. Ejecutar como root
+   en el VPS, nunca desde producción. No ejecutar el lanzador para probar sintaxis.
+
+~~~bash
+set +x
+set -Eeuo pipefail
+umask 077
+export PATH=/root/.nvm/versions/node/v22.23.2/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PM2_HOME=/root/.pm2
+unset NODE_OPTIONS NODE_DEBUG
+: "${EXPECTED_HEAD:?Exportar el SHA completo aprobado}"
+[[ $EUID == 0 && "$EXPECTED_HEAD" =~ ^[a-f0-9]{40}$ ]]
+BASE=/root/ecommerce-lauril-staging
+UNIT=lauril-staging-b1-reconcile-payments
+[[ $(realpath -e "$BASE") == "$BASE" ]]
+exec 9>"$BASE/.b1-deploy.lock"
+flock -n 9
+[[ -r /root/.pm2/pm2.pid ]]
+kill -0 "$(cat /root/.pm2/pm2.pid)"
+RELEASE=$(pm2 jlist | node -e '
+let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{
+const a=JSON.parse(s).filter(p=>p.name==="lauril-staging-b1");
+if(a.length!==1||a[0].pm2_env.status!=="online")process.exit(1);
+const fs=require("fs"),r=fs.realpathSync(a[0].pm2_env.pm_cwd);
+if(!r.startsWith("/root/ecommerce-lauril-staging/releases/")||fs.realpathSync("/proc/"+a[0].pid+"/cwd")!==r)process.exit(1);
+process.stdout.write(r);});')
+[[ $(git -C "$RELEASE" rev-parse HEAD) == "$EXPECTED_HEAD" ]]
+git -C "$RELEASE" diff --quiet HEAD --
+for suffix in service timer; do
+  state=$(systemctl is-active "$UNIT.$suffix" 2>/dev/null || true)
+  enabled=$(systemctl is-enabled "$UNIT.$suffix" 2>/dev/null || true)
+  [[ "$state" == inactive && ( "$enabled" == disabled || "$enabled" == not-found ) ]]
+  for root in /etc/systemd/system /run/systemd/system /usr/lib/systemd/system; do
+    [[ ! -e "$root/$UNIT.$suffix.d" && ! -L "$root/$UNIT.$suffix.d" ]]
+    if [[ -e "$root/$UNIT.$suffix" || -L "$root/$UNIT.$suffix" ]]; then
+      [[ ! -L "$root/$UNIT.$suffix" ]]
+      cmp -s "$RELEASE/scripts/ops/b1-staging/$UNIT.$suffix" "$root/$UNIT.$suffix"
+    fi
+  done
+done
+SRC="$RELEASE/scripts/ops/b1-staging/reconcile-payments.mjs"
+DST="$BASE/reconcile-payments.mjs"
+[[ ! -L "$DST" ]]
+if [[ -e "$DST" ]]; then cmp -s "$SRC" "$DST"; fi
+node --check "$SRC"
+install -o root -g root -m 700 "$SRC" "$DST"
+for suffix in service timer; do
+  install -o root -g root -m 644 "$RELEASE/scripts/ops/b1-staging/$UNIT.$suffix" "/etc/systemd/system/$UNIT.$suffix"
+done
+systemd-analyze verify "/etc/systemd/system/$UNIT.service" "/etc/systemd/system/$UNIT.timer"
+systemctl daemon-reload
+systemctl cat "$UNIT.service" "$UNIT.timer"
+systemctl show "$UNIT.service" -p DropInPaths -p ExecStart -p Environment -p WorkingDirectory
+systemctl show "$UNIT.timer" -p DropInPaths -p TimersMonotonic
+[[ -z $(systemctl show "$UNIT.service" --value -p DropInPaths) ]]
+[[ -z $(systemctl show "$UNIT.timer" --value -p DropInPaths) ]]
+# Alcance y definiciones ya revisados en los pasos previos.
+systemctl enable --now "$UNIT.timer"
+systemctl list-timers --all "$UNIT.timer"
+~~~
+
+5. La primera ejecución DEBE provenir del timer (OnActiveSec=5min), no de un
+   start manual del servicio. Conservar en el paquete privado el journal de esta
+   unidad, su InvocationID, ExecMainStartTimestamp, ExecMainExitTimestamp, Result,
+   ExecMainStatus y estado del timer. Comprobar GET como único método financiero
+   registrado, resumen/checkpoint y efectos locales respaldados; no confundir
+   exit 75 (lock ocupado) con una ejecución. Reutilizar la evidencia anterior del
+   mecanismo flock, pero comprobar la ruta independiente del permanente.
+6. Comprobar una SEGUNDA InvocationID/inicio reales, al menos diez minutos después
+   del fin anterior (OnUnitInactiveSec=10min, AccuracySec=30s). No basta que el timer
+   esté enabled ni que anuncie un próximo disparo. Capturar ambas ejecuciones con:
+
+~~~sh
+systemctl show lauril-staging-b1-reconcile-payments.service -p InvocationID -p ExecMainStartTimestamp -p ExecMainExitTimestamp -p ExecMainStatus -p Result
+systemctl show lauril-staging-b1-reconcile-payments.timer -p ActiveState -p LastTriggerUSec -p NextElapseUSecMonotonic -p TimersMonotonic
+journalctl -u lauril-staging-b1-reconcile-payments.service --since '20 minutes ago' --no-pager -o short-iso
+~~~
+
+   Una ejecución con casos conocidos REQUIRES_REVIEW produce partial/exit 1:
+   registrar y atender esos casos, sin declarar fallo de recurrencia ni éxito
+   financiero por ese solo código. Un error nuevo, configuración discordante,
+   discrepancia o candidato inesperado exige disable --now del timer exacto,
+   preservar logs y esperar el fin de cualquier ejecución ya activa. No reiniciar
+   a ciegas ni reintentar POST. La revisión diaria debe consultar también intentos
+   REQUIRES_REVIEW sin devolución abierta: siguen siendo incidentes persistentes
+   aunque no reaparezcan en el selector.
+7. Sólo tras ambas ejecuciones y revisión de efectos declarar REG-08 operativa;
+   actualizar el cierre B1 con evidencia del VPS. Conservar REG-05 y la aceptación
+   limitada de REG-03/04/07/10; REG-06 sigue como excepción abierta, sin convertir
+   el HTTP 422 o el estado de revisión en aprobación externa. Si falla el candidato,
+   retirar primero el timer de conciliación antes de volver a un release anterior
+   que no tenga la guarda; nunca restaurar la base de datos para deshacer finanzas.

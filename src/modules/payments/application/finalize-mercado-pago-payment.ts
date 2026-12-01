@@ -233,6 +233,14 @@ async function finalizeAuthoritativeState(
     if (unresolved) return { lateRefund: unresolved, orderNumber: order.number };
   }
 
+  // Reconciliation may observe money, but must never create a financial request/key.
+  // Persist review before leaving the automatic selector; administration and the
+  // daily incident procedure retain responsibility even without a refund row.
+  if (reconciliation && (order.status !== "PENDING_PAYMENT" || order.reservationReleasedAt || !reservationSales(order))) {
+    await finishReview(transaction, eventId, attempt, external, now);
+    return { kind: "requires_review", reasonCode: "late_payment_requires_review", orderNumber: order.number };
+  }
+
   if (order.status !== "PENDING_PAYMENT" || order.reservationReleasedAt) {
     const refund = await acquireLateRefund(transaction, attempt, now);
     await transaction.updateAttempt({

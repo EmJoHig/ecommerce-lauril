@@ -190,8 +190,12 @@ no crea `PaymentEvent` ni inventa IDs de notificación.
   inconsistencia. Refund remoto parcial/total sigue las reglas comunes, sin restock.
 
 La expiración no consulta Mercado Pago. Si cancela/libera reserva antes de la
-confirmación, el reconciliador prepara el mismo auto-refund FULL local y deja
-revisión, sin POST, reserva nueva ni SALE. El envío inicial exige webhook auténtico
+confirmación, el reconciliador persiste el intento en REQUIRES_REVIEW y emite
+late_payment_requires_review; no crea solicitudes de devolución ni claves de
+idempotencia, ni hace POST, reserva nueva o SALE. La misma guarda cubre reservas
+que no pueden convertirse en venta. El estado persistido activa la alerta
+administrativa existente y debe incluirse en la revisión diaria, aunque ya no
+sea candidato automático por carecer de una devolución abierta. El envío inicial exige webhook auténtico
 o intervención autorizada con la operación/clave persistidas. Un refund enviado o
 incierto sigue recibiendo GET; sólo se confirma con identidad externa suficiente.
 Las solicitudes abiertas de más de 24 horas se escalan a revisión cuando pueden
