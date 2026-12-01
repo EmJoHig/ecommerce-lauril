@@ -1,4 +1,154 @@
-# B1 — FIX-06, FIX-04 y FIX-05
+# B1 — cierre operativo en staging y evidencias de pagos
+
+## Cierre operativo definitivo en staging
+
+**Aprobado definitivamente por el titular el 01/12/2026.** Hito B1 cerrado
+operativamente **exclusivamente en staging**, bajo las aceptaciones basadas en
+riesgo y las excepciones de seguimiento indicadas aquí. No constituye aprobación,
+autorización de despliegue ni habilitación comercial de producción. B2 y C1 no se
+inician ni se modifican con este cierre.
+
+Esta sección y la evidencia final prevalecen sobre las matrices, restricciones
+y próximos pasos de la cronología histórica conservada más abajo. No deben
+sumarse sus cortes antiguos ni interpretarse como validaciones nuevas pendientes
+de staging. Tampoco corresponde equiparar aceptación técnica con prueba externa real.
+
+### Matriz definitiva REG-01 a REG-10
+
+| REG | Estado definitivo para B1 en staging | Evidencia y criterio de aceptación | Limitación conservada |
+| --- | --- | --- | --- |
+| REG-01 | Aprobada en el escenario integrado informado | PASOS 30–37 y evidencias previas de pago aprobado/reintento, conservadas sin repetir | Nuevo intento tras rechazo terminal sólo tiene la cobertura simulada previa; no ampliar la aprobación externa |
+| REG-02 | Aprobada | PASOS 25B/26, clasificación created/null y controles de integridad previamente aprobados | Complementos históricos de OBS-16 se evalúan antes de producción; no inventar cobertura externa adicional |
+| REG-03 | Aceptada para esta etapa por decisión explícita de riesgo | Laboratorio, fixtures y cobertura automatizada existentes; pruebas locales consolidadas aprobadas | Recuperación externa real sin webhook no ejercitada |
+| REG-04 | Aceptada para esta etapa por decisión explícita de riesgo | Cobertura automatizada de concurrencia/CAS y ausencia de duplicación previamente aprobada | No se observó una carrera externa auténtica webhook/conciliación |
+| REG-05 | Definitivamente aprobada | #10032: parciales acumulativos y FULL del saldo, inventario e integridad local, cotejo externo de los tres refunds procesados | No atribuirle concurrencia auténtica ni doble clic simultáneo no demostrados |
+| REG-06 | Pendiente financiero de #10033 cerrado y cierre aceptado por el titular | Expiración/cancelación/liberación y cero SALE previos; GET del 01/12/2026 confirmó FULL de ARS 4.500, identidad, moneda, importe e ID de devolución coincidentes con CONFIRMED local | El HTTP 422 unprocessable_content histórico conserva causa no demostrada; cerrar la devolución no explica aquel rechazo |
+| REG-07 | Aceptada para esta etapa por decisión explícita de riesgo | Cobertura automatizada existente de timeout, contención y recuperación sin duplicación | No se reprodujo un timeout financiero real con recuperación externa; #10021 no lo acredita |
+| REG-08 | Definitivamente aprobada en staging | Índices/selector/rendimiento anteriores conservados; conciliador permanente, dos ejecuciones automáticas, lock, checkpoint y recurrencia externa comprobados y aprobados | Operación acotada a staging; partial/código 1 por las excepciones conocidas es esperado y requiere seguimiento |
+| REG-09 | Aprobada 10/10 en el alcance informado | Estados, presentación, importes y horarios argentinos; evidencias previas aprobadas | Conservar exactamente el alcance original de esos diez casos |
+| REG-10 | Aceptada para esta etapa | Procedimiento y responsables aceptados, cierre financiero consistente, cobertura técnica local y tratamiento operativo de excepciones | Recuperación externa real no ejercitada; no convertir los GET de observación ni los ciclos sin recuperación en tal prueba |
+
+### Release y operación permanente comprobada
+
+- Release efectivo: b1-55159a5, HEAD funcional desplegado
+  55159a5c38b9cf52b9084b5579410a09cb7b3334; PM2 lauril-staging-b1.
+- Conciliador lauril-staging-b1-reconcile-payments.timer habilitado y activo al
+  terminar la verificación. Resuelve el release dinámicamente; ejecuta sólo GET
+  al proveedor y las actualizaciones transaccionales/CAS autorizadas. La guarda
+  impide crear devoluciones/claves desde conciliación y persiste incidencias en
+  REQUIRES_REVIEW. El auto-reembolso legítimo por webhook conserva su flujo.
+- Expirador lauril-staging-b1-expire-orders.timer activo e inalterado. Otros
+  procesos PM2, incluida producción, sin cambios en la verificación.
+- Primera ejecución automática: 01/12/2026 19:30:33–19:30:36 UTC
+  (16:30:33–16:30:36 ART); checkpoint versión 36.
+- Segunda ejecución automática: 19:40:37–19:40:40 UTC
+  (16:40:37–16:40:40 ART); checkpoint versión 46.
+- Intervalo medido desde el fin anterior: **601,200662 segundos**. Ambas tienen
+  InvocationID distintas, ciclo completado, checkpoint avanzado y cero conflictos.
+  Quedó demostrada la recurrencia después de partial/código 1, no sólo que el
+  timer estuviera enabled. Cada ejecución: 8 examinados, 3 omitidos, 4 fallos 404,
+  1 revisión; 0 reconciliaciones financieras nuevas.
+- Por ejecución: 5 GET automáticos y 0 POST. El verificador no repitió GET
+  manuales ni escribió datos de negocio. La comparación previa/posterior confirmó
+  únicamente cambios esperados y ausencia de devoluciones/claves nuevas.
+- Lock exclusivo /run/lauril-staging-b1-reconcile-payments.lock: contención con
+  salida 75 y readquisición verificadas sin ejecutar conciliación en esa prueba.
+  Los dos ciclos reales adquirieron el lock y terminaron con salida 1 por los
+  casos conocidos; 75 no se contabiliza como ejecución exitosa.
+- Se conserva b1-e4497a5 para rollback y la configuración privada de staging.
+  Un rollback de código exige deshabilitar antes este timer y comprobar que el
+  release de destino admite la guarda; no deshacer finanzas ni restaurar la base.
+
+### Evidencias finales y procedencia
+
+Evidencia aportada por el propietario desde el VPS y aprobada expresamente; no
+se volvió a ejecutar para documentar este cierre. Índice sanitizado:
+[evidence/b1-staging-closure-20261201.json](evidence/b1-staging-closure-20261201.json).
+Se preservan sin sobrescribir todas las evidencias históricas aprobadas, incluidas
+REG-05, las parciales de REG-06 y [las nueve pruebas de la guarda](evidence/b1-reg08-guard-vitest.json).
+
+Paquetes privados existentes, bajo /root/ecommerce-lauril-staging/deployment-records/:
+
+- b1-10034-v3fUk8: lote integrado finalizado, un pago de Prueba de ARS 4.500,
+  PARTIAL de ARS 1.500 y FULL del saldo de ARS 3.000; cierre consistente e
+  inventario/ventas sin cambios por devoluciones. No aportó carrera ni timeout
+  natural ni recuperación sin webhook; no repetirlo para forzarlos.
+- b1-55159a5-activate-Dulel614: despliegue correcto, captura previa de #10021 y
+  #10033, alcance completo de ocho candidatos y conciliador inicialmente
+  deshabilitado. snapshot.json conserva intentos, refunds, huellas e inventarios.
+- Cotejo externo aportado del 01/12/2026 19:10:05–19:10:07 UTC: 6 GET, 0
+  escrituras; #10033 refunded/refunded con FULL procesado y correspondencia exacta;
+  #10021 parcialmente reembolsado y cuatro recursos con 404. No fue conciliación.
+- b1-reg08-live-SqMx6uq1/result.json: status=verified; run-1.json, run-2.json,
+  baseline.json, journal.json, lock.json y accepted-exceptions.json conservan
+  resultados, fechas, checkpoint, comparación de datos y responsables.
+
+La incidencia de despliegue previa quedó resuelta operativamente: PM2 7.0.4
+startOrRestart sobre un proceso existente no recalculaba pm_cwd a partir de cwd.
+Se recreó exclusivamente la entrada de staging con la configuración preservada,
+reutilizando el build. El curl con salida 7 registrado pertenecía al rollback,
+no demostraba fallo del candidato. No se modificó producción para resolverlo.
+
+### Excepciones abiertas y seguimiento
+
+Responsable técnico: titular técnico del proyecto. Se conserva el rol operativo
+aceptado de Persona B; el titular técnico responde por la revisión diaria y el
+escalamiento. El pendiente financiero de #10033 está cerrado por evidencia
+externa suficiente y aceptación del titular; el 422 queda como observación técnica
+histórica de causa no demostrada.
+
+- #10021: acumulado externo/local ARS 2.500; la solicitud local de ARS 1.000
+  continúa REQUIRES_REVIEW sin ID externo asociado. Conservar identidad y clave;
+  la coincidencia de importe no autoriza confirmarla ni reenviarla.
+- #10011, #10012, #10013 y #10015: HTTP 404 order_not_found con las credenciales
+  existentes. Causa no demostrada; conservar datos y revisar los registros, sin
+  cancelar, confirmar, recrear recursos ni suprimir candidatos para ocultar el fallo.
+- #10001, #10002 y #10003: sin recurso externo, skip seguro; no crear un pago para
+  resolver la omisión. Se conserva la evidencia previa de índices y selector.
+
+Revisión diaria: comprobar timer activo, dos ciclos consecutivos, intervalo,
+checkpoint y mensajes sanitizados; contrastar las excepciones con los pedidos,
+intentos/refunds y evidencia externa suficiente mediante GET cuando sea necesario.
+La lista de casos conocidos explica partial/código 1; todo error distinto debe
+investigarse. Revisar también REQUIRES_REVIEW sin refund abierto, porque esos
+incidentes persistentes no vuelven al selector automático. Registrar hora UTC,
+responsable, resultado y próxima revisión en el registro privado. No hay cierre
+por antigüedad ni por ausencia de alertas.
+
+Ante error operativo nuevo, cambio de alcance, discrepancia de identidad/importes,
+POST desde conciliación o escritura inesperada: deshabilitar el timer exacto de
+staging, detener su servicio si está en curso y conservar journal, checkpoint y
+capturas. Informar al titular técnico antes de otro intento. Las escrituras
+observadas fuera del alcance requieren investigación; no atribuirlas sin evidencia
+al conciliador. No generar claves nuevas, reenviar solicitudes, forzar estados ni
+borrar checkpoint o historial. Las operaciones financieras nuevas requieren otra
+autorización explícita.
+
+### Condiciones antes de autorizar producción
+
+El cierre vigente se limita a staging y medios de Prueba. Antes de producción,
+el titular debe evaluar y autorizar específicamente:
+
+1. Las limitaciones externas de REG-01/02/03/04/07/10 y complementos históricos
+   OBS-16/E2E: decidir qué validar realmente o aceptar expresamente como riesgo
+   productivo. No trasladar automáticamente la aceptación de staging.
+2. La revisión de #10021, recursos 404, omisiones y observación del 422, con una
+   decisión operativa documentada, responsables y seguimiento; no inventar causas.
+3. Credenciales, host/base, webhooks, unidad/lock/checkpoint, monitorización y
+   procedimiento de rollback propios de producción; no copiar las unidades ni la
+   configuración privada de staging sobre producción.
+4. Aprobación comercial/legal/fiscal del titular y asesor, identificación real del
+   vendedor, Formulario 960/D, políticas, privacidad y entrega, según
+   [B1-COMERCIAL-LEGAL.md](B1-COMERCIAL-LEGAL.md). Este cierre financiero/operativo
+   no resuelve por sí solo esas autorizaciones.
+5. Autorización separada de publicación/despliegue y de cualquier prueba financiera
+   productiva que se decida necesaria. No hay dicha autorización en este cierre.
+
+## Antecedentes técnicos y cronología preservada
+
+Los apartados siguientes son registros históricos de sus respectivos cortes.
+Sus estados abiertos, permisos de entonces y propuestas de ejecución no reemplazan
+el cierre definitivo anterior ni autorizan repetir los ensayos ya aprobados.
 
 ## Causa y decisión
 
@@ -637,7 +787,7 @@ sobre `69acd91`, validan el defecto original OBS-16 para created/null y
 waiting_retry. Created/created, procesamiento, revisión y bloqueos no contrastados
 siguen pendientes. No habilita producción ni demuestra otro intento tras rechazo terminal.
 
-### Matriz vigente y responsabilidades
+### Matriz histórica del 30/11/2026 y responsabilidades
 
 | ID | Escenario | Estado |
 | --- | --- | --- |
@@ -1866,7 +2016,7 @@ Corrección adicional necesaria para el bloqueante runtime ya registrado: overri
 Validación final de esta preparación: ocho casos dirigidos distintos aprobados (cuatro guardas/parser/transporte, auditoría completa con selector real e índices/explain, recuperación del comando tras gracia natural y bloqueo previo a ella, trazabilidad sanitizada tolerante a fallo de logger, compatibilidad de los tres parches runtime). Hubo correcciones y repeticiones acotadas del arnés de recuperación y de auditoría al endurecer sus guardas; no se repitieron las REG aprobadas ni el laboratorio 9/9. Typecheck, lint de los tres archivos de código afectados y revisión de diff satisfactorios. [Evidencia local del instrumento](evidence/b1-staging-instrument-local-20261130.json): audit/recovery con huellas registradas por corrida; la corrección posterior de la variable del subproceso mongosh afecta sólo audit, no el recorrido recover ya validado; no nuevas aprobaciones integradas. No build ni auditoría online. Recomendación: revisión e incorporación a staging después de la autorización agrupada, sin merge ni habilitación productiva hasta resolver criterios y bloqueantes restantes.
 
 
-## Finalización consolidada B1 — corte local vigente, 30/11/2026
+## Finalización consolidada B1 — corte local histórico, 30/11/2026
 
 La autorización consolidada permite cambios funcionales/pruebas/documentación
 exclusivamente en b1-integration. Sustituye las restricciones históricas que
@@ -2005,7 +2155,7 @@ implementado. REG-03/10 comparten devolución; REG-04/08 otra fase del mismo ped
 cuando sea viable; timeout financiero REG-07 no se sustituye por timeout GET.
 
 
-## Decisión vigente de aceptación y guarda REG-08 — 30/11/2026
+## Antecedente de aceptación y guarda REG-08 — 30/11/2026
 
 Esta sección actualiza el estado operativo; conserva intactas las evidencias
 históricas y sustituye sus restricciones de selección de #10021/#10033 sólo
@@ -2038,7 +2188,7 @@ unitarios existentes; sin pedidos ni operaciones externas, build ni suite comple
 REG-08 no se considera validada operativamente hasta ejecutar y observar la
 recurrencia en staging con el candidato publicado y desplegado bajo autorización.
 
-### Excepción REG-06 abierta
+### Excepción REG-06 abierta al 30/11/2026 — antecedente del cierre financiero
 
 Pedido #10033; HTTP 422 unprocessable_content pendiente, causa no demostrada.
 Se conservan todas las evidencias aprobadas. Responsable: titular técnico del

@@ -10,6 +10,53 @@ estado histórico original de esas fases. No son instrucciones vigentes: la úni
 persistencia actual es MongoDB Atlas y no se utiliza Prisma Migrate ni migraciones
 SQL.
 
+## Hitos finales — cierre B1 en staging, 01/12/2026
+
+**B1: cerrado operativamente en staging y aprobado definitivamente por el titular.**
+Release efectivo b1-55159a5 (55159a5c38b9cf52b9084b5579410a09cb7b3334).
+Conciliador y expirador permanentes activos. Dos ciclos automáticos del conciliador
+verificados con 601,200662 segundos entre fin e inicio, lock exclusivo, checkpoint
+36 → 46 sin conflictos, sin devoluciones/claves nuevas ni POST financieros.
+Partial/código 1 por las excepciones conocidas no interrumpió la recurrencia.
+
+La [matriz definitiva REG-01 a REG-10](B1-PAYMENT-STATUS.md#cierre-operativo-definitivo-en-staging)
+registra los criterios mixtos de aceptación: REG-03/04/07 por cobertura técnica
+aceptada como riesgo de esta etapa; REG-10 por procedimiento, cierre financiero y
+cobertura local. No se ejercitaron sus escenarios externos de recuperación,
+concurrencia auténtica o timeout financiero real. REG-05 permanece definitivamente
+aprobada. #10033 tiene cerrado el pendiente financiero de REG-06 por confirmación
+externa; el 422 histórico conserva causa no demostrada. REG-08 aprobada con
+operación real en staging, además de las evidencias previas de índices/selector.
+
+Continúan bajo seguimiento diario del titular técnico #10021 en revisión sin
+correlación suficiente, los cuatro 404 y las tres omisiones sin recurso. Evidencia:
+[b1-staging-closure-20261201.json](evidence/b1-staging-closure-20261201.json).
+Este cierre **no autoriza producción**: antes se evalúan limitaciones externas,
+excepciones y requisitos comerciales/legales/fiscales, y se aprueba por separado
+la configuración operativa y el despliegue productivo. No inicia B2 ni C1.
+
+### Punto de continuidad original B2 — sin iniciar trabajo nuevo
+
+Hito original: **Mejoras visuales y experiencia de compra**. El desarrollo ya
+existe: catálogo/variantes, precio y stock antes de comprar, navegación y búsqueda
+móvil, paginación y ajustes de carrito/checkout. Referencia b676066 en codex/b2;
+[PR #34](https://github.com/EmJoHig/ecommerce-lauril/pull/34) integrado mediante
+001fa04c6771a76a138eec9642c5c64d515a561a y CI aprobado según el expediente
+específico «Preparar publicación de B2». b676066 es ancestro tanto de este candidato
+B1 como del release 8caf003 usado en la validación posterior C2.
+
+El objetivo de continuidad es **cotejar y completar el cierre de la experiencia
+catálogo → variantes → carrito → checkout autenticado en desktop y móvil**,
+reutilizando primero las evidencias de B2 y de C2. La última constancia específica
+de B2 dejaba pendientes las comprobaciones manuales finales de registro/checkout;
+C2 documenta una validación posterior del flujo productivo. Debe determinarse qué
+criterios visuales cubre esa evidencia antes de pedir otra comprobación. No hay
+un desarrollo nuevo demostrado como necesario ni corresponde rehacer las mejoras
+o volver a publicar b676066. No se consultó producción ni CI actual para este corte,
+ni se declara aquí una aprobación visual/comercial definitiva de B2. Las cuatro
+pruebas existentes tests/b2-catalog-ui.test.ts conservan su evidencia histórica;
+no se ejecutaron de nuevo. B2 permanece fuera de la ejecución de este cierre.
+
 ## Cierre técnico C2 — 23/11/2026
 
 C2.1, auditoría técnica, aprobada: no se encontraron defectos técnicos
@@ -20,8 +67,10 @@ autenticado y panel administrativo. La comprobación operativa del VPS del
 Con estas comprobaciones, C2 queda cerrado técnicamente. No se repitieron las
 pruebas funcionales ni las comprobaciones operativas para este cierre documental.
 
-Antes del lanzamiento comercial permanece pendiente B1, con sus definiciones
-comerciales y legales. Como seguimiento técnico y operativo, permanecen
+B1 quedó cerrado operativamente sólo en staging el 01/12/2026, según el corte
+anterior. Antes del lanzamiento comercial siguen requiriendo autorización las
+definiciones comerciales/legales y el alcance productivo. Como seguimiento
+técnico y operativo, permanecen
 pendientes la restauración real de prueba de MongoDB, las 17 alertas de
 `npm audit` registradas en [OPERATIONS.md](OPERATIONS.md#c1-respaldo-manual-de-imágenes-del-catálogo)
 y la revisión manual de pagos o reembolsos que requieran intervención, descrita

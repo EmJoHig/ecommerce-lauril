@@ -1,6 +1,26 @@
 # B1 — procedimiento externo consolidado
 
-## Runner acotado implementado — candidato consolidado vigente
+## Estado vigente: cerrado operativamente sólo en staging — 01/12/2026
+
+El titular aprobó definitivamente REG-08 y B1 con la
+[matriz final de aceptación](B1-PAYMENT-STATUS.md#cierre-operativo-definitivo-en-staging).
+Release efectivo 55159a5; conciliador y expirador permanentes activos. Se
+comprobaron dos ejecuciones automáticas y recurrencia fin→inicio de 601,200662 s,
+lock, checkpoint y ausencia de nuevas devoluciones/claves/POST desde conciliación.
+#10033 tiene cerrado el pendiente financiero; el 422 histórico conserva causa no
+demostrada. #10021 y las excepciones 404/sin recurso mantienen seguimiento diario.
+REG-03/04/07/10 conservan aceptación técnica/operativa con escenarios externos no
+ejercitados. Este cierre no autoriza producción.
+
+Los procedimientos siguientes son antecedentes preservados, no nuevas órdenes de
+ejecución. El lote #10034 está finalizado: no crear otros pedidos ni repetir
+pagos, reembolsos o ensayos aprobados para forzar escenarios excepcionales. La
+exclusión absoluta histórica de #10021/#10033 fue levantada exclusivamente para
+GET/CAS seguro; no habilita nuevos POST, claves ni confirmaciones manuales. No se
+modifica el runner histórico ni se vuelve a programar. Operación vigente:
+[OPERATIONS.md](OPERATIONS.md#reg-08--conciliador-permanente-de-staging-b1).
+
+## Runner acotado implementado — antecedente del candidato consolidado
 
 Este corte sustituye la propuesta anterior de runner aún inexistente. Autorización
 actual: implementación y comprobación LOCAL; no publicación, VPS, despliegue,

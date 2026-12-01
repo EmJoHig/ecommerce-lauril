@@ -1244,7 +1244,61 @@ no copiar emails de clientes, tokens, secretos, IDs internos de MongoDB o Mercad
 Pago ni otros datos sensibles. Revisar y redactar los logs antes de compartirlos.
 
 
-## REG-08 — paquete preparado del conciliador independiente de staging (B1)
+## REG-08 — conciliador permanente de staging (B1)
+
+### Estado vigente al cierre del 01/12/2026
+
+Instalación y operación permanente aprobadas por el titular: timer
+lauril-staging-b1-reconcile-payments.timer enabled/active, service independiente
+con lock /run/lauril-staging-b1-reconcile-payments.lock y resolución dinámica del
+release. PM2 lauril-staging-b1 ejecuta b1-55159a5; el expirador permanente
+lauril-staging-b1-expire-orders.timer continúa activo e inalterado. Producción
+no fue modificada. Se conserva b1-e4497a5 para rollback.
+
+Dos ejecuciones automáticas externas verificadas el 01/12/2026: 19:30:33–19:30:36
+UTC y 19:40:37–19:40:40 UTC, intervalo fin→inicio 601,200662 s. Checkpoint 36→46,
+ambos ciclos completos y sin conflicto. Cada ciclo: 8 candidatos, 3 skip sin recurso,
+4 GET 404 y 1 revisión; 5 GET y 0 POST financieros, sin devoluciones ni claves nuevas.
+Las comparaciones de datos confirmaron sólo cambios esperados. El estado failed
+con exit 1 del oneshot corresponde a partial por los casos conocidos; se comprobó
+que NO interrumpe la recurrencia. No confundirlo con un fallo operativo nuevo ni
+ocultarlo mediante reset-failed. Contención del lock: exit 75 y readquisición
+comprobados; una omisión por lock no equivale a conciliación ejecutada.
+
+Evidencia privada existente:
+/root/ecommerce-lauril-staging/deployment-records/b1-reg08-live-SqMx6uq1/:
+result.json, baseline.json, run-1.json, run-2.json, journal.json, lock.json y
+accepted-exceptions.json. El resultado fue aportado por el propietario y aprobado;
+no se repitieron las ejecuciones para este cierre documental.
+[Resumen sanitizado](evidence/b1-staging-closure-20261201.json).
+
+Responsable del seguimiento diario: titular técnico, conservando el rol operativo
+aceptado de Persona B. Revisar continuidad de ciclos, intervalo, checkpoint,
+incidentes en administración y registros sanitizados; registrar hora UTC, decisión
+y próxima revisión en el registro privado. #10021 conserva REQUIRES_REVIEW sin ID
+externo asociado; no asignarlo ni confirmarlo por importe. #10011/#10012/#10013/
+#10015 conservan 404; #10001/#10002/#10003 se omiten sin crear recursos. #10033 tiene
+cerrada su devolución financiera por cotejo externo suficiente; la causa del 422
+histórico sigue sin demostrarse. Revisar también intentos REQUIRES_REVIEW sin
+solicitud abierta, porque la guarda los retira del selector automático.
+
+Ante error nuevo, alcance discordante, POST financiero desde conciliación o cambio
+de datos inesperado, deshabilitar exclusivamente el timer de staging, detener su
+servicio si está en curso y preservar evidencia para el titular técnico. No borrar
+checkpoint, cambiar claves, forzar estados ni reenviar operaciones financieras.
+El verificador temporal ya terminó; el seguimiento posterior corresponde al
+procedimiento diario existente, no a una automatización nueva de vigilancia.
+
+La [matriz definitiva y condiciones para producción](B1-PAYMENT-STATUS.md#cierre-operativo-definitivo-en-staging)
+son la referencia vigente. Las instrucciones de preparación y activación que siguen
+son antecedentes históricos: no ordenan reinstalar, desplegar o repetir pruebas.
+PM2 7.0.4 conserva pm_cwd en startOrRestart de procesos existentes; el cambio de
+release se resolvió recreando sólo la entrada de staging con configuración
+preservada. No repetir aquel método fallido ni interpretar un curl del rollback
+como error demostrado del candidato.
+
+### Preparación histórica del 30/11/2026
+
 
 Preparación local autorizada el 30/11/2026. Complementa el diseño aceptado;
 no se instaló, activó ni ejecutó. Las restricciones históricas de preparación
