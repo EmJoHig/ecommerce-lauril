@@ -87,6 +87,23 @@ pendientes la restauración real de prueba de MongoDB, las 17 alertas de
 y la revisión manual de pagos o reembolsos que requieran intervención, descrita
 en [PAYMENTS.md](PAYMENTS.md#revisión-manual-de-pagos-y-reembolsos).
 
+## Cierre C1 — 01/12/2026
+
+**C1 cerrado y aprobado por el titular** sobre el candidato `ba7ff6e`.
+Se cotejaron los parches previos y la auditoría actual de npm registró 17
+entradas (1 crítica, 5 altas y 11 moderadas). El análisis de aplicabilidad
+no identificó un bloqueante de lanzamiento en el árbol npm. Los avisos
+residuales quedan documentados para mantenimiento. La actualización de
+seguridad de Node.js queda para evaluación previa a producción.
+
+El respaldo de 55 imágenes del 20/11/2026 se almacenó cifrado en Google Drive,
+se descargó, se comprobó por SHA-256 y se extrajo satisfactoriamente en local.
+El titular cotejó ruta relativa y SHA-256 de los 55 archivos vigentes del VPS
+el 01/12/2026. La cobertura fue del 100%, con 0 archivos nuevos, modificados
+o eliminados. Se reutiliza el respaldo existente y se mantiene el esquema
+manual bajo demanda. La restauración real de MongoDB conserva su alcance en A1.
+[Registro operativo y evaluación de dependencias](OPERATIONS.md#c1-respaldo-manual-de-imágenes-del-catálogo).
+
 ## Fase 1 — Fundación, catálogo e inventario
 
 Estado: completada y aprobada.

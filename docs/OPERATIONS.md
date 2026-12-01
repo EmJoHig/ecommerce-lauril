@@ -970,20 +970,65 @@ pospuestos.
 
 ### C1: respaldo manual de imágenes del catálogo
 
-Revisión de dependencias del 20/11/2026: `npm audit` identificó riesgos en
-Next.js 16.3.6 (incluidos RCE condicional y DoS de Server Actions) y Zod 4.5.4
-(agotamiento de memoria con arrays grandes). Se actualizaron a Next.js 16.4.6,
-`eslint-config-next` 16.4.6 y Zod 4.6.7; el árbol resultante incluye Sharp
-0.35.5. El riesgo de Server Actions sí aplica a esta tienda. No se encontró
-`use cache` en el código; las imágenes locales del catálogo se muestran sin
-optimización de Next.js. `npm audit` aún informa 17 alertas (6 altas, 11
-moderadas): Prisma CLI/Effect y Vite/Vitest/ESLint corresponden a herramientas;
-`source-map-js` llega por PostCSS durante el build. ExcelJS se usa en la
-importación y plantilla del catálogo administrativo y arrastra `uuid` y una
-ruta de `brace-expansion`; esta última también llega por ESLint. La auditoría
-de paquetes no demuestra por sí sola una vía de explotación pública de esas
-rutas, ni demuestra que sean inocuas. Revisarlas en un mantenimiento posterior;
-no degradar Prisma ni ExcelJS para silenciar `npm audit`.
+**C1 cerrado y aprobado por el titular el 01/12/2026**, sobre el candidato
+`ba7ff6e` de `codex/b2-storefront`.
+
+**Dependencias.** Se cotejó el lockfile con `6cfc5fe` y `7cb0576`. Conserva
+Next.js y `eslint-config-next` 16.4.6, Zod 4.6.7, Sharp 0.35.5 y los ajustes
+de `source-map-js` 1.2.2 y `brace-expansion` 1.1.21 y 2.1.7. Los parches
+previos cubren, entre otros, el DoS de Server Actions aplicable al ecommerce.
+La auditoría del 01/12/2026 (`npm audit --json --package-lock-only`) informó
+17 entradas (1 crítica, 5 altas y 11 moderadas), incluidas alertas propagadas
+a dependientes. La evaluación de los usos documentados no identificó un
+bloqueante de lanzamiento en el árbol npm. Los paquetes y el lockfile
+quedaron intactos.
+
+- En ejecución, ExcelJS procesa importaciones XLSX y genera la plantilla del
+  catálogo en administración. La alerta residual de `uuid` 8.3.2 requiere
+  v3, v5 o v6 con búfer externo. ExcelJS usa v4. La rama de
+  `brace-expansion` de ExcelJS conserva el parche ya aprobado.
+  [Aviso de uuid](https://github.com/advisories/GHSA-w5hq-g745-h8pq).
+- En desarrollo, la crítica de `cross-spawn` 7.0.6 llega por ESLint y requiere
+  ejecutar archivos por lotes en Windows con argumentos no confiables.
+  Los avisos de Vite/Vitest corresponden a servidores o funciones de desarrollo
+  y pruebas. Los de `minimatch` y `brace-expansion` 5.x llegan por el lint y
+  dependen del procesamiento de patrones. `source-map-js` es transitiva de
+  PostCSS en compilación y ya no figura en la auditoría del candidato.
+  [Aviso de cross-spawn](https://github.com/advisories/GHSA-ghv9-86vm-4v8m).
+- En instalación y operación, Prisma CLI usa `@prisma/config` y Effect 3.21.0.
+  El aviso alto de Effect requiere entrada no confiable en
+  `Schema.TemplateLiteral`. Los jobs productivos documentados usan npm y
+  `tsx` para cargar los scripts con el cliente generado de Prisma, con
+  wrappers de Node en staging. `tsx` y su compilador son dependencias de
+  operación de esos jobs aunque figuren en el árbol de desarrollo. La
+  auditoría no señaló `tsx`, y la ruta vulnerable de Effect no se identificó
+  en los jobs.
+  [Aviso de Effect](https://github.com/advisories/GHSA-7589-6fvf-x4pw).
+
+En mantenimiento, priorizar actualizaciones puntuales y compatibles de
+`cross-spawn` cuando se use lint en Windows y de las ramas afectadas de
+Vite/Vitest y ESLint. Revisar Prisma y ExcelJS cuando exista una vía compatible
+y evitar degradarlos para reducir el conteo de `npm audit`. Antes de
+producción, confirmar el binario efectivo de Node en PM2 y systemd y evaluar
+el salto del 22.23.2 documentado a 22.23.5 o a un parche posterior de la serie
+22. La operativa documentada usa Next.js en loopback detrás de Nginx y jobs
+sin servidor público. Los avisos de Node sobre TLS/HTTP/2 y descompresión
+Brotli requieren exposición a esas rutas o datos, que no se identificó en
+los flujos documentados.
+[Avisos de octubre](https://nodejs.org/en/blog/vulnerability/october-2026-security-releases) ·
+[Avisos de noviembre](https://nodejs.org/en/blog/vulnerability/november-2026-security-releases/).
+
+**Respaldo comprobado.** El 20/11/2026 se almacenó el archivo de 55 imágenes
+en Google Drive mediante Rclone Crypt
+(`lauril_crypt:lauril/catalogo/catalog-20261120-195426.tar.gz`).
+La descarga `verificacion.tar.gz` y el original local tienen 82 388 840 bytes
+y el mismo SHA-256, `47A719D722BF3AE31768F9F1E4DCF71E3115F23A9DC813D9E041DF4C3B9048B5`.
+La extracción local registrada como satisfactoria contiene los 55 archivos.
+El 01/12/2026 el titular comparó esa extracción con
+`/var/lib/lauril/uploads/catalog/` en el VPS. Los 55 archivos vigentes
+coincidieron por ruta relativa y SHA-256. Se registraron 0 archivos nuevos,
+0 modificados y 0 eliminados. Cobertura al corte: **100%**. Se conserva
+ese respaldo y el esquema manual bajo demanda.
 
 El backup A1 de MongoDB no contiene `/var/lib/lauril/uploads/catalog/`.
 Ejecutar este procedimiento desde Windows, con `ssh`, `scp`, `tar` y Rclone
@@ -1038,9 +1083,7 @@ su archivo de configuración y clave permanecen fuera del repositorio.
    visualización de varias imágenes en la tienda. La copia al VPS no se ejecuta
    como parte de la verificación periódica.
 
-Este procedimiento es manual y no cambia el almacenamiento ni agrega tareas
-programadas. Hasta ejecutar un respaldo real, descargarlo y ensayar al menos
-una extracción, la recuperación de imágenes sigue pendiente de comprobación.
+Este procedimiento se ejecuta manualmente bajo demanda.
 
 **Un rollback de código no implica restaurar la base de datos.** Una restauración
 de MongoDB es una operación de incidente separada: requiere evaluar los datos
