@@ -35,27 +35,38 @@ Este cierre **no autoriza producción**: antes se evalúan limitaciones externas
 excepciones y requisitos comerciales/legales/fiscales, y se aprueba por separado
 la configuración operativa y el despliegue productivo. No inicia B2 ni C1.
 
-### Punto de continuidad original B2 — sin iniciar trabajo nuevo
+## Cierre operativo B2 en staging — 01/12/2026
 
-Hito original: **Mejoras visuales y experiencia de compra**. El desarrollo ya
-existe: catálogo/variantes, precio y stock antes de comprar, navegación y búsqueda
-móvil, paginación y ajustes de carrito/checkout. Referencia b676066 en codex/b2;
-[PR #34](https://github.com/EmJoHig/ecommerce-lauril/pull/34) integrado mediante
-001fa04c6771a76a138eec9642c5c64d515a561a y CI aprobado según el expediente
-específico «Preparar publicación de B2». b676066 es ancestro tanto de este candidato
-B1 como del release 8caf003 usado en la validación posterior C2.
+**B2, mejoras visuales y experiencia de compra, quedó cerrado exclusivamente en
+staging y aprobado definitivamente por el titular.** El release efectivo es
+`b2-3c5023f` (`3c5023fb7bad0434d22a68d1c8812363df33ad46`), basado en el
+cierre documental de B1 (`cd9da06`). Se conservan íntegros ese cierre y sus
+evidencias.
 
-El objetivo de continuidad es **cotejar y completar el cierre de la experiencia
-catálogo → variantes → carrito → checkout autenticado en desktop y móvil**,
-reutilizando primero las evidencias de B2 y de C2. La última constancia específica
-de B2 dejaba pendientes las comprobaciones manuales finales de registro/checkout;
-C2 documenta una validación posterior del flujo productivo. Debe determinarse qué
-criterios visuales cubre esa evidencia antes de pedir otra comprobación. No hay
-un desarrollo nuevo demostrado como necesario ni corresponde rehacer las mejoras
-o volver a publicar b676066. No se consultó producción ni CI actual para este corte,
-ni se declara aquí una aprobación visual/comercial definitiva de B2. Las cuatro
-pruebas existentes tests/b2-catalog-ui.test.ts conservan su evidencia histórica;
-no se ejecutaron de nuevo. B2 permanece fuera de la ejecución de este cierre.
+- Buscador móvil ajustado a la pantalla, con sugerencias visibles, selección
+  por teclado, cierre con Escape y recuperación del foco.
+- Catálogo con recuperación visible ante búsquedas vacías, vuelta desde la
+  ficha con búsqueda, categoría, fragancia, orden y página, y tarjetas móviles
+  con precios y acciones alineados.
+- Ficha con precio y disponibilidad cerca del título, estados de carga que
+  reservan espacio y selección de variantes con indicación de stock.
+- Carrito y checkout con importes legibles, errores asociados a sus controles
+  y total móvil junto al selector de entrega usando la cotización existente.
+
+La intervención reutilizó el desarrollo y las pruebas originales de
+`b676066`, integrados por la [PR #34](https://github.com/EmJoHig/ecommerce-lauril/pull/34)
+mediante `001fa04`, con CI aprobado. Para `3c5023f` aprobaron siete pruebas
+dirigidas, typecheck y build. Lint terminó sin errores y con cinco advertencias
+preexistentes. La validación local en Chromium a 1366, 390 y 320 px incluyó una
+variante agotada, edición y conservación del carrito al autenticarse, y
+actualización del total al alternar retiro y entrega, sin desbordamiento horizontal.
+El titular aprobó la experiencia visual y funcional en staging con productos
+e imágenes reales en desktop y móvil.
+
+El expirador y el conciliador quedaron activos y programados. Se conserva
+`b1-55159a5` como rollback de B2. El [registro operativo de B2](OPERATIONS.md#b2--cierre-operativo-en-staging)
+contiene la verificación del release y su procedencia. La aprobación abarca
+exclusivamente staging.
 
 ## Cierre técnico C2 — 23/11/2026
 

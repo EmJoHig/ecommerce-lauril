@@ -1244,6 +1244,33 @@ no copiar emails de clientes, tokens, secretos, IDs internos de MongoDB o Mercad
 Pago ni otros datos sensibles. Revisar y redactar los logs antes de compartirlos.
 
 
+## B2 — cierre operativo en staging
+
+El 01/12/2026 el titular aprobó definitivamente B2 tras revisar en desktop y
+móvil el catálogo de staging con productos e imágenes reales y la experiencia
+de compra. [Alcance y validaciones de B2](ROADMAP.md#cierre-operativo-b2-en-staging--01122026).
+
+- Release efectivo `b2-3c5023f`, HEAD
+  `3c5023fb7bad0434d22a68d1c8812363df33ad46`. La salida aportada por el titular
+  verificó PM2 `lauril-staging-b1` online, el directorio y HEAD efectivos,
+  health local y Nginx con Basic Auth.
+- Durante el cambio se pausaron los timers de staging. El instalador recreó
+  únicamente la entrada PM2 de staging con su configuración vigente y
+  conservó el almacenamiento local de imágenes. Tras verificar el release,
+  reanudó `lauril-staging-b1-expire-orders.timer` y
+  `lauril-staging-b1-reconcile-payments.timer`. Ambos quedaron activos y
+  habilitados, con próxima ejecución programada.
+- El release previo `b1-55159a5` (`55159a5c38b9cf52b9084b5579410a09cb7b3334`)
+  queda disponible como rollback de B2. El cierre documental de B1
+  (`cd9da06`) y su [evidencia](evidence/b1-staging-closure-20261201.json)
+  se conservan íntegros.
+
+Registro privado aportado por el titular para el despliegue:
+`/root/ecommerce-lauril-staging/deployment-records/b2-deploy-EECu5IkT`.
+Las comprobaciones locales de B2 se realizaron con cero pedidos y cero
+intentos de pago. El cierre documental reutiliza la salida de despliegue y la
+aprobación del titular.
+
 ## REG-08 — conciliador permanente de staging (B1)
 
 ### Estado vigente al cierre del 01/12/2026
