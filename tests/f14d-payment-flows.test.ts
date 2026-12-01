@@ -79,6 +79,7 @@ describe("F14D payment terminal states and refunds", () => {
   it("confirma refund parcial PAID -> PARTIALLY_REFUNDED sin tocar inventario ni duplicar history", async () => {
     const fixture = webhookFixture(state({
       providerStatus: "processed", providerStatusDetail: "partially_refunded", refundedAmountInCents: 1200n,
+      refunds: [{ providerRefundId: "REF-FIXTURE", amountInCents: 1200n, status: "processed" }],
     }), { status: "PAID", attemptStatus: "APPROVED" });
     fixture.addRefund("PARTIAL", 1200n, "SUBMITTED");
     await expect(fixture.processor.execute(eventInput("partial-1"))).resolves.toMatchObject({ kind: "partially_refunded" });
@@ -96,6 +97,7 @@ describe("F14D payment terminal states and refunds", () => {
     for (const initial of ["PAID", "PARTIALLY_REFUNDED"] as const) {
       const fixture = webhookFixture(state({
         providerStatus: "refunded", providerStatusDetail: "refunded", refundedAmountInCents: 4600n,
+      refunds: [{ providerRefundId: "REF-FIXTURE", amountInCents: initial === "PAID" ? 4600n : 3400n, status: "processed" }],
       }), { status: initial, attemptStatus: initial === "PAID" ? "APPROVED" : "PARTIALLY_REFUNDED" });
       fixture.addRefund("FULL", initial === "PAID" ? 4600n : 3400n, "SUBMITTED");
       await expect(fixture.processor.execute(eventInput(`full-${initial}`))).resolves.toMatchObject({ kind: "refunded" });
@@ -120,7 +122,7 @@ describe("F14D payment terminal states and refunds", () => {
     expect(fixture.order.status).toBe("CANCELLED");
     expect(fixture.inventoryWrites).toBe(0);
 
-    fixture.setExternal(state({ providerStatus: "refunded", providerStatusDetail: "refunded", refundedAmountInCents: 4600n }));
+    fixture.setExternal(state({ providerStatus: "refunded", providerStatusDetail: "refunded", refundedAmountInCents: 4600n, refunds: [{ providerRefundId: "REF-LATE", amountInCents: 4600n, status: "processed" }] }));
     await fixture.processor.execute(eventInput("late-confirmed"));
     expect(fixture.attempt).toMatchObject({ status: "REFUNDED", refundedAmountInCents: 4600n });
     expect(fixture.refunds[0]?.status).toBe("CONFIRMED");
@@ -156,6 +158,7 @@ describe("F14E late refund recovery", () => {
   it("reconcilia FULL en revisión mediante confirmación autoritativa sin venta ni inventario", async () => {
     const fixture = webhookFixture(state({
       providerStatus: "refunded", providerStatusDetail: "refunded", refundedAmountInCents: 4600n,
+      refunds: [{ providerRefundId: "REF-FIXTURE", amountInCents: 4600n, status: "processed" }],
     }), { status: "CANCELLED", attemptStatus: "REQUIRES_REVIEW", reservationReleasedAt: now });
     fixture.addRefund("FULL", 4600n, "REQUIRES_REVIEW");
     fixture.refunds[0] = { ...fixture.refunds[0]!, failureCode: "unprocessable_content" };
@@ -226,6 +229,7 @@ function webhookFixture(initialExternal: ExternalPaymentState, options: {
   let external = initialExternal;
   let attempt: PaymentAttempt = {
     ...baseAttempt(), status: options.attemptStatus ?? "PENDING", providerResourceId: "MP-1", checkoutUrl: "https://checkout.test/1",
+    refundedAmountInCents: options.attemptStatus === "PARTIALLY_REFUNDED" ? 1200n : 0n,
   };
   const order: PaymentConfirmationOrder & { status: PaymentConfirmationOrder["status"] } = {
     id: orderId, number: 10001n, status: options.status ?? "PENDING_PAYMENT", currency: "ARS", totalInCents: 4600n,
@@ -299,7 +303,7 @@ function webhookFixture(initialExternal: ExternalPaymentState, options: {
       refunds.push({ ...createPaymentRefund({
         paymentAttemptId: attempt.id, provider: "MERCADO_PAGO", providerResourceId: "MP-1", kind,
         amountInCents: amount, paymentTransactionId: kind === "PARTIAL" ? "PAY-1" : null,
-      }, now), status });
+      }, now), status, providerRefundId: "REF-FIXTURE" });
     },
   };
 }

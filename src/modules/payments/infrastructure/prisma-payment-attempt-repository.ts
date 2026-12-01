@@ -73,11 +73,14 @@ export class PrismaPaymentAttemptRepository implements PaymentAttemptRepository,
 
   async listReconciliationCandidates(input: {
     before: Date; after?: ReconciliationCursor; limit: number;
-  }): Promise<ReadonlyArray<PaymentAttempt>> {
+  }): Promise<ReadonlyArray<PaymentAttempt & Readonly<{ refundFollowup: boolean }>>> {
     const rows = await this.prisma.paymentAttempt.findMany({
       where: {
         provider: "MERCADO_PAGO",
-        status: { in: ["CREATED", "PENDING"] },
+        AND: [{ OR: [
+          { status: { in: ["CREATED", "PENDING"] } },
+          { refunds: { some: { status: { in: ["CREATED", "SUBMITTED", "REQUIRES_REVIEW"] } } } },
+        ] }],
         updatedAt: { lt: input.before },
         ...(input.after ? { OR: [
           { updatedAt: { gt: input.after.updatedAt } },
@@ -86,13 +89,17 @@ export class PrismaPaymentAttemptRepository implements PaymentAttemptRepository,
       },
       orderBy: [{ updatedAt: "asc" }, { id: "asc" }],
       take: input.limit,
+      include: { refunds: { where: { status: { in: ["CREATED", "SUBMITTED", "REQUIRES_REVIEW"] } }, take: 1 } },
     });
-    return rows.map(mapPaymentAttempt);
+    return rows.map((row) => ({ ...mapPaymentAttempt(row), refundFollowup: row.refunds.length > 0 }));
   }
 
   async updateSnapshot(input: UpdatePaymentAttemptSnapshot): Promise<PaymentAttempt> {
     const updated = await this.prisma.paymentAttempt.updateMany({
-      where: { id: input.id, status: { in: ["CREATED", "PENDING"] } },
+      where: {
+        id: input.id, status: { in: ["CREATED", "PENDING"] },
+        OR: [{ providerResourceId: null }, { providerResourceId: { isSet: false } }],
+      },
       data: {
         status: input.status,
         providerResourceId: input.providerResourceId,

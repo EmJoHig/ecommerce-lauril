@@ -23,6 +23,7 @@
     "db:push": "prisma db push && tsx scripts/ensure-mongodb-indexes.ts",
     "db:seed": "prisma db seed",
     "db:sync:settings-permissions": "tsx scripts/sync-settings-permissions.ts",
+    "db:sync:withdrawal-permissions": "tsx scripts/sync-withdrawal-permissions.ts",
     "db:verify": "tsx scripts/verify-database.ts",
     "db:verify:phase2": "tsx scripts/verify-phase2-flow.ts",
     "db:verify:phase3": "tsx scripts/verify-phase3-flow.ts",
@@ -35,6 +36,8 @@
     "db:fixtures:phase7:cleanup": "tsx scripts/phase7-development-fixtures.ts cleanup",
     "db:expire-orders": "tsx scripts/expire-pending-orders.ts",
     "db:reconcile-payments": "tsx scripts/reconcile-payments.ts",
+    "validate:b1:reg03": "tsx scripts/validate-b1-reg03.ts",
+    "validate:b1:group": "tsx scripts/validate-b1-group.ts",
     "db:studio": "prisma studio",
     "postinstall": "prisma generate"
   },
@@ -66,6 +69,13 @@
     "vitest": "4.1.11"
   },
   "overrides": {
-    "deepmerge-ts": "8.0.2"
+    "deepmerge-ts": "8.0.2",
+    "source-map-js": "1.2.2",
+    "minimatch@3.1.5": {
+      "brace-expansion": "1.1.21"
+    },
+    "minimatch@5.1.9": {
+      "brace-expansion": "2.1.7"
+    }
   }
 }

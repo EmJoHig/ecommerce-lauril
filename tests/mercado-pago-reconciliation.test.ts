@@ -160,33 +160,59 @@ describe("Mercado Pago reconciliation", () => {
     expect(f.sales).toHaveLength(0);
   });
 
-  it("Order CANCELLED + pago tardío prepara mismo FULL idempotente sin venta", async () => {
-    const { f, run } = await fixture();
-    Object.assign(f.order, { status: "CANCELLED", reservationReleasedAt: now });
-    f.inventory.stockReserved = 0;
-    f.gateway.refundOrder.mockResolvedValue({ providerRefundId: "refund-1", providerStatus: "processed" });
-    expect(await run()).toMatchObject({ requiresReview: 1 });
-    const refund = f.client.paymentRefund.rows[0]!;
-    expect(refund).toMatchObject({ kind: "FULL", status: "SUBMITTED", amountInCents: 4600n });
-    expect(f.gateway.refundOrder).toHaveBeenCalledWith(expect.objectContaining({ idempotencyKey: refund.idempotencyKey }));
-    expect(await run()).toMatchObject({ scanned: 0 });
-    expect(f.gateway.refundOrder).toHaveBeenCalledTimes(1);
-    expect(f.order.status).toBe("CANCELLED");
+  it.each(["cancelled", "released", "insufficient-reservation"] as const)("guarda B1 %s persiste revisión sin crear refund ni clave", async (scenario) => {
+    const { f, run, log } = await fixture();
+    if (scenario === "cancelled") Object.assign(f.order, { status: "CANCELLED", reservationReleasedAt: now });
+    if (scenario === "released") f.order.reservationReleasedAt = now;
+    if (scenario === "insufficient-reservation") f.inventory.stockReserved = 0;
+    const before = structuredClone({ order: f.order, inventory: f.inventory, key: f.attempt.idempotencyKey });
+    expect(await run()).toMatchObject({ requiresReview: 1, status: "partial" });
+    expect(await f.attempts.findById(f.attempt.id)).toMatchObject({ status: "REQUIRES_REVIEW", idempotencyKey: before.key });
+    expect(f.client.paymentRefund.create).not.toHaveBeenCalled();
+    expect(f.client.paymentRefund.rows).toHaveLength(0);
+    expect(f.gateway.refundOrder).not.toHaveBeenCalled();
+    expect(f.gateway.createCheckout).toHaveBeenCalledTimes(1); // fixture setup only
+    expect(log).toHaveBeenCalledWith(expect.objectContaining({ outcome: "requires_review", reasonCode: "late_payment_requires_review" }));
+    expect(f.order).toEqual(before.order);
+    expect(f.inventory).toEqual(before.inventory);
     expect(f.sales).toHaveLength(0);
-    expect(f.inventory).toMatchObject({ stockOnHand: 100, stockReserved: 0 });
+    expect(await run()).toMatchObject({ scanned: 0 }); // durable review is handled by the daily incident procedure
+    expect((await f.attempts.findById(f.attempt.id))?.status).toBe("REQUIRES_REVIEW");
   });
 
-  it.each(["TIMEOUT", "INVALID_REQUEST"] as const)("auto-refund %s preserva revisión e idempotencia", async (code) => {
+  it.each(["CREATED", "SUBMITTED", "REQUIRES_REVIEW"] as const)("guarda B1 conserva GET/CAS del refund existente %s", async (status) => {
     const { f, run } = await fixture();
     Object.assign(f.order, { status: "CANCELLED", reservationReleasedAt: now });
-    f.gateway.refundOrder.mockRejectedValue(new PaymentGatewayError(code, "safe test"));
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    try {
-      expect(await run()).toMatchObject(code === "TIMEOUT" ? { failed: 1, status: "partial" } : { requiresReview: 1 });
-      expect(f.attempt.status).toBe("REQUIRES_REVIEW");
-      expect(f.client.paymentRefund.rows[0]!.status).toBe(code === "TIMEOUT" ? "CREATED" : "REQUIRES_REVIEW");
-      expect(f.sales).toHaveLength(0);
-    } finally { warn.mockRestore(); }
+    f.client.paymentAttempt.rows[0]!.status = "REQUIRES_REVIEW";
+    f.client.paymentRefund.rows.push({ id: "existing-refund", paymentAttemptId: f.attempt.id,
+      provider: "MERCADO_PAGO", providerResourceId: "MP-RACE-1", kind: "FULL", amountInCents: 4600n,
+      paymentTransactionId: null, idempotencyKey: "existing-key", status, providerRefundId: "refund-1",
+      providerStatus: null, failureCode: null, createdAt: now, updatedAt: now, submittedAt: now, confirmedAt: null });
+    f.gateway.getPaymentState.mockResolvedValue(authoritative({ providerStatus: "refunded", providerStatusDetail: "refunded",
+      refundedAmountInCents: 4600n, refunds: [{ providerRefundId: "refund-1", amountInCents: 4600n, status: "processed" }] }));
+    const inventory = structuredClone(f.inventory);
+    expect(await run()).toMatchObject({ reconciled: 1, failed: 0 });
+    expect(f.client.paymentRefund.rows).toHaveLength(1);
+    expect(f.client.paymentRefund.rows[0]).toMatchObject({ status: "CONFIRMED", idempotencyKey: "existing-key", providerRefundId: "refund-1" });
+    expect(f.client.paymentRefund.create).not.toHaveBeenCalled();
+    expect(f.gateway.refundOrder).not.toHaveBeenCalled();
+    expect(f.gateway.getPaymentState).toHaveBeenCalledExactlyOnceWith("MP-RACE-1");
+    expect(f.order.status).toBe("CANCELLED");
+    expect(f.inventory).toEqual(inventory);
+    expect(f.sales).toHaveLength(0);
+  });
+
+  it("guarda B1 no impide el auto-refund del webhook posterior a revisión", async () => {
+    const { f, run } = await fixture();
+    Object.assign(f.order, { status: "CANCELLED", reservationReleasedAt: now });
+    expect(await run()).toMatchObject({ requiresReview: 1 });
+    expect(f.client.paymentRefund.rows).toHaveLength(0);
+    f.gateway.refundOrder.mockResolvedValue({ providerRefundId: "refund-1", providerStatus: "submitted" });
+    expect(await f.webhook.execute(webhookInput("after-reconciliation-review"))).toMatchObject({ kind: "requires_review", reasonCode: "late_payment_refund_submitted" });
+    expect(f.client.paymentRefund.rows).toHaveLength(1);
+    expect(f.client.paymentRefund.rows[0]).toMatchObject({ kind: "FULL", status: "SUBMITTED" });
+    expect(f.gateway.refundOrder).toHaveBeenCalledTimes(1);
+    expect(f.sales).toHaveLength(0);
   });
 
   it.each([false, true])("refund remoto total=%s usa finalización existente sin restock", async (full) => {
@@ -318,6 +344,14 @@ describe("Mercado Pago reconciliation", () => {
     const { f, run } = await fixture();
     const before = structuredClone(f.attempt);
     f.gateway.getPaymentState.mockRejectedValue(new PaymentGatewayError(code, "test provider error"));
+    if (code === "UNAVAILABLE") {
+      await expect(run()).rejects.toMatchObject({ code });
+      expect(f.attempt).toEqual(before);
+      expect(f.client.paymentReconciliationCheckpoint.rows[0]!.cursorId).toBeNull();
+      await expect(run()).rejects.toMatchObject({ code });
+      expect(f.gateway.getPaymentState).toHaveBeenCalledTimes(2);
+      return;
+    }
     expect(await run()).toMatchObject({ failed: 1, status: "partial" });
     expect(f.attempt).toEqual(before);
     expect(await run()).toMatchObject({ failed: 1, status: "partial" });
@@ -366,7 +400,7 @@ describe("Mercado Pago reconciliation", () => {
       expect(f.order).toMatchObject({ status: "CANCELLED", reservationReleasedAt: runAt });
       expect(f.inventory).toMatchObject({ stockOnHand: 100, stockReserved: 3 });
       expect(await run()).toMatchObject({ requiresReview: 1 });
-      expect(f.gateway.refundOrder).toHaveBeenCalledOnce();
+      expect(f.gateway.refundOrder).not.toHaveBeenCalled();
       expect(f.sales).toHaveLength(0);
       expect(f.order.status).toBe("CANCELLED");
       expect(f.inventory).toMatchObject({ stockOnHand: 100, stockReserved: 3 });
@@ -408,9 +442,9 @@ describe("Mercado Pago reconciliation", () => {
     const { f, run, newReconciler, log } = await fixture();
     const original = structuredClone(f.attempt);
     missingResourceCandidates(f, 100);
-    f.client.paymentAttempt.rows.push({ ...original, id: "later" });
+    f.client.paymentAttempt.rows.push({ ...original, id: "later", providerResourceId: null, checkoutUrl: null });
     await run();
-    // Exercise the existing snapshot writer: no artificial timestamp writes.
+    // Associate the initial snapshot: an already associated resource cannot be overwritten.
     await f.attempts.updateSnapshot({ ...original, id: "later", status: "PENDING" });
     const later = new Date(runAt.getTime() + 10 * 60_000);
     log.mockClear();

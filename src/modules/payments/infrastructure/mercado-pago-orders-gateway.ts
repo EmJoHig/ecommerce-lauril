@@ -1,3 +1,4 @@
+import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { moneyToDecimalString } from "@/shared/domain/money";
 import type {
@@ -176,23 +177,50 @@ export class MercadoPagoOrdersGateway implements PaymentGateway {
     const parsed = refundResponseSchema.safeParse(response);
     if (!parsed.success) throw invalidResponse();
     const refunds = parsed.data.transactions?.refunds ?? [];
-    const ids = [...new Set(refunds.map((refund) => refund.id).filter((id): id is string => Boolean(id)))];
+    // Orders may return the cumulative refund list, not just this POST's refund.
+    // Exclude IDs observed before submitting; amount alone cannot identify it.
+    const previousIds = new Set(input.previousProviderRefundIds ?? []);
+    const candidates = refunds.filter((refund) => !refund.id || !previousIds.has(refund.id));
+    const candidate = candidates.length === 1 ? candidates[0]! : null;
+    const providerRefundId = candidate?.id && decimalStringToCents(candidate.amount) === input.amountInCents
+      ? candidate.id : null;
     return {
-      providerRefundId: ids.length === 1 ? ids[0]! : null,
-      providerStatus: parsed.data.status_detail ?? parsed.data.status ?? refunds.at(-1)?.status ?? null,
+      providerRefundId,
+      providerStatus: parsed.data.status_detail ?? parsed.data.status ?? candidate?.status ?? null,
     };
   }
 
   private async request(path: string, init: RequestInit): Promise<unknown> {
+    const correlation = {
+      event: "payment.provider_http", requestId: randomUUID(), method: init.method,
+      operation: path === "/v1/orders" ? "checkout" : path.endsWith("/refund") ? "refund" : "state",
+      resourceSha256: path === "/v1/orders" ? null : createHash("sha256").update(decodeURIComponent(path.split("/")[3]!)).digest("hex"),
+      keySha256: new Headers(init.headers).has("X-Idempotency-Key")
+        ? createHash("sha256").update(new Headers(init.headers).get("X-Idempotency-Key")!).digest("hex") : null,
+    };
+    const started = performance.now();
+    // Logging must never change a financial operation's outcome. No headers/body/URL.
+    let responseStatus: number | null = null;
+    let providerCode: string | null = null;
+    const report = (phase: string, status: number | null = null) => {
+      try { console.info(JSON.stringify({ ...correlation, phase, status, providerCode, elapsedMs: Math.round(performance.now() - started) })); } catch { /* transport remains authoritative */ }
+    };
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
     try {
+      report("dispatch");
       const response = await this.fetchFn(`${this.baseUrl}${path}`, { ...init, signal: controller.signal });
+      responseStatus = response.status;
+      report("response", responseStatus);
       const text = await readLimitedText(response);
-      if (!response.ok) throw httpError(response.status, providerErrorCode(text));
+      if (!response.ok) {
+        providerCode = providerErrorCode(text);
+        throw httpError(response.status, providerCode);
+      }
       try { return JSON.parse(text) as unknown; }
       catch { throw invalidResponse(); }
     } catch (error) {
+      report("failed", responseStatus);
       if (error instanceof PaymentGatewayError) throw error;
       if (controller.signal.aborted) {
         throw new PaymentGatewayError("TIMEOUT", "Mercado Pago no respondió a tiempo.");
@@ -214,7 +242,8 @@ function normalizeState(value: z.infer<typeof paymentStateSchema>): ExternalPaym
   let refundedAmountInCents: bigint | null = 0n;
   if (refunds) {
     try {
-      refundedAmountInCents = refunds.reduce((sum, refund) => sum + decimalStringToCents(refund.amount), 0n);
+      refundedAmountInCents = refunds.some((refund) => refund.status !== "processed") ? null
+        : refunds.reduce((sum, refund) => sum + decimalStringToCents(refund.amount), 0n);
     } catch {
       refundedAmountInCents = null;
     }
@@ -234,6 +263,9 @@ function normalizeState(value: z.infer<typeof paymentStateSchema>): ExternalPaym
     rejectedAt: null,
     refundedAmountInCents,
     paymentTransactionId: paymentIds.length === 1 ? paymentIds[0]! : null,
+    paymentTransactionCount: payments.length,
+    refunds: refundedAmountInCents === null ? [] : refunds?.map((refund) => ({ providerRefundId: refund.id ?? null,
+      amountInCents: decimalStringToCents(refund.amount), status: refund.status ?? null })) ?? [],
   };
 }
 

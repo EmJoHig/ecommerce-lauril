@@ -1,0 +1,499 @@
+{
+  "validationLevel": "isolated-MongoDB-local-HTTP-simulator",
+  "regressionsApproved": [],
+  "newDirectedTests": 8,
+  "sourceFilesSha256": {
+    "scripts/validate-b1-staging.ts": "0ded6fcc123c891203aaf28721006927d99275c344b667c1d9c9038c94fe18c2",
+    "src/modules/payments/infrastructure/mercado-pago-orders-gateway.ts": "df053048cc8d8d08bafc651d5e1a5e73c26f5dfbc0d679c35169f38104c96360",
+    "tests/b1-staging-capture.test.ts": "8132cb5e290f9a49f9e0182f119161cac7d94657bd1d359e138c77afd9e305e3",
+    "package.json": "764cebd1a472bb0f8822e74f4ea167cd060ed827ee31018ec6860bbd0ab8f3bd",
+    "package-lock.json": "925909ac0413cc19944722d700361caaa8abdab3cdc839414b0812f5d6c743fd"
+  },
+  "provenance": "Recovery passed before final correction limited to mongosh child environment in audit; audit passed on final script. Each run preserves its own source hash and base HEAD; neither asserts execution of unchanged base HEAD.",
+  "audit": {
+    "approvalSha256": "e62ef87580cf4336a581d63305583a27edc96c4a48f2f5bffec9d238981714ce",
+    "manifestSha256": "283a6f6c792017c4547302e0b99125598f5c8eac6ba0ab0b94021ddd7100754c",
+    "sourceHead": "c61e79d46704a742982e0d0b048e6170cfe43437",
+    "scriptSha256": "0ded6fcc123c891203aaf28721006927d99275c344b667c1d9c9038c94fe18c2",
+    "mode": "audit",
+    "scope": "single-process-observation",
+    "application": "Lauril Ecommerce",
+    "environment": "staging-test",
+    "startedAt": "2026-11-30T19:07:39.445Z",
+    "status": "captured",
+    "regressionsApproved": [],
+    "http": [],
+    "selector": {
+      "durationMs": 6.496200000000044,
+      "returned": 0,
+      "cutoff": "2026-11-30T19:02:39.472Z",
+      "checkpointVersion": null,
+      "cursorPresent": false
+    },
+    "audit": {
+      "indexes": [
+        {
+          "collection": "payment_attempts",
+          "indexes": [
+            {
+              "name": "_id_",
+              "key": {
+                "_id": 1
+              },
+              "unique": false
+            },
+            {
+              "name": "payment_attempts_idempotency_key_key",
+              "key": {
+                "idempotency_key": 1
+              },
+              "unique": true
+            },
+            {
+              "name": "payment_attempts_order_id_created_at_idx",
+              "key": {
+                "order_id": 1,
+                "created_at": 1
+              },
+              "unique": false
+            },
+            {
+              "name": "payment_attempts_status_updated_at_idx",
+              "key": {
+                "status": 1,
+                "updated_at": 1
+              },
+              "unique": false
+            },
+            {
+              "name": "payment_attempts_reconciliation_cursor_idx",
+              "key": {
+                "provider": 1,
+                "updated_at": 1,
+                "_id": 1
+              },
+              "unique": false
+            },
+            {
+              "name": "payment_attempts_order_id_attempt_number_key",
+              "key": {
+                "order_id": 1,
+                "attempt_number": 1
+              },
+              "unique": true
+            },
+            {
+              "name": "payment_attempts_provider_resource_id_key",
+              "key": {
+                "provider": 1,
+                "provider_resource_id": 1
+              },
+              "unique": true,
+              "partialFilterExpression": {
+                "provider_resource_id": {
+                  "$type": "string"
+                }
+              }
+            },
+            {
+              "name": "payment_attempts_one_active_per_order_key",
+              "key": {
+                "order_id": 1
+              },
+              "unique": true,
+              "partialFilterExpression": {
+                "status": {
+                  "$in": [
+                    "CREATED",
+                    "PENDING"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        {
+          "collection": "payment_refunds",
+          "indexes": [
+            {
+              "name": "_id_",
+              "key": {
+                "_id": 1
+              },
+              "unique": false
+            },
+            {
+              "name": "payment_refunds_idempotency_key_key",
+              "key": {
+                "idempotency_key": 1
+              },
+              "unique": true
+            },
+            {
+              "name": "payment_refunds_payment_attempt_id_created_at_idx",
+              "key": {
+                "payment_attempt_id": 1,
+                "created_at": 1
+              },
+              "unique": false
+            },
+            {
+              "name": "payment_refunds_status_created_at_idx",
+              "key": {
+                "status": 1,
+                "created_at": 1
+              },
+              "unique": false
+            },
+            {
+              "name": "payment_refunds_one_active_per_attempt_key",
+              "key": {
+                "payment_attempt_id": 1
+              },
+              "unique": true,
+              "partialFilterExpression": {
+                "status": {
+                  "$in": [
+                    "CREATED",
+                    "SUBMITTED"
+                  ]
+                }
+              }
+            },
+            {
+              "name": "payment_refunds_provider_refund_id_key",
+              "key": {
+                "provider": 1,
+                "provider_refund_id": 1
+              },
+              "unique": true,
+              "partialFilterExpression": {
+                "provider_refund_id": {
+                  "$type": "string"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "collection": "payment_events",
+          "indexes": [
+            {
+              "name": "_id_",
+              "key": {
+                "_id": 1
+              },
+              "unique": false
+            },
+            {
+              "name": "payment_events_processing_status_received_at_idx",
+              "key": {
+                "processing_status": 1,
+                "received_at": 1
+              },
+              "unique": false
+            },
+            {
+              "name": "payment_events_provider_provider_event_id_key",
+              "key": {
+                "provider": 1,
+                "provider_event_id": 1
+              },
+              "unique": true
+            }
+          ]
+        },
+        {
+          "collection": "inventory_movements",
+          "indexes": [
+            {
+              "name": "_id_",
+              "key": {
+                "_id": 1
+              },
+              "unique": false
+            },
+            {
+              "name": "inventory_movements_inventory_id_created_at_idx",
+              "key": {
+                "inventory_id": 1,
+                "created_at": 1
+              },
+              "unique": false
+            },
+            {
+              "name": "inventory_movements_reference_type_reference_id_idx",
+              "key": {
+                "reference_type": 1,
+                "reference_id": 1
+              },
+              "unique": false
+            },
+            {
+              "name": "inventory_movements_admin_user_id_created_at_idx",
+              "key": {
+                "admin_user_id": 1,
+                "created_at": 1
+              },
+              "unique": false
+            },
+            {
+              "name": "inventory_movements_order_sale_once_key",
+              "key": {
+                "inventory_id": 1,
+                "type": 1,
+                "reference_type": 1,
+                "reference_id": 1
+              },
+              "unique": true,
+              "partialFilterExpression": {
+                "type": "SALE",
+                "reference_type": "ORDER",
+                "reference_id": {
+                  "$type": "string"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "collection": "payment_reconciliation_checkpoints",
+          "indexes": [
+            {
+              "name": "_id_",
+              "key": {
+                "_id": 1
+              },
+              "unique": false
+            }
+          ]
+        }
+      ],
+      "stats": [
+        {
+          "stage": "PROJECTION_SIMPLE"
+        },
+        {
+          "stage": "FETCH"
+        },
+        {
+          "stage": "IXSCAN",
+          "indexName": "payment_attempts_reconciliation_cursor_idx"
+        },
+        {
+          "nReturned": 0,
+          "executionTimeMillis": 1,
+          "totalDocsExamined": 0,
+          "totalKeysExamined": 0
+        },
+        {
+          "stage": "PROJECTION_SIMPLE",
+          "nReturned": 0
+        },
+        {
+          "stage": "FETCH",
+          "nReturned": 0
+        },
+        {
+          "stage": "IXSCAN",
+          "indexName": "payment_attempts_reconciliation_cursor_idx",
+          "nReturned": 0
+        },
+        {
+          "usedDisk": false
+        }
+      ],
+      "attemptCount": 0,
+      "refundCount": 0
+    },
+    "limitations": [
+      "No carga sintética; volumen observado",
+      "No prueba locks/carreras del scheduler; requiere registro operativo del propietario",
+      "No aprobación automática por latencia o presencia de índices"
+    ],
+    "finishedAt": "2026-11-30T19:07:40.083Z"
+  },
+  "recovery": {
+    "approvalSha256": "e62ef87580cf4336a581d63305583a27edc96c4a48f2f5bffec9d238981714ce",
+    "manifestSha256": "3b08205e7ed01d757ee6ed92f36aa37816caf30f9a0ade2a39351ae5012dc18f",
+    "sourceHead": "c61e79d46704a742982e0d0b048e6170cfe43437",
+    "scriptSha256": "8bbdca7dd8111557aa4a0b161c45bc80df8ef277587104fa9b03b0cd535e0d8a",
+    "mode": "recover",
+    "scope": "single-process-observation",
+    "application": "Lauril Ecommerce",
+    "environment": "staging-test",
+    "startedAt": "2026-11-30T19:05:24.073Z",
+    "status": "captured",
+    "regressionsApproved": [],
+    "http": [
+      {
+        "method": "GET",
+        "resourceSha256": "3875a7323e42cf8227ce936da6914fd7cd60aad36dc0644265a3437d753efca2",
+        "at": "2026-11-30T19:05:24.135Z"
+      }
+    ],
+    "before": {
+      "order": {
+        "status": "PAID",
+        "totalInCents": "450000",
+        "reservationReleasedAt": null
+      },
+      "attempt": {
+        "id": "97b54be6-3f38-4743-9dcc-ec96fb592d77",
+        "orderId": "aed0c790-b869-41dd-9ee6-406c128a157d",
+        "attemptNumber": 1,
+        "provider": "MERCADO_PAGO",
+        "providerResourceId": "LABCAPTURE",
+        "status": "APPROVED",
+        "amountInCents": "450000",
+        "currency": "ARS",
+        "refundedAmountInCents": "0",
+        "updatedAt": "2026-11-30T19:00:22.976Z"
+      },
+      "refunds": [
+        {
+          "id": "d8f31876-59ed-4847-ab35-c0e642cfe07d",
+          "providerRefundId": "LAB-REFUND",
+          "providerResourceId": "LABCAPTURE",
+          "amountInCents": "450000",
+          "status": "SUBMITTED",
+          "confirmedAt": null,
+          "keySha256": "465c9f76d77fde5c854be6778d1ca7008011f02eb35dafabd109947e4e42dc02"
+        }
+      ],
+      "history": [
+        {
+          "fromStatus": "PENDING_PAYMENT",
+          "toStatus": "PAID",
+          "createdAt": "2026-11-30T19:00:22.899Z"
+        }
+      ],
+      "sales": [
+        {
+          "id": "b4ecdf43-44e2-4d3c-a00e-c78eee47ac52",
+          "inventoryId": "54823194-480a-41d8-b124-8b4dfdf997bd",
+          "quantity": -1,
+          "stockBefore": 100,
+          "stockAfter": 99
+        }
+      ],
+      "inventory": [
+        {
+          "id": "54823194-480a-41d8-b124-8b4dfdf997bd",
+          "stockOnHand": 99,
+          "stockReserved": 0,
+          "version": 1
+        }
+      ],
+      "events": [],
+      "audits": 1
+    },
+    "external": {
+      "provider": "MERCADO_PAGO",
+      "providerResourceId": "LABCAPTURE",
+      "providerStatus": "processed",
+      "providerStatusDetail": "refunded",
+      "currency": "ARS",
+      "totalAmountInCents": "450000",
+      "totalPaidAmountInCents": "450000",
+      "approvedAt": null,
+      "rejectedAt": null,
+      "refundedAmountInCents": "450000",
+      "paymentTransactionCount": 1,
+      "refunds": [
+        {
+          "providerRefundId": "LAB-REFUND",
+          "amountInCents": "450000",
+          "status": "processed"
+        }
+      ],
+      "paymentTransactionSha256": "b127005a48751d399ab39ef45fd749e268ecb9dc1ce7a2e5a3a05d129c9c67df",
+      "externalReferenceSha256": "b449a7b27b5640c00e0b61674f77becd696adb2095267618a9e641faf56957fb"
+    },
+    "outcome": {
+      "kind": "refunded",
+      "orderNumber": "1"
+    },
+    "after": {
+      "order": {
+        "status": "REFUNDED",
+        "totalInCents": "450000",
+        "reservationReleasedAt": null
+      },
+      "attempt": {
+        "id": "97b54be6-3f38-4743-9dcc-ec96fb592d77",
+        "orderId": "aed0c790-b869-41dd-9ee6-406c128a157d",
+        "attemptNumber": 1,
+        "provider": "MERCADO_PAGO",
+        "providerResourceId": "LABCAPTURE",
+        "status": "REFUNDED",
+        "amountInCents": "450000",
+        "currency": "ARS",
+        "refundedAmountInCents": "450000",
+        "updatedAt": "2026-11-30T19:05:24.174Z"
+      },
+      "refunds": [
+        {
+          "id": "d8f31876-59ed-4847-ab35-c0e642cfe07d",
+          "providerRefundId": "LAB-REFUND",
+          "providerResourceId": "LABCAPTURE",
+          "amountInCents": "450000",
+          "status": "CONFIRMED",
+          "confirmedAt": "2026-11-30T19:05:24.148Z",
+          "keySha256": "465c9f76d77fde5c854be6778d1ca7008011f02eb35dafabd109947e4e42dc02"
+        }
+      ],
+      "history": [
+        {
+          "fromStatus": "PENDING_PAYMENT",
+          "toStatus": "PAID",
+          "createdAt": "2026-11-30T19:00:22.899Z"
+        },
+        {
+          "fromStatus": "PAID",
+          "toStatus": "REFUNDED",
+          "createdAt": "2026-11-30T19:05:24.148Z"
+        }
+      ],
+      "sales": [
+        {
+          "id": "b4ecdf43-44e2-4d3c-a00e-c78eee47ac52",
+          "inventoryId": "54823194-480a-41d8-b124-8b4dfdf997bd",
+          "quantity": -1,
+          "stockBefore": 100,
+          "stockAfter": 99
+        }
+      ],
+      "inventory": [
+        {
+          "id": "54823194-480a-41d8-b124-8b4dfdf997bd",
+          "stockOnHand": 99,
+          "stockReserved": 0,
+          "version": 1
+        }
+      ],
+      "events": [],
+      "audits": 1
+    },
+    "limitations": [
+      "Ledger cubre sólo este proceso; no POST del servidor administrativo ni entrega de webhooks",
+      "Snapshots sucesivos no son una transacción; concurrencia requiere correlación por IDs/horas",
+      "No prueba consumo total ni reservas por variante; contrastar inventario con evidencia administrativa"
+    ],
+    "finishedAt": "2026-11-30T19:05:24.228Z"
+  },
+  "runtimePatches": {
+    "braceExpansion": [
+      "1.1.21",
+      "2.1.7"
+    ],
+    "sourceMapJs": "1.2.2",
+    "installation": "offline-cache-ignore-scripts",
+    "compatibility": "glob, source map roundtrip, Excel export/read passed"
+  },
+  "limitations": [
+    "No Atlas, Mercado Pago, staging or production",
+    "No build/online audit/CI",
+    "Existing 3/10 integrated approvals unchanged"
+  ]
+}

@@ -139,6 +139,7 @@ model User {
   orderNotes          OrderNote[]          @relation("OrderNoteActor")
   customerNotes       CustomerNote[]       @relation("CustomerNoteActor")
   customer            Customer?
+  withdrawalActivities WithdrawalActivity[]
 
   @@index([status])
   @@map("users")
@@ -677,6 +678,11 @@ model StoreSettings {
   phone             String?
   whatsapp          String?
   businessAddress   String?  @map("business_address")
+  sellerName        String?  @map("seller_name")
+  sellerCuit        String?  @map("seller_cuit")
+  sellerFiscalAddress String? @map("seller_fiscal_address")
+  fiscalDataUrl     String?  @map("fiscal_data_url")
+  fiscalDataLogoUrl String?  @map("fiscal_data_logo_url")
   instagramUrl      String?  @map("instagram_url")
   facebookUrl       String?  @map("facebook_url")
   publicDescription String?  @map("public_description")
@@ -684,6 +690,41 @@ model StoreSettings {
   updatedAt         DateTime @updatedAt @map("updated_at")
 
   @@map("store_settings")
+}
+
+model WithdrawalRequest {
+  id           String   @id @default(uuid()) @map("_id")
+  requestKey   String   @unique @map("request_key")
+  code         String   @unique
+  orderNumber  BigInt?  @map("order_number")
+  name         String
+  email        String
+  createdAt    DateTime @default(now()) @map("created_at")
+  status       String? @default("PENDING")
+  version      Int? @default(0)
+  resolution   String?
+  resolvedAt   DateTime? @map("resolved_at")
+  activities   WithdrawalActivity[]
+
+  @@index([createdAt])
+  @@index([status, createdAt])
+  @@index([orderNumber])
+  @@map("withdrawal_requests")
+}
+
+model WithdrawalActivity {
+  id String @id @default(uuid()) @map("_id")
+  requestId String @map("request_id")
+  actorUserId String @map("actor_user_id")
+  content String
+  fromStatus String @map("from_status")
+  toStatus String @map("to_status")
+  createdAt DateTime @default(now()) @map("created_at")
+  request WithdrawalRequest @relation(fields: [requestId], references: [id], onDelete: Restrict)
+  actor User @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([requestId, createdAt])
+  @@map("withdrawal_activities")
 }
 
 model Sequence {

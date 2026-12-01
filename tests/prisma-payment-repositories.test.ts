@@ -65,12 +65,12 @@ describe("Prisma payment repositories", () => {
       where: { provider: "MERCADO_PAGO", providerResourceId: "mp-order-1" },
     });
     expect(paymentAttempt.updateMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { id: attempt.id, status: { in: ["CREATED", "PENDING"] } },
+      where: { id: attempt.id, status: { in: ["CREATED", "PENDING"] }, OR: [{ providerResourceId: null }, { providerResourceId: { isSet: false } }] },
       data: expect.objectContaining({ providerResourceId: "mp-order-1", status: "PENDING" }),
     }));
   });
 
-  it("sólo CREATED/PENDING admiten snapshot inicial; preserva íntegros los seis estados avanzados", async () => {
+  it("un recurso ya asociado conserva su snapshot autoritativo en todos los estados", async () => {
     for (const status of paymentAttemptStatuses) {
       const fixture = paymentRaceFixture();
       const current = {
@@ -91,13 +91,12 @@ describe("Prisma payment repositories", () => {
         providerStatus: "created", providerStatusDetail: "created",
         approvedAt: null, rejectedAt: null, refundedAmountInCents: 0n,
       };
-      const compatible = status === "CREATED" || status === "PENDING";
-      const expected = compatible ? { ...current, ...snapshot } : current;
+      const expected = current;
       const result = await fixture.attempts.updateSnapshot(snapshot);
       expect(result, status).toEqual(expected);
       expect(await fixture.attempts.findById(current.id), status).toEqual(expected);
       expect(fixture.client.paymentAttempt.updateMany).toHaveBeenCalledExactlyOnceWith({
-        where: { id: current.id, status: { in: ["CREATED", "PENDING"] } },
+        where: { id: current.id, status: { in: ["CREATED", "PENDING"] }, OR: [{ providerResourceId: null }, { providerResourceId: { isSet: false } }] },
         data: Object.fromEntries(Object.entries(snapshot).filter(([key]) => key !== "id")),
       });
       expect(fixture.client.paymentAttempt.update).not.toHaveBeenCalled();

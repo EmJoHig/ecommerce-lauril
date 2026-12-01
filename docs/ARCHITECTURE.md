@@ -311,8 +311,18 @@ activos aun entre procesos distintos.
 La Server Action exige sesión customer y ownership, aplica rate limit y
 solo redirige a una URL HTTPS obtenida server-side. `MERCADO_PAGO_ENABLED` vale
 `false` por defecto; sin flag y token no se muestra el botón ni se compone el
-gateway. Los parámetros `payment_return` muestran únicamente un mensaje neutro y
-no cambian estado local alguno.
+gateway. Los parámetros `payment_return` no determinan el estado ni los mensajes
+de acreditación: el detalle muestra el último intento persistido después de
+autorizar el acceso al pedido. Administración consulta intentos y solicitudes de
+reembolso después de exigir `orders.read`, separados del historial del pedido.
+
+`action_required/waiting_retry` se normaliza como `PENDING`, conservando el estado
+y detalle originales. Sigue siendo candidato a reconciliación y conserva la
+reserva; un evento `order.transaction_attempt_failed` no es un rechazo terminal
+de la orden. La continuación reutiliza recurso y checkout asociados, sin otro
+POST. Procesamiento, revisión, captura y transferencia no ofrecen continuar ni
+crear otro pago. Un recurso asociado sin URL exige revisión operativa. El snapshot
+inicial no reemplaza el estado de un recurso ya asociado por otro proceso.
 
 Los eventos se deduplican por `provider + providerEventId`. `failed` marca solo el
 `PaymentAttempt` como `REJECTED` y `canceled` como `CANCELLED`; el pedido permanece

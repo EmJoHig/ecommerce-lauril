@@ -66,9 +66,9 @@ export default async function CartPage() {
         <aside className="cart-summary">
           <p className="eyebrow">Resumen</p>
           <div><span>Unidades</span><strong>{cart.itemCount}</strong></div>
-          <div><span>Subtotal</span><strong>{formatMoney(cart.subtotalInCents)}</strong></div>
+          <div><span>Subtotal</span><strong className="money-amount">{formatMoney(cart.subtotalInCents)}</strong></div>
           <div><span>Envío</span><strong>A definir en checkout</strong></div>
-          <div className="cart-summary__total"><span>Total parcial</span><strong>{formatMoney(cart.subtotalInCents)}</strong></div>
+          <div className="cart-summary__total"><span>Total parcial</span><strong className="money-amount">{formatMoney(cart.subtotalInCents)}</strong></div>
           <p>Los precios y el stock se validan nuevamente en el servidor. El carrito no reserva unidades.</p>
           <Link className="button button--primary button--wide" href="/checkout">Iniciar compra</Link>
           <ClearCartButton />

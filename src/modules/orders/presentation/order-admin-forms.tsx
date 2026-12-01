@@ -60,12 +60,14 @@ export function OrderRefundForms({ orderId, remainingInCents }: Readonly<{ order
     <form action={fullAction} className="order-action-form">
       <input name="orderId" type="hidden" value={orderId} />
       <input name="kind" type="hidden" value="FULL" />
+      <input name="expectedRemainingInCents" type="hidden" value={remainingInCents.toString()} />
       <SubmitButton critical>Reembolso total</SubmitButton>
       {fullState.message ? <p className={fullState.status === "error" ? "action-error" : "action-success"} role="status">{fullState.message}</p> : null}
     </form>
     <form action={partialAction} className="order-action-form">
       <input name="orderId" type="hidden" value={orderId} />
       <input name="kind" type="hidden" value="PARTIAL" />
+      <input name="expectedRemainingInCents" type="hidden" value={remainingInCents.toString()} />
       <label>Importe parcial (máximo {remaining})<input inputMode="decimal" name="amount" placeholder="0,00" required /></label>
       <SubmitButton>Reembolso parcial</SubmitButton>
       {partialState.message ? <p className={partialState.status === "error" ? "action-error" : "action-success"} role="status">{partialState.message}</p> : null}

@@ -10,6 +10,64 @@ estado histórico original de esas fases. No son instrucciones vigentes: la úni
 persistencia actual es MongoDB Atlas y no se utiliza Prisma Migrate ni migraciones
 SQL.
 
+## Hitos finales — cierre B1 en staging, 01/12/2026
+
+**B1: cerrado operativamente en staging y aprobado definitivamente por el titular.**
+Release efectivo b1-55159a5 (55159a5c38b9cf52b9084b5579410a09cb7b3334).
+Conciliador y expirador permanentes activos. Dos ciclos automáticos del conciliador
+verificados con 601,200662 segundos entre fin e inicio, lock exclusivo, checkpoint
+36 → 46 sin conflictos, sin devoluciones/claves nuevas ni POST financieros.
+Partial/código 1 por las excepciones conocidas no interrumpió la recurrencia.
+
+La [matriz definitiva REG-01 a REG-10](B1-PAYMENT-STATUS.md#cierre-operativo-definitivo-en-staging)
+registra los criterios mixtos de aceptación: REG-03/04/07 por cobertura técnica
+aceptada como riesgo de esta etapa; REG-10 por procedimiento, cierre financiero y
+cobertura local. No se ejercitaron sus escenarios externos de recuperación,
+concurrencia auténtica o timeout financiero real. REG-05 permanece definitivamente
+aprobada. #10033 tiene cerrado el pendiente financiero de REG-06 por confirmación
+externa; el 422 histórico conserva causa no demostrada. REG-08 aprobada con
+operación real en staging, además de las evidencias previas de índices/selector.
+
+Continúan bajo seguimiento diario del titular técnico #10021 en revisión sin
+correlación suficiente, los cuatro 404 y las tres omisiones sin recurso. Evidencia:
+[b1-staging-closure-20261201.json](evidence/b1-staging-closure-20261201.json).
+Este cierre **no autoriza producción**: antes se evalúan limitaciones externas,
+excepciones y requisitos comerciales/legales/fiscales, y se aprueba por separado
+la configuración operativa y el despliegue productivo. No inicia B2 ni C1.
+
+## Cierre operativo B2 en staging — 01/12/2026
+
+**B2, mejoras visuales y experiencia de compra, quedó cerrado exclusivamente en
+staging y aprobado definitivamente por el titular.** El release efectivo es
+`b2-3c5023f` (`3c5023fb7bad0434d22a68d1c8812363df33ad46`), basado en el
+cierre documental de B1 (`cd9da06`). Se conservan íntegros ese cierre y sus
+evidencias.
+
+- Buscador móvil ajustado a la pantalla, con sugerencias visibles, selección
+  por teclado, cierre con Escape y recuperación del foco.
+- Catálogo con recuperación visible ante búsquedas vacías, vuelta desde la
+  ficha con búsqueda, categoría, fragancia, orden y página, y tarjetas móviles
+  con precios y acciones alineados.
+- Ficha con precio y disponibilidad cerca del título, estados de carga que
+  reservan espacio y selección de variantes con indicación de stock.
+- Carrito y checkout con importes legibles, errores asociados a sus controles
+  y total móvil junto al selector de entrega usando la cotización existente.
+
+La intervención reutilizó el desarrollo y las pruebas originales de
+`b676066`, integrados por la [PR #34](https://github.com/EmJoHig/ecommerce-lauril/pull/34)
+mediante `001fa04`, con CI aprobado. Para `3c5023f` aprobaron siete pruebas
+dirigidas, typecheck y build. Lint terminó sin errores y con cinco advertencias
+preexistentes. La validación local en Chromium a 1366, 390 y 320 px incluyó una
+variante agotada, edición y conservación del carrito al autenticarse, y
+actualización del total al alternar retiro y entrega, sin desbordamiento horizontal.
+El titular aprobó la experiencia visual y funcional en staging con productos
+e imágenes reales en desktop y móvil.
+
+El expirador y el conciliador quedaron activos y programados. Se conserva
+`b1-55159a5` como rollback de B2. El [registro operativo de B2](OPERATIONS.md#b2--cierre-operativo-en-staging)
+contiene la verificación del release y su procedencia. La aprobación abarca
+exclusivamente staging.
+
 ## Cierre técnico C2 — 23/11/2026
 
 C2.1, auditoría técnica, aprobada: no se encontraron defectos técnicos
@@ -20,12 +78,43 @@ autenticado y panel administrativo. La comprobación operativa del VPS del
 Con estas comprobaciones, C2 queda cerrado técnicamente. No se repitieron las
 pruebas funcionales ni las comprobaciones operativas para este cierre documental.
 
-Antes del lanzamiento comercial permanece pendiente B1, con sus definiciones
-comerciales y legales. Como seguimiento técnico y operativo, permanecen
+B1 quedó cerrado operativamente sólo en staging el 01/12/2026, según el corte
+anterior. Antes del lanzamiento comercial siguen requiriendo autorización las
+definiciones comerciales/legales y el alcance productivo. Como seguimiento
+técnico y operativo, permanecen
 pendientes la restauración real de prueba de MongoDB, las 17 alertas de
 `npm audit` registradas en [OPERATIONS.md](OPERATIONS.md#c1-respaldo-manual-de-imágenes-del-catálogo)
 y la revisión manual de pagos o reembolsos que requieran intervención, descrita
 en [PAYMENTS.md](PAYMENTS.md#revisión-manual-de-pagos-y-reembolsos).
+
+## Cierre C1 — 01/12/2026
+
+**C1 cerrado y aprobado por el titular** sobre el candidato `ba7ff6e`.
+Se cotejaron los parches previos y la auditoría actual de npm registró 17
+entradas (1 crítica, 5 altas y 11 moderadas). El análisis de aplicabilidad
+no identificó un bloqueante de lanzamiento en el árbol npm. Los avisos
+residuales quedan documentados para mantenimiento. La actualización de
+seguridad de Node.js queda para evaluación previa a producción.
+
+El respaldo de 55 imágenes del 20/11/2026 se almacenó cifrado en Google Drive,
+se descargó, se comprobó por SHA-256 y se extrajo satisfactoriamente en local.
+El titular cotejó ruta relativa y SHA-256 de los 55 archivos vigentes del VPS
+el 01/12/2026. La cobertura fue del 100%, con 0 archivos nuevos, modificados
+o eliminados. Se reutiliza el respaldo existente y se mantiene el esquema
+manual bajo demanda. La restauración real de MongoDB conserva su alcance en A1.
+[Registro operativo y evaluación de dependencias](OPERATIONS.md#c1-respaldo-manual-de-imágenes-del-catálogo).
+
+## Cierre A1 — 01/12/2026
+
+**A1 cerrado con recuperación comprobada.** El respaldo manual cifrado en
+Google Drive del 17/11/2026 se reutilizó para una restauración real en
+MongoDB Community 8.0.37 aislado en Windows, en `127.0.0.1:27018`.
+Coincidieron las 31 colecciones, los 629 documentos, los 110 índices y los
+cinco agregados de control. Se registraron 0 documentos fallidos y 0
+inconsistencias en los siete controles del verificador. La instancia temporal
+se detuvo y sus datos se eliminaron. Se conservaron la copia y la evidencia.
+El respaldo continúa siendo manual bajo demanda.
+[Registro operativo A1](OPERATIONS.md#cierre-a1-recuperación-verificada-del-respaldo-manual).
 
 ## Fase 1 — Fundación, catálogo e inventario
 

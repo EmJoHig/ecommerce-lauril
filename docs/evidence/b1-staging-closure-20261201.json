@@ -1,0 +1,165 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-12-01",
+  "scope": "staging_only",
+  "status": "operationally_closed",
+  "approvedBy": "project_owner",
+  "productionAuthorized": false,
+  "provenance": {
+    "source": "owner_supplied_VPS_output_and_explicit_acceptance",
+    "assistantPerformedRemoteExecution": false,
+    "privateEvidenceRoot": "/root/ecommerce-lauril-staging/deployment-records",
+    "finalPacket": "b1-reg08-live-SqMx6uq1",
+    "finalFiles": [
+      "result.json",
+      "baseline.json",
+      "run-1.json",
+      "run-2.json",
+      "journal.json",
+      "lock.json",
+      "accepted-exceptions.json"
+    ],
+    "preActivationPacket": "b1-55159a5-activate-Dulel614",
+    "preActivationSnapshotSha256": "8f51d7dcc40ca95f3833b0c75fa58acb5eb7a8026a209b03280e341dcede26b2",
+    "previousApprovedEvidencePreserved": true,
+    "newTestsOrRemoteChecksForDocumentation": false
+  },
+  "deployment": {
+    "effectiveHead": "55159a5c38b9cf52b9084b5579410a09cb7b3334",
+    "release": "b1-55159a5",
+    "pm2": "lauril-staging-b1",
+    "rollbackRelease": "b1-e4497a5",
+    "otherPM2Processes": "unchanged"
+  },
+  "services": {
+    "reconcilerTimer": "lauril-staging-b1-reconcile-payments.timer",
+    "reconcilerStateAtVerification": "enabled_active",
+    "expirationTimer": "lauril-staging-b1-expire-orders.timer",
+    "expirationState": "active_unchanged",
+    "releaseResolution": "dynamic",
+    "schedule": "ten_minutes_after_previous_execution_finishes"
+  },
+  "verification": {
+    "finishedAt": "2026-12-01T19:40:41.706Z",
+    "status": "verified",
+    "recurrenceSeconds": 601.200662,
+    "lock": {
+      "contendedExit": 75,
+      "reacquired": true,
+      "financialCallsInLockTest": 0
+    },
+    "watcherDatabaseWrites": 0,
+    "manualProviderGETs": 0,
+    "unexpectedBusinessChanges": false,
+    "runs": [
+      {
+        "invocation": "facc2f2293264a5e8a19f5decdcece33",
+        "startUTC": "2026-12-01T19:30:33Z",
+        "endUTC": "2026-12-01T19:30:36Z",
+        "checkpointVersion": 36,
+        "status": "partial",
+        "exitCode": 1,
+        "scanned": 8,
+        "skipped": 3,
+        "failedKnown404": 4,
+        "requiresReview": 1,
+        "reconciled": 0,
+        "unchanged": 0,
+        "httpGETs": 5,
+        "httpPOSTs": 0,
+        "noNewRefundsOrIdempotencyKeys": true,
+        "onlyExpectedDatabaseChanges": true,
+        "cycleCompleted": true,
+        "checkpointAdvanced": true,
+        "checkpointConflict": false
+      },
+      {
+        "invocation": "810a6cc10f564e1f8d0bb03f38ad2c56",
+        "startUTC": "2026-12-01T19:40:37Z",
+        "endUTC": "2026-12-01T19:40:40Z",
+        "checkpointVersion": 46,
+        "status": "partial",
+        "exitCode": 1,
+        "scanned": 8,
+        "skipped": 3,
+        "failedKnown404": 4,
+        "requiresReview": 1,
+        "reconciled": 0,
+        "unchanged": 0,
+        "httpGETs": 5,
+        "httpPOSTs": 0,
+        "noNewRefundsOrIdempotencyKeys": true,
+        "onlyExpectedDatabaseChanges": true,
+        "cycleCompleted": true,
+        "checkpointAdvanced": true,
+        "checkpointConflict": false
+      }
+    ],
+    "serviceFailedState": "expected_partial_exit_1_did_not_interrupt_recurrence"
+  },
+  "reg06": {
+    "orderNumber": "10033",
+    "financialPending": "closed_accepted",
+    "externalGETAtUTC": "2026-12-01T19:10:05.396Z",
+    "totalInCents": "450000",
+    "refundedInCents": "450000",
+    "localStatus": "REFUNDED",
+    "localRefundStatus": "CONFIRMED",
+    "externalStatus": "refunded",
+    "externalRefundStatus": "processed",
+    "identityCurrencyAmountAndRefundReferenceMatch": true,
+    "inventorySaleEvidencePreserved": true,
+    "historicalHTTP422": {
+      "code": "unprocessable_content",
+      "cause": "not_demonstrated",
+      "financialPending": false
+    }
+  },
+  "reg05": {
+    "status": "definitively_approved",
+    "orderNumber": "10032",
+    "originalEvidencePreserved": true,
+    "testsRepeated": false
+  },
+  "riskAcceptedForStaging": {
+    "REG03": "automated_coverage; actual_external_recovery_without_webhook_not_exercised",
+    "REG04": "automated_coverage; genuine_external_webhook_reconciliation_race_not_exercised",
+    "REG07": "automated_coverage; real_financial_timeout_and_external_recovery_not_exercised",
+    "REG10": "procedure_financial_closure_and_local_coverage; actual_external_recovery_not_exercised"
+  },
+  "preservedApprovals": {
+    "REG01": "approved_in_reported_integrated_scenario; new_attempt_after_terminal_rejection_only_prior_simulated_coverage",
+    "REG02": "approved_reported_created_null_scenario",
+    "REG09": "approved_10_of_10_original_scope"
+  },
+  "exceptions": {
+    "responsible": "technical_owner",
+    "reviewFrequency": "daily",
+    "order10021": {
+      "status": "REQUIRES_REVIEW",
+      "pendingLocalRefundInCents": "100000",
+      "providerRefundId": null,
+      "confirmedCumulativeInCents": "250000",
+      "correlateByAmount": false
+    },
+    "provider404": [
+      "10011",
+      "10012",
+      "10013",
+      "10015"
+    ],
+    "withoutProviderResource": [
+      "10001",
+      "10002",
+      "10003"
+    ],
+    "provider404Cause": "not_demonstrated",
+    "unexpectedErrorProcedure": "disable_staging_reconciler_timer; stop_its_service_if_running; preserve_evidence_and_escalate; no_financial_resends_manual_confirmation_or_new_keys"
+  },
+  "exclusions": {
+    "productionApproval": false,
+    "B2ImplementationStarted": false,
+    "C1ImplementationStarted": false,
+    "pushOrDeploymentOfDocumentation": false
+  }
+}

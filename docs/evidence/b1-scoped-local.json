@@ -1,0 +1,51 @@
+{
+  "validationLevel": "local-only-scoped-runner",
+  "recordedAt": "2026-12-01T00:25:26.661Z",
+  "baseHead": "a3e927a",
+  "sourceDirty": true,
+  "sourceFilesSha256": {
+    "scripts/validate-b1-scoped-reconciliation.ts": "4f92312fee473fe94fc10b82f0e9082da702bcbbc1b435916f6304bf10527508",
+    "tests/b1-scoped-reconciliation.test.ts": "f9aa983001ea467e45310c58c581447b6c04df81ea541894ec2e0b10d32f2e43"
+  },
+  "directedDistinctCases": 10,
+  "passed": 10,
+  "failed": 0,
+  "validationRuns": [
+    {
+      "report": "b1-scoped-vitest.json",
+      "passed": 10
+    },
+    {
+      "report": "b1-scoped-env-vitest.json",
+      "passed": 1,
+      "reason": "TLS guard hardening"
+    },
+    {
+      "report": "b1-scoped-mongo-vitest.json",
+      "passed": 1,
+      "reason": "Additional early-grace assertion in same Mongo case"
+    }
+  ],
+  "isolationEvidence": "b1-scoped-isolation.json",
+  "previousAcceptedSourcesUnchanged": true,
+  "changesAfterFullRun": [
+    "TLS unsafe-option rejection: environment case rechecked",
+    "Added early-grace assertion: same Mongo case rechecked",
+    "CLI snapshot adds scoped event metadata; disconnect failure preserves evidence: static validation"
+  ],
+  "developmentCorrection": "Scope violation during provider GET must abort rather than become recoverable per-candidate error; corrected and verified",
+  "checks": {
+    "typecheck": "passed",
+    "targetedLint": "passed",
+    "diffCheck": "passed"
+  },
+  "limitations": [
+    "No staging, Atlas, Mercado Pago, real protected orders, services, finance, push or deployment",
+    "Synthetic protected-number sentinels only in ephemeral loopback MongoDB",
+    "Core receives injected clock/provider in local test; CLI has no time/transport/environment bypass options",
+    "Refund followup only; no payment approval or new refund/physical effects",
+    "Independent in-memory checkpoint does not validate global checkpoint or recurring scheduler",
+    "A GET timeout is not proof of financial POST timeout REG-07"
+  ],
+  "integratedRegressionsNewlyApproved": []
+}

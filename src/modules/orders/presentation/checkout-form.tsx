@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useMemo, useState } from "react";
+import { cloneElement, useActionState, useEffect, useId, useMemo, useRef, useState, type AriaAttributes, type ReactElement } from "react";
 import { PendingButton } from "@/modules/catalog/presentation/pending-button";
 import { confirmCheckoutAction } from "./checkout-actions";
 import { initialCheckoutActionState } from "./checkout-action-state";
@@ -41,11 +41,23 @@ export function CheckoutForm({
   const [methodId, setMethodId] = useState(quotes[0]?.methodId ?? "");
   const [addressMode, setAddressMode] = useState(addresses.length > 0 ? "saved" : "new");
   const quote = useMemo(() => quotes.find((item) => item.methodId === methodId) ?? quotes[0], [methodId, quotes]);
+  const total = quote?.total ?? itemsSubtotal;
+  const errorRef = useRef<HTMLDivElement>(null);
+  const deliveryHeadingId = useId();
+  const shippingErrorId = useId();
+  const shippingError = state.fieldErrors?.shippingMethodId;
+  const noDeliveryMethods = quotes.length === 0;
+
+  useEffect(() => {
+    if (state.status === "error") errorRef.current?.focus();
+  }, [state]);
 
   return (
-    <form action={action} className="checkout-layout">
+    // Remount with the returned values so React's action reset uses the submitted
+    // selection and address as defaults, matching the quote kept in state.
+    <form action={action} className="checkout-layout" key={JSON.stringify(state.values)}>
       <input name="checkoutKey" type="hidden" value={checkoutKey} />
-      {state.status === "error" ? <div className="form-error checkout-error" role="alert">{state.message}</div> : null}
+      {state.status === "error" ? <div className="form-error checkout-error" ref={errorRef} role="alert" tabIndex={-1}>{state.message}</div> : null}
       <div className="checkout-sections">
         <section className="checkout-card">
           <p className="eyebrow">1 · Comprador</p>
@@ -60,40 +72,42 @@ export function CheckoutForm({
 
         <section className="checkout-card">
           <p className="eyebrow">2 · Entrega</p>
-          <h2>Elegí cómo recibirlo</h2>
-          {quotes.length === 0 ? <div className="form-error">No hay métodos de entrega disponibles para este carrito.</div> : (
-            <div className="checkout-options">
+          <h2 id={deliveryHeadingId}>Elegí cómo recibirlo</h2>
+          {noDeliveryMethods ? <div className="form-error" role="status">No hay métodos de entrega disponibles para este carrito.</div> : <>
+            <div aria-describedby={shippingError ? shippingErrorId : undefined} aria-labelledby={deliveryHeadingId} className="checkout-options" role="radiogroup">
               {quotes.map((item) => <label className="checkout-option" key={item.methodId}>
                 <input checked={methodId === item.methodId} name="shippingMethodId" onChange={() => setMethodId(item.methodId)} type="radio" value={item.methodId} />
                 <span><strong>{item.name}</strong><small>{item.description ?? item.type.replaceAll("_", " ")}</small></span>
                 <strong>{item.amount}</strong>
               </label>)}
             </div>
-          )}
+            {shippingError ? <p className="field-error" id={shippingErrorId}>{shippingError}</p> : null}
+            <div aria-atomic="true" className="checkout-delivery-total" role="status"><span>Total con esta entrega</span><strong>{total}</strong></div>
+          </>}
         </section>
 
-        {quote?.requiresAddress ? <section className="checkout-card">
+        {quotes.some((item) => item.requiresAddress) ? <section className="checkout-card" hidden={!quote?.requiresAddress}>
           <p className="eyebrow">3 · Dirección</p><h2>Datos de entrega</h2>
           {addresses.length > 0 ? <div className="address-mode">
             <label><input checked={addressMode === "saved"} name="addressMode" onChange={() => setAddressMode("saved")} type="radio" value="saved" /> Usar dirección guardada</label>
             <label><input checked={addressMode === "new"} name="addressMode" onChange={() => setAddressMode("new")} type="radio" value="new" /> Cargar otra dirección</label>
           </div> : <input name="addressMode" type="hidden" value="new" />}
-          {addressMode === "saved" && addresses.length > 0 ? <label className="form-field">Dirección
+          {addressMode === "saved" && addresses.length > 0 ? <Field error={state.fieldErrors?.savedAddressId} label="Dirección">
             <select defaultValue={state.values?.savedAddressId || addresses.find((address) => address.isDefault)?.id || addresses[0]?.id} name="savedAddressId">
               {addresses.map((address) => <option key={address.id} value={address.id}>{address.label} · {address.summary}</option>)}
             </select>
-          </label> : <AddressFields errors={state.fieldErrors} values={state.values} />}
+          </Field> : <AddressFields errors={state.fieldErrors} values={state.values} />}
         </section> : null}
       </div>
 
       <aside className="cart-summary checkout-summary">
         <p className="eyebrow">{quote?.requiresAddress ? "4" : "3"} · Resumen</p>
         {items.map((item) => <div className="checkout-summary__item" key={item.sku}>
-          <span><strong>{item.productName}</strong><small>{item.variantName} · {item.quantity} × {item.unitPrice}</small></span><strong>{item.subtotal}</strong>
+          <span><strong>{item.productName}</strong><small>{item.variantName} · {item.quantity} × <span className="money-amount">{item.unitPrice}</span></small></span><strong>{item.subtotal}</strong>
         </div>)}
         <div><span>Subtotal</span><strong>{itemsSubtotal}</strong></div>
         <div><span>Entrega</span><strong>{quote?.amount ?? "—"}</strong></div>
-        <div className="cart-summary__total"><span>Total</span><strong>{quote?.total ?? itemsSubtotal}</strong></div>
+        <div className="cart-summary__total"><span>Total</span><strong>{total}</strong></div>
         <p>El servidor volverá a validar precios, disponibilidad y stock antes de crear el pedido.</p>
         <PendingButton className="button button--primary button--wide">Confirmar pedido</PendingButton>
       </aside>
@@ -116,6 +130,10 @@ function AddressFields({ errors, values }: { errors: Readonly<Record<string, str
   </div>;
 }
 
-function Field({ label, error, children }: { label: string; error?: string | undefined; children: React.ReactNode }) {
-  return <label className="form-field">{label}{children}{error ? <small className="field-error">{error}</small> : null}</label>;
+function Field({ label, error, children }: { label: string; error?: string | undefined; children: ReactElement<AriaAttributes> }) {
+  const errorId = useId();
+  return <div className="checkout-field">
+    <label className="form-field">{label}{error ? cloneElement(children, { "aria-describedby": errorId, "aria-invalid": true }) : children}</label>
+    {error ? <small className="field-error" id={errorId}>{error}</small> : null}
+  </div>;
 }

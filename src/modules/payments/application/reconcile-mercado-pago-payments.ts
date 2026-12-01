@@ -10,12 +10,13 @@ export const RECONCILIATION_PAGE_SIZE = 25;
 export const RECONCILIATION_JOB = "mercado-pago-reconciliation";
 
 export type { ReconciliationCursor } from "./payment-reconciliation-checkpoint-repository";
+export type PaymentReconciliationCandidate = PaymentAttempt & Readonly<{ refundFollowup?: boolean }>;
 export interface PaymentReconciliationCandidates {
   listReconciliationCandidates(input: Readonly<{
     before: Date;
     after?: ReconciliationCursor;
     limit: number;
-  }>): Promise<ReadonlyArray<PaymentAttempt>>;
+  }>): Promise<ReadonlyArray<PaymentReconciliationCandidate>>;
 }
 
 export type ReconciliationLog = Readonly<{
@@ -23,6 +24,7 @@ export type ReconciliationLog = Readonly<{
   paymentAttemptId: string;
   outcome: string;
   reasonCode?: string;
+  scope?: "refund_followup";
 }>;
 
 export class ReconcileMercadoPagoPayments {
@@ -80,6 +82,7 @@ export class ReconcileMercadoPagoPayments {
         summary.scanned += 1;
         const report = (outcome: string, reasonCode?: string) => this.log({
           source: "reconciliation", paymentAttemptId: attempt.id, outcome,
+          ...(attempt.refundFollowup ? { scope: "refund_followup" as const } : {}),
           ...(reasonCode ? { reasonCode } : {}),
         });
         const visit = async () => {
@@ -94,11 +97,12 @@ export class ReconcileMercadoPagoPayments {
           } catch (error) {
             if (stopProviderBatch(error)) throw error;
             summary.failed += 1;
-            report("failed", "provider_query_failed");
+            report("failed", errorCode(error) === "NOT_FOUND" ? "provider_resource_not_found" : "provider_query_failed");
             return;
           }
           try {
-            const result = await this.finalizer.execute(attempt.id, external, now, null, attempt.updatedAt);
+            const result = await this.finalizer.execute(attempt.id, external, now, null, attempt.updatedAt,
+              { refundFollowup: attempt.refundFollowup === true });
             if (result.kind === "requires_review") summary.requiresReview += 1;
             else if (result.kind === "pending" || result.kind === "duplicate") summary.unchanged += 1;
             else if (result.kind === "ignored") summary.skipped += 1;
@@ -119,11 +123,11 @@ export class ReconcileMercadoPagoPayments {
         // Visited does not mean reconciled. Persist failures/skips too, but only
         // after evaluation; a global error or crash leaves this record retryable.
         cursor = { updatedAt: attempt.updatedAt, id: attempt.id };
-        if (summary.failed > 0) summary.status = "partial";
+        if (summary.failed > 0 || summary.requiresReview > 0) summary.status = "partial";
         if (!(await saveProgress({ cycleCutoff: before, cursor }))) return summary;
       }
     }
-    if (summary.failed > 0) summary.status = "partial";
+    if (summary.failed > 0 || summary.requiresReview > 0) summary.status = "partial";
     return summary;
   }
 }
@@ -133,5 +137,5 @@ function errorCode(error: unknown): string {
 }
 
 function stopProviderBatch(error: unknown): boolean {
-  return ["AUTHENTICATION", "RATE_LIMITED"].includes(errorCode(error));
+  return ["AUTHENTICATION", "RATE_LIMITED", "UNAVAILABLE"].includes(errorCode(error));
 }

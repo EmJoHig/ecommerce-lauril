@@ -14,10 +14,9 @@ permissions:
 jobs:
   validate:
     name: Validate
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      MONGODB_URI: mongodb://localhost:27017/lauril_ci
       NEXT_TELEMETRY_DISABLED: "1"
 
     steps:
@@ -27,11 +26,39 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20.19.0
+          node-version: 22.23.5
           cache: npm
 
       - name: Install dependencies and generate Prisma Client
+        env:
+          MONGODB_URI: mongodb://127.0.0.1:1/lauril_ci?serverSelectionTimeoutMS=500
         run: npm ci
+
+      - name: Install MongoDB tools for isolated tests
+        run: |
+          tools_dir="$RUNNER_TEMP/lauril-mongodb"
+          mkdir -p "$tools_dir/server" "$tools_dir/shell"
+          cd "$tools_dir"
+
+          server="mongodb-linux-x86_64-ubuntu2404-8.0.37.tgz"
+          shell="mongosh-2.14.2-linux-x64.tgz"
+          curl --fail --silent --show-error --location --retry 3 \
+            --proto '=https' --proto-redir '=https' --output "$server" \
+            "https://fastdl.mongodb.org/linux/$server"
+          curl --fail --silent --show-error --location --retry 3 \
+            --proto '=https' --proto-redir '=https' --output "$shell" \
+            "https://github.com/mongodb-js/mongosh/releases/download/v2.14.2/$shell"
+
+          printf '%s  %s\n' \
+            'd33c114ab42f4a2424028a025b5d54b63a073193f087118f32a7d922bb43ecc0' "$server" \
+            '1523e16da7c6902333b681bf65d83bbef59bff558c46ac5636371d13beb4de53' "$shell" |
+            sha256sum --check
+
+          tar -xzf "$server" --strip-components=1 -C server
+          tar -xzf "$shell" --strip-components=1 -C shell
+          server/bin/mongod --version
+          shell/bin/mongosh --version
+          printf '%s\n' "$tools_dir/server/bin" "$tools_dir/shell/bin" >> "$GITHUB_PATH"
 
       - name: Lint
         run: npm run lint
@@ -43,4 +70,6 @@ jobs:
         run: npm test
 
       - name: Build
+        env:
+          MONGODB_URI: mongodb://127.0.0.1:1/lauril_ci?serverSelectionTimeoutMS=500
         run: npm run build

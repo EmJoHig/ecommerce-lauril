@@ -1,0 +1,321 @@
+{
+  "schemaVersion": 1,
+  "goal": "GOAL-B1-02",
+  "scenario": "REG-03-FULL-known",
+  "validationLevel": "isolated-mongodb-local-http-simulator",
+  "sourceHead": "69acd91f11928c07ffc9f901601b2ef53bbeff97",
+  "sourceDirty": true,
+  "sourceFilesSha256": {
+    "scripts/validate-b1-reg03.ts": "4670eacb0ec4e6d29df816d9ea527b384db05c70a959b7b81dce8ea5df879d77",
+    "scripts/b1-reg03-lab.ts": "a803ebe89a36c3fa1cd08a822274f9c572e3305bd057623b944cdbd14d113840"
+  },
+  "trackedDiffSha256": "e090aa81ec6875fdb57e41f22b5da730cd78b58a0a24150d29f588f8591c145b",
+  "startedAt": "2026-11-30T17:54:20.219Z",
+  "status": "passed",
+  "reg03Approved": false,
+  "limitations": [
+    "No Mercado Pago ni staging",
+    "No entrega ni retención de webhooks reales",
+    "No prueba de índices, concurrencia o rendimiento productivos",
+    "Un FULL conocido; no cubre REG-04 a REG-08 ni REG-10"
+  ],
+  "runtime": {
+    "node": "v24.18.1",
+    "mongodb": "7.0.9"
+  },
+  "http": [
+    {
+      "phase": "request",
+      "method": "GET",
+      "path": "/v1/orders/LAB-REG03",
+      "allowed": true
+    },
+    {
+      "phase": "request",
+      "method": "GET",
+      "path": "/v1/orders/LAB-REG03",
+      "allowed": true
+    },
+    {
+      "phase": "request",
+      "method": "POST",
+      "path": "/v1/orders/LAB-REG03/refund",
+      "allowed": true
+    },
+    {
+      "phase": "reconciliation",
+      "method": "GET",
+      "path": "/v1/orders/LAB-REG03",
+      "allowed": true
+    },
+    {
+      "phase": "reconciliation",
+      "method": "GET",
+      "path": "/v1/orders/LAB-REG03",
+      "allowed": true
+    }
+  ],
+  "providerReceived": [
+    {
+      "method": "GET",
+      "path": "/v1/orders/LAB-REG03"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/orders/LAB-REG03"
+    },
+    {
+      "method": "POST",
+      "path": "/v1/orders/LAB-REG03/refund"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/orders/LAB-REG03"
+    },
+    {
+      "method": "GET",
+      "path": "/v1/orders/LAB-REG03"
+    }
+  ],
+  "before": {
+    "order": {
+      "id": "5ca1da53-914f-4890-80f2-d7ee8e429ae1",
+      "status": "PAID",
+      "totalInCents": "450000",
+      "currency": "ARS",
+      "reservationReleasedAt": null
+    },
+    "attempt": {
+      "id": "16170545-c514-4d5e-9cfc-d4ac8f40472f",
+      "orderId": "5ca1da53-914f-4890-80f2-d7ee8e429ae1",
+      "status": "APPROVED",
+      "providerResourceId": "LAB-REG03",
+      "amountInCents": "450000",
+      "refundedAmountInCents": "0"
+    },
+    "remainingInCents": "450000",
+    "refunds": [],
+    "history": [
+      {
+        "id": "d758b8ff-47a1-4a7a-b8c3-6bcf1ef7cc71",
+        "fromStatus": "PENDING_PAYMENT",
+        "toStatus": "PAID",
+        "createdAt": "2026-11-30T17:54:24.155Z"
+      }
+    ],
+    "inventory": {
+      "id": "05087ef7-179c-4757-ab16-2b08fdc92772",
+      "stockOnHand": 99,
+      "stockReserved": 0,
+      "version": 1
+    },
+    "movements": [
+      {
+        "id": "f462a901-55b3-4de6-8929-98285c39b685",
+        "type": "SALE",
+        "quantity": -1,
+        "stockBefore": 100,
+        "stockAfter": 99,
+        "referenceType": "ORDER",
+        "referenceId": "5ca1da53-914f-4890-80f2-d7ee8e429ae1"
+      }
+    ],
+    "events": 0,
+    "audits": 0
+  },
+  "pending": {
+    "order": {
+      "id": "5ca1da53-914f-4890-80f2-d7ee8e429ae1",
+      "status": "PAID",
+      "totalInCents": "450000",
+      "currency": "ARS",
+      "reservationReleasedAt": null
+    },
+    "attempt": {
+      "id": "16170545-c514-4d5e-9cfc-d4ac8f40472f",
+      "orderId": "5ca1da53-914f-4890-80f2-d7ee8e429ae1",
+      "status": "APPROVED",
+      "providerResourceId": "LAB-REG03",
+      "amountInCents": "450000",
+      "refundedAmountInCents": "0"
+    },
+    "remainingInCents": "450000",
+    "refunds": [
+      {
+        "id": "abd95591-cde0-425c-bcb6-444d2417af41",
+        "paymentAttemptId": "16170545-c514-4d5e-9cfc-d4ac8f40472f",
+        "providerResourceId": "LAB-REG03",
+        "providerRefundId": "LAB-REFUND",
+        "kind": "FULL",
+        "amountInCents": "450000",
+        "status": "SUBMITTED",
+        "confirmedAt": null,
+        "failureCode": null,
+        "keySha256": "934f559c62972cb2a2f99c4f2425c4951a28342eda8d703a9b0ba2060b6fe5c1"
+      }
+    ],
+    "history": [
+      {
+        "id": "d758b8ff-47a1-4a7a-b8c3-6bcf1ef7cc71",
+        "fromStatus": "PENDING_PAYMENT",
+        "toStatus": "PAID",
+        "createdAt": "2026-11-30T17:54:24.155Z"
+      }
+    ],
+    "inventory": {
+      "id": "05087ef7-179c-4757-ab16-2b08fdc92772",
+      "stockOnHand": 99,
+      "stockReserved": 0,
+      "version": 1
+    },
+    "movements": [
+      {
+        "id": "f462a901-55b3-4de6-8929-98285c39b685",
+        "type": "SALE",
+        "quantity": -1,
+        "stockBefore": 100,
+        "stockAfter": 99,
+        "referenceType": "ORDER",
+        "referenceId": "5ca1da53-914f-4890-80f2-d7ee8e429ae1"
+      }
+    ],
+    "events": 0,
+    "audits": 1
+  },
+  "external": {
+    "resourceId": "LAB-REG03",
+    "refundId": "LAB-REFUND",
+    "status": "processed",
+    "refundedAmountInCents": "450000"
+  },
+  "reconciliationLogs": [
+    {
+      "source": "reconciliation",
+      "paymentAttemptId": "16170545-c514-4d5e-9cfc-d4ac8f40472f",
+      "outcome": "refunded",
+      "scope": "refund_followup"
+    }
+  ],
+  "initialSummary": {
+    "job": "mercado-pago-reconciliation",
+    "status": "ok",
+    "scanned": 0,
+    "reconciled": 0,
+    "unchanged": 0,
+    "skipped": 0,
+    "requiresReview": 0,
+    "failed": 0,
+    "nextCursor": null,
+    "cycleCutoff": "2026-11-30T17:49:24.438Z",
+    "cycleCompleted": true,
+    "checkpointAdvanced": true,
+    "checkpointConflict": false,
+    "checkpointVersion": 1
+  },
+  "eligibleAt": "2026-11-30T17:59:25.276Z",
+  "after": {
+    "order": {
+      "id": "5ca1da53-914f-4890-80f2-d7ee8e429ae1",
+      "status": "REFUNDED",
+      "totalInCents": "450000",
+      "currency": "ARS",
+      "reservationReleasedAt": null
+    },
+    "attempt": {
+      "id": "16170545-c514-4d5e-9cfc-d4ac8f40472f",
+      "orderId": "5ca1da53-914f-4890-80f2-d7ee8e429ae1",
+      "status": "REFUNDED",
+      "providerResourceId": "LAB-REG03",
+      "amountInCents": "450000",
+      "refundedAmountInCents": "450000"
+    },
+    "remainingInCents": "0",
+    "refunds": [
+      {
+        "id": "abd95591-cde0-425c-bcb6-444d2417af41",
+        "paymentAttemptId": "16170545-c514-4d5e-9cfc-d4ac8f40472f",
+        "providerResourceId": "LAB-REG03",
+        "providerRefundId": "LAB-REFUND",
+        "kind": "FULL",
+        "amountInCents": "450000",
+        "status": "CONFIRMED",
+        "confirmedAt": "2026-11-30T17:59:25.285Z",
+        "failureCode": null,
+        "keySha256": "934f559c62972cb2a2f99c4f2425c4951a28342eda8d703a9b0ba2060b6fe5c1"
+      }
+    ],
+    "history": [
+      {
+        "id": "5b91ff04-caf0-4f66-a5ff-b90920299ebe",
+        "fromStatus": "PAID",
+        "toStatus": "REFUNDED",
+        "createdAt": "2026-11-30T17:59:25.285Z"
+      },
+      {
+        "id": "d758b8ff-47a1-4a7a-b8c3-6bcf1ef7cc71",
+        "fromStatus": "PENDING_PAYMENT",
+        "toStatus": "PAID",
+        "createdAt": "2026-11-30T17:54:24.155Z"
+      }
+    ],
+    "inventory": {
+      "id": "05087ef7-179c-4757-ab16-2b08fdc92772",
+      "stockOnHand": 99,
+      "stockReserved": 0,
+      "version": 1
+    },
+    "movements": [
+      {
+        "id": "f462a901-55b3-4de6-8929-98285c39b685",
+        "type": "SALE",
+        "quantity": -1,
+        "stockBefore": 100,
+        "stockAfter": 99,
+        "referenceType": "ORDER",
+        "referenceId": "5ca1da53-914f-4890-80f2-d7ee8e429ae1"
+      }
+    ],
+    "events": 0,
+    "audits": 1
+  },
+  "summary": {
+    "job": "mercado-pago-reconciliation",
+    "status": "ok",
+    "scanned": 1,
+    "reconciled": 1,
+    "unchanged": 0,
+    "skipped": 0,
+    "requiresReview": 0,
+    "failed": 0,
+    "nextCursor": null,
+    "cycleCutoff": "2026-11-30T17:54:25.285Z",
+    "cycleCompleted": true,
+    "checkpointAdvanced": true,
+    "checkpointConflict": false,
+    "checkpointVersion": 4
+  },
+  "repeatSummary": {
+    "job": "mercado-pago-reconciliation",
+    "status": "ok",
+    "scanned": 0,
+    "reconciled": 0,
+    "unchanged": 0,
+    "skipped": 0,
+    "requiresReview": 0,
+    "failed": 0,
+    "nextCursor": null,
+    "cycleCutoff": "2026-11-30T17:54:25.376Z",
+    "cycleCompleted": true,
+    "checkpointAdvanced": true,
+    "checkpointConflict": false,
+    "checkpointVersion": 6
+  },
+  "counts": {
+    "GET": 4,
+    "POST": 1,
+    "reconciliationPOST": 0,
+    "providerRefunds": 1
+  },
+  "cleanupOk": true,
+  "finishedAt": "2026-11-30T17:59:26.244Z"
+}

@@ -45,6 +45,7 @@ describe("MercadoPagoOrdersGateway", () => {
 
     const state = await gateway.getPaymentState(payload.id);
     expect(state.providerStatusDetail).toBe(expected);
+    expect(state.paymentTransactionCount).toBe(0);
     expect(state.totalAmountInCents).toBe(4600n);
     expect(fetchFn).toHaveBeenNthCalledWith(1, "https://api.test/v1/orders", expect.objectContaining({ method: "POST" }));
     expect(fetchFn).toHaveBeenNthCalledWith(2, "https://api.test/v1/orders/mp-order-1", expect.objectContaining({ method: "GET" }));
@@ -142,7 +143,7 @@ describe("MercadoPagoOrdersGateway", () => {
       total_paid_amount: "1234.56",
       transactions: {
         payments: [{ id: "PAY-1" }],
-        refunds: [{ id: "REF-1", amount: "34.56" }, { id: "REF-2", amount: "100.00" }],
+        refunds: [{ id: "REF-1", amount: "34.56", status: "processed" }, { id: "REF-2", amount: "100.00", status: "processed" }],
       },
     })).mockResolvedValueOnce(jsonResponse({ transactions: { refunds: [{ id: "REF-3", amount: "0.01" }] } }));
     const state = await gatewayWith(fetchFn).getPaymentState("mp/order 1");
