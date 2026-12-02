@@ -9,12 +9,14 @@ import { DomainError } from "@/shared/domain/errors";
 import { assertRateLimit } from "@/shared/infrastructure/rate-limit";
 import { resolveRequestIp } from "@/shared/infrastructure/request-ip";
 import { getCheckoutService } from "../infrastructure/order-composition";
+import { CheckoutReviewChangedError } from "../domain/checkout-key";
 import type { ConfirmCheckoutInput } from "../application/checkout-service";
 import type { CheckoutActionState, CheckoutFormValues } from "./checkout-action-state";
 
 const formSchema = z.object({
   checkoutKey: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
   shippingMethodId: z.uuid(),
+  reviewKey: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
   firstName: z.string().trim().max(100),
   lastName: z.string().trim().max(100),
   email: z.string().trim().max(320),
@@ -40,7 +42,12 @@ export async function confirmCheckoutAction(
   const customer = await getCurrentCustomer();
   if (!customer) redirect("/login?returnTo=/checkout");
   const values = checkoutFormValues(formData);
-  const parsed = formSchema.safeParse({ checkoutKey: formData.get("checkoutKey"), ...values });
+  if (formData.get("acceptTerms") !== "yes") {
+    return failure("Aceptá los términos y condiciones para confirmar el pedido.", values);
+  }
+  const parsed = formSchema.safeParse({
+    ...values, checkoutKey: formData.get("checkoutKey"), reviewKey: formData.get("reviewKey"),
+  });
   if (!parsed.success) return invalidFields(parsed.error, values);
   const identity = customer.id;
   const requestHeaders = await headers();
@@ -54,6 +61,7 @@ export async function confirmCheckoutAction(
       owner: { kind: "customer", customerId: customer.id },
       checkoutKey: data.checkoutKey,
       shippingMethodId: data.shippingMethodId,
+      reviewKey: data.reviewKey,
       savedAddressId: data.addressMode === "saved" && data.savedAddressId ? data.savedAddressId : null,
       newAddress: data.addressMode === "new" ? {
         label: "Checkout",
@@ -75,6 +83,7 @@ export async function confirmCheckoutAction(
     revalidatePath("/", "layout");
     revalidatePath("/carrito");
   } catch (error) {
+    if (error instanceof CheckoutReviewChangedError) revalidatePath("/checkout");
     return failure(error instanceof DomainError ? error.message : "No se pudo confirmar el pedido. Volvé a intentarlo.", values);
   }
   redirect(`/pedido/${orderNumber}`);

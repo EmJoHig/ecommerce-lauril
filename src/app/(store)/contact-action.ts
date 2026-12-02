@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { getStoreSettingsService } from "@/modules/store-settings/infrastructure/store-settings-composition";
 import { createEmailSender } from "@/modules/customers/infrastructure/email-sender-composition";
 import { getServerEnv } from "@/shared/infrastructure/env";
 
@@ -25,7 +26,8 @@ export async function sendContactMessageAction(_: ContactActionState, formData: 
   if (!parsed.success) return { status: "error", message: parsed.error.issues[0]?.message ?? "Revisá los datos ingresados." };
 
   try {
-    await createEmailSender(getServerEnv()).sendContactMessage(parsed.data);
+    const { publicEmail } = await getStoreSettingsService().get();
+    await createEmailSender(getServerEnv()).sendContactMessage({ ...parsed.data, recipientEmail: publicEmail });
     return { status: "success", message: "Mensaje enviado. Te responderemos a la brevedad." };
   } catch {
     return { status: "error", message: "No pudimos enviar el mensaje. Intentá nuevamente." };

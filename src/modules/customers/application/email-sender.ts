@@ -10,6 +10,7 @@ export interface EmailSender {
     expiresAt: Date;
   }): Promise<PasswordResetDelivery>;
   sendContactMessage(input: {
+    recipientEmail: string;
     name: string;
     email: string;
     phone: string | null;

@@ -99,16 +99,16 @@ describe("EmailSender", () => {
     expect(request?.body).toContain("Cliente &lt;Lauril&gt;");
   });
 
-  it("envía el formulario de contacto a Lauril", async () => {
+  it("envía el formulario al email comercial configurado", async () => {
     const httpClient = vi.fn<(input: string | URL | Request, request?: RequestInit) => Promise<Response>>()
       .mockResolvedValue(new Response(JSON.stringify({ id: "email-id" }), { status: 200 }));
     const sender = new ResendEmailSender({ apiKey: "resend-test-key", from: "Lauril <no-reply@example.com>", appUrl: "https://lauril.example.com" }, httpClient);
 
-    await sender.sendContactMessage({ name: "Ana <Cliente>", email: "ana@example.com", phone: "221 555 1234", message: "Quiero consultar por difusores." });
+    await sender.sendContactMessage({ recipientEmail: "atencion@example.com", name: "Ana <Cliente>", email: "ana@example.com", phone: "221 555 1234", message: "Quiero consultar por difusores." });
 
     const [, request] = httpClient.mock.calls[0]!;
     expect(JSON.parse(request?.body as string)).toMatchObject({
-      to: ["lauril.quimica66@gmail.com"],
+      to: ["atencion@example.com"],
       reply_to: "ana@example.com",
       subject: "Consulta web de Ana <Cliente>",
     });

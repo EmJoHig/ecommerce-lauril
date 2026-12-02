@@ -14,7 +14,7 @@ it("asocia el error al campo de dirección y reutiliza el total de la cotizació
     checkoutKey: "checkout-test",
     authenticatedBuyer: { firstName: "Persona", lastName: "Prueba", email: "b2@example.invalid", phone: "2215550101" },
     addresses: [],
-    quotes: [{ methodId: "delivery", name: "Entrega en La Plata", description: null, type: "LOCAL_DELIVERY", amount: "$ 2.500,00", total: "$ 11.500,00", requiresAddress: true }],
+    quotes: [{ methodId: "delivery", name: "Entrega en La Plata", description: null, type: "LOCAL_DELIVERY", amount: "$ 2.500,00", total: "$ 11.500,00", requiresAddress: true, reviewKey: "review-test" }],
     items: [],
     itemsSubtotal: "$ 9.000,00",
   }));
@@ -26,4 +26,8 @@ it("asocia el error al campo de dirección y reutiliza el total de la cotizació
   expect(html).toContain('role="alert" tabindex="-1">Revisá los campos indicados.');
   expect(html).toContain("Total con esta entrega</span><strong>$ 11.500,00</strong>");
   expect(html).toContain("Total</span><strong>$ 11.500,00</strong>");
+  expect(html).toMatch(/<input(?=[^>]*name="acceptTerms")(?=[^>]*required="")[^>]*>/);
+  expect(html).toContain('href="/terminos-y-condiciones"');
+  expect(html).toContain('href="/politica-de-privacidad"');
+  expect(html).toContain("BOTÓN DE ARREPENTIMIENTO");
 });

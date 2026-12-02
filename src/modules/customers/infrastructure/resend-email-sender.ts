@@ -54,7 +54,7 @@ export class ResendEmailSender implements EmailSender {
       },
       body: JSON.stringify({
         from: this.config.from,
-        to: ["lauril.quimica66@gmail.com"],
+        to: [input.recipientEmail],
         reply_to: input.email,
         subject: `Consulta web de ${input.name}`,
         text: contactMessageText(input),

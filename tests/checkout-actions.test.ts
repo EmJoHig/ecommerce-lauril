@@ -46,10 +46,26 @@ describe("confirmCheckoutAction", () => {
     const submitted = form({ city: "La Plata" });
     const result = await confirmCheckoutAction(initialCheckoutActionState, submitted);
     expect(result).toMatchObject({ status: "error", message: "La modalidad de entrega no corresponde a la localidad y provincia indicadas." });
-    const { checkoutKey: _checkoutKey, ...values } = Object.fromEntries(submitted);
+    const values = Object.fromEntries(submitted);
+    delete values.checkoutKey;
+    delete values.acceptTerms;
+    delete values.reviewKey;
     expect(result.values).toEqual(values);
     expect(mocks.redirect).not.toHaveBeenCalled();
     expect(mocks.revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("exige aceptación expresa antes de confirmar y conserva los datos", async () => {
+    mocks.getCurrentCustomer.mockResolvedValue({ id: "10000000-0000-4000-8000-000000000002" });
+    const data = form({ city: "La Plata" });
+    data.delete("acceptTerms");
+    const result = await confirmCheckoutAction(initialCheckoutActionState, data);
+    expect(result).toMatchObject({
+      status: "error",
+      message: "Aceptá los términos y condiciones para confirmar el pedido.",
+      values: { city: "La Plata" },
+    });
+    expect(mocks.confirm).not.toHaveBeenCalled();
   });
 
   it("rechaza invocación invitada aunque tenga cookie y datos de comprador", async () => {
@@ -88,6 +104,7 @@ describe("confirmCheckoutAction", () => {
       owner: { kind: "customer", customerId: "10000000-0000-4000-8000-000000000002" },
       checkoutKey,
       shippingMethodId,
+      reviewKey: "B".repeat(43),
     });
     expect(mocks.confirm.mock.calls[0]?.[0]).not.toHaveProperty("guestBuyer");
     expect(mocks.assertRateLimit).toHaveBeenNthCalledWith(1, {
@@ -108,6 +125,8 @@ describe("confirmCheckoutAction", () => {
 function form(overrides: Record<string, string> = {}) {
   const values = {
     checkoutKey,
+    acceptTerms: "yes",
+    reviewKey: "B".repeat(43),
     shippingMethodId,
     firstName: "Ana",
     lastName: "Pérez",

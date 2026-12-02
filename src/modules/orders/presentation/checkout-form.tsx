@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { cloneElement, useActionState, useEffect, useId, useMemo, useRef, useState, type AriaAttributes, type ReactElement } from "react";
 import { PendingButton } from "@/modules/catalog/presentation/pending-button";
 import { confirmCheckoutAction } from "./checkout-actions";
@@ -13,6 +14,7 @@ type Quote = {
   amount: string;
   total: string;
   requiresAddress: boolean;
+  reviewKey: string;
 };
 
 type Address = {
@@ -57,6 +59,7 @@ export function CheckoutForm({
     // selection and address as defaults, matching the quote kept in state.
     <form action={action} className="checkout-layout" key={JSON.stringify(state.values)}>
       <input name="checkoutKey" type="hidden" value={checkoutKey} />
+      <input name="reviewKey" type="hidden" value={quote?.reviewKey ?? ""} />
       {state.status === "error" ? <div className="form-error checkout-error" ref={errorRef} role="alert" tabIndex={-1}>{state.message}</div> : null}
       <div className="checkout-sections">
         <section className="checkout-card">
@@ -68,6 +71,7 @@ export function CheckoutForm({
               <Field label="Email"><input autoComplete="email" readOnly type="email" value={authenticatedBuyer.email} /></Field>
               <Field label="Teléfono"><input autoComplete="tel" readOnly value={authenticatedBuyer.phone} /></Field>
             </div>
+            <p><Link className="text-link" href="/mi-cuenta/datos">Editar datos de contacto de mi cuenta</Link></p>
         </section>
 
         <section className="checkout-card">
@@ -76,7 +80,7 @@ export function CheckoutForm({
           {noDeliveryMethods ? <div className="form-error" role="status">No hay métodos de entrega disponibles para este carrito.</div> : <>
             <div aria-describedby={shippingError ? shippingErrorId : undefined} aria-labelledby={deliveryHeadingId} className="checkout-options" role="radiogroup">
               {quotes.map((item) => <label className="checkout-option" key={item.methodId}>
-                <input checked={methodId === item.methodId} name="shippingMethodId" onChange={() => setMethodId(item.methodId)} type="radio" value={item.methodId} />
+                <input checked={quote?.methodId === item.methodId} name="shippingMethodId" onChange={() => setMethodId(item.methodId)} type="radio" value={item.methodId} />
                 <span><strong>{item.name}</strong><small>{item.description ?? item.type.replaceAll("_", " ")}</small></span>
                 <strong>{item.amount}</strong>
               </label>)}
@@ -108,7 +112,13 @@ export function CheckoutForm({
         <div><span>Subtotal</span><strong>{itemsSubtotal}</strong></div>
         <div><span>Entrega</span><strong>{quote?.amount ?? "—"}</strong></div>
         <div className="cart-summary__total"><span>Total</span><strong>{total}</strong></div>
-        <p>El servidor volverá a validar precios, disponibilidad y stock antes de crear el pedido.</p>
+        <section aria-label="Condiciones de compra" className="checkout-legal" key={quote?.reviewKey}>
+          <p>Revisá tus datos y la entrega. Para cambiar productos o cantidades, <Link href="/carrito">volvé al carrito</Link>.</p>
+          <p>Con Mercado Pago, la preparación puede llevar hasta dos días hábiles desde la acreditación y la entrega o disponibilidad para retiro, hasta un día hábil adicional. Consultá <Link href="/envios-y-entregas" target="_blank">envíos y entregas</Link>.</p>
+          <p>Leé los <Link href="/terminos-y-condiciones" target="_blank">términos y condiciones</Link> y la <Link href="/politica-de-privacidad" target="_blank">política de privacidad</Link> (abren en otra pestaña).</p>
+          <p><strong>Podés revocar tu compra dentro de los 10 días corridos desde la entrega o la celebración del contrato, lo que ocurra último. Si el último día es inhábil, el plazo pasa al primer día hábil siguiente.</strong> Usá el <Link href="/arrepentimiento" target="_blank">BOTÓN DE ARREPENTIMIENTO</Link> sin iniciar sesión.</p>
+          <label><input name="acceptTerms" required type="checkbox" value="yes" /> Acepto los términos y condiciones de la compra.</label>
+        </section>
         <PendingButton className="button button--primary button--wide">Confirmar pedido</PendingButton>
       </aside>
     </form>
