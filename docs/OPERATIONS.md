@@ -1,5 +1,10 @@
 # Operación de Lauril Ecommerce
 
+El estado productivo restringido vigente, las rutas efectivas, el respaldo A1 y
+el rollback con v2 están en el [cierre técnico del 2 de diciembre de 2026](DEPLOY-PRODUCTIVO-RESTRINGIDO.md#cierre-técnico-del-2-de-diciembre-de-2026).
+Ese procedimiento también registra las autorizaciones requeridas antes de
+retirar el control financiero o abrir el acceso comercial.
+
 ## Antes de desplegar checkout exclusivamente autenticado
 
 Visitantes conservan navegación y carrito; confirmar Order e iniciar Mercado Pago
