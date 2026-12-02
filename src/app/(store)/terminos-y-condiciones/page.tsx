@@ -1,16 +1,40 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getPublicStoreSettings } from "@/modules/store-settings/infrastructure/store-settings-composition";
+import { PrintPageButton } from "../legal-information";
 
 export const metadata: Metadata = { title: "Términos y condiciones" };
 
 export default async function TermsPage() {
   const settings = await getPublicStoreSettings();
-  return <article className="legal-page section"><p className="eyebrow">Información legal</p><h1>Términos y condiciones</h1>
-    <section><h2>La tienda</h2><p>Este sitio ofrece productos bajo la marca {settings.storeName}. El vendedor y sus datos fiscales se identifican en <Link href="/informacion-comercial">información comercial</Link>. Tecnoclean funciona solamente como punto de retiro. Para consultas escribinos a <a href={`mailto:${settings.publicEmail}`}>{settings.publicEmail}</a>.</p></section>
-    <section><h2>Pedidos y precios</h2><p>Los productos, importes en pesos argentinos y opciones de entrega disponibles se muestran antes de confirmar el pedido. El servidor vuelve a comprobar precio, disponibilidad y costo de entrega al confirmar. Un pedido pendiente de pago no equivale a una venta pagada; la reserva de stock vence según el plazo indicado durante la compra.</p></section>
-    <section><h2>Pago y entrega</h2><p>El pago disponible en el checkout se procesa mediante Mercado Pago Checkout Pro. La aprobación se confirma con la información recibida de Mercado Pago. El efectivo al retirar todavía no está habilitado. Las entregas a domicilio se limitan a La Plata y Berisso; el retiro presencial es gratuito. Las condiciones y el costo aplicable se muestran en el checkout y se conservan en el pedido. Encontrá más información en <Link href="/envios-y-entregas">envíos y entregas</Link>.</p></section>
-    <section><h2>Derechos de la persona consumidora</h2><p>Podés solicitar la revocación de una compra a distancia dentro del plazo legal aplicable mediante el <Link href="/arrepentimiento">Botón de arrepentimiento</Link>, sin iniciar sesión. Consultá también <Link href="/cambios-y-devoluciones">cambios y devoluciones</Link>. Esta información no limita los derechos reconocidos por la Ley 24.240 y demás normas aplicables.</p></section>
-    <section><h2>Comprobantes</h2><p>La confirmación del pedido y la constancia de pago no son facturas fiscales. El vendedor emite manualmente mediante ARCA el comprobante fiscal que corresponda y envía el PDF por email. Para consultar el comprobante, escribinos e indicá el número de pedido.</p></section>
-  </article>;
+  return (
+    <article className="legal-page section">
+      <h1>Términos y condiciones</h1>
+      <PrintPageButton />
+      <section>
+        <h2>Comercio y productos</h2>
+        <p>Estas condiciones se aplican a las compras de productos {settings.storeName} en esta tienda. Podés consultar la identificación del vendedor y sus canales en <Link href="/informacion-comercial">información comercial</Link>.</p>
+        <p>En el catálogo podés consultar las características, presentaciones, variantes y disponibilidad de cada producto. Elegí la variante y cantidad antes de agregarla al carrito. El servidor comprueba la disponibilidad al confirmar el pedido. Usá los productos conforme a las indicaciones y precauciones de su etiqueta.</p>
+      </section>
+      <section>
+        <h2>Precios y pago</h2>
+        <p>Los precios se muestran en pesos argentinos. Antes de confirmar podés ver el precio unitario de cada artículo, el subtotal, el costo de la modalidad de entrega y el total del pedido.</p>
+        <p>Cuando el pago en línea está habilitado para el pedido, se realiza en Mercado Pago Checkout Pro. Allí podés ver los medios y condiciones disponibles antes de pagar. El estado del pedido distingue la recepción del pedido de la acreditación del pago.</p>
+      </section>
+      <section>
+        <h2>Confirmación y entrega</h2>
+        <p>Antes de confirmar, podés revisar el carrito, los datos de tu cuenta y el método de entrega, y corregir los datos que correspondan. Al confirmar, el sitio muestra una constancia electrónica con el número de pedido, los productos, la modalidad de entrega, los importes y el estado. Podés volver a consultarla en Mis pedidos y guardar una copia.</p>
+        <p>Si el pedido queda pendiente de pago, la constancia indica hasta cuándo se mantiene la reserva. Consultá las modalidades y condiciones en <Link href="/envios-y-entregas">envíos y entregas</Link>.</p>
+      </section>
+      <section>
+        <h2>Arrepentimiento, garantías y reclamos</h2>
+        <p><strong>Podés revocar una compra a distancia dentro de los 10 días corridos desde la celebración del contrato o la entrega del producto, lo que ocurra último.</strong> Si el vencimiento cae en un día inhábil, el plazo se extiende hasta el primer día hábil siguiente. Usá el <Link href="/arrepentimiento">BOTÓN DE ARREPENTIMIENTO</Link>. El ejercicio de este derecho es gratuito.</p>
+        <p>Consultá <Link href="/cambios-y-devoluciones">cambios y devoluciones</Link> para conocer las garantías legales y cómo gestionar un problema con tu compra. Podés contactar a <Link href="/informacion-comercial#atencion">Atención al Cliente</Link> o acudir a la autoridad de defensa del consumidor competente. Se aplican los derechos reconocidos por la Ley 24.240 y el Código Civil y Comercial de la Nación.</p>
+      </section>
+      <section>
+        <h2>Datos personales</h2>
+        <p>La <Link href="/politica-de-privacidad">política de privacidad</Link> explica cómo usamos tus datos para gestionar la compra y cómo ejercer tus derechos.</p>
+      </section>
+    </article>
+  );
 }

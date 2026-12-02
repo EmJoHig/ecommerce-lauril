@@ -2,6 +2,7 @@ import { formatArgentinaDateTime } from "@/shared/domain/date-time";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { PrintPageButton } from "../../legal-information";
 import { getCurrentCustomer } from "@/modules/customers/presentation/customer-session";
 import { getOrderQueryService } from "@/modules/orders/infrastructure/order-composition";
 import { getGuestOrderTokenHash } from "@/modules/orders/presentation/guest-order-cookie";
@@ -52,6 +53,16 @@ export default async function OrderPage({
         <section className="checkout-card"><h2>Productos</h2>{order.items.map((item) => <div className="order-line" key={item.sku}><span><strong>{item.productName}</strong><small>{item.variantName} · SKU {item.sku} · {item.quantity} unidad(es)</small></span><strong>{formatMoney(item.subtotalInCents)}</strong></div>)}</section>
         <aside className="cart-summary"><div><span>Subtotal</span><strong>{formatMoney(order.itemsSubtotalInCents)}</strong></div><div><span>{order.shippingMethodName}</span><strong>{formatMoney(order.shippingAmountInCents)}</strong></div><div className="cart-summary__total"><span>Total</span><strong>{formatMoney(order.totalInCents)}</strong></div>{paymentAvailable ? <form action={paymentAction}><button className="button button--primary" type="submit">{latestPayment && ["CREATED", "PENDING"].includes(latestPayment.status) ? "Continuar pago en Mercado Pago" : "Pagar con Mercado Pago"}</button></form> : null}</aside>
       </div>
+      <section aria-label="Constancia y condiciones de compra" className="order-legal">
+        <p>Pedido recibido el {formatArgentinaDateTime(order.createdAt)}.</p>
+        {order.shippingRequiresAddress ? <p>Entrega: {[
+          [order.shippingStreet, order.shippingStreetNumber, order.shippingFloorApartment].filter(Boolean).join(" "),
+          order.shippingCity, order.shippingProvince, order.shippingPostalCode,
+        ].filter(Boolean).join(" · ")}.</p> : null}
+        <p><strong>Podés revocar una compra a distancia dentro de los 10 días corridos desde la celebración del contrato o la entrega del producto, lo que ocurra último.</strong> Si el último día es inhábil, el plazo se extiende hasta el primer día hábil siguiente.</p>
+        <p><Link className="text-link" href="/arrepentimiento">BOTÓN DE ARREPENTIMIENTO</Link> · <Link className="text-link" href="/terminos-y-condiciones">Términos y condiciones</Link></p>
+        <PrintPageButton />
+      </section>
       <div className="order-navigation">{customer ? <Link className="button button--secondary" href="/mi-cuenta/pedidos">Volver a mis pedidos</Link> : null}<Link className="button button--secondary" href="/productos">Seguir comprando</Link></div>
     </section>;
 }

@@ -1,3 +1,4 @@
+import { formatMeasurePrice } from "@/modules/catalog/presentation/measure-price";
 import { formatMoney } from "@/shared/domain/money";
 import { DeliveryOptions } from "@/modules/shipping/presentation/delivery-options";
 import { CartDrawer } from "./cart-drawer";
@@ -20,6 +21,7 @@ export async function CartIndicator() {
       quantity: item.quantity,
       availableStock: item.availableStock,
       unitPrice: formatMoney(item.unitPriceInCents),
+      measurePrice: formatMeasurePrice(item.measurePrice),
       lineSubtotal: formatMoney(item.lineSubtotalInCents),
       availability: item.availability,
       availabilityMessage: item.availabilityMessage,

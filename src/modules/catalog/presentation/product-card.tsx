@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { CatalogProduct } from "../domain/product";
-import { getLowestProductPrice } from "../domain/product";
+import { getLowestProductOffer } from "../domain/product";
+import { pricePerMeasure, readNetContent } from "../domain/net-content";
+import { formatMeasurePrice, formatNetContent } from "./measure-price";
 import { formatMoney } from "@/shared/domain/money";
 import { ProductImage } from "@/shared/presentation/product-image";
 import { AddToCartButton } from "./add-to-cart-button";
@@ -10,6 +12,10 @@ export function ProductCard({ product, storeName, compact = false, catalogQuery 
   const purchaseVariant = product.variants.find((variant) => variant.isDefault && variant.availableStock > 0)
     ?? product.variants.find((variant) => variant.availableStock > 0);
   const hasOffer = product.variants.some((variant) => variant.promotionalPriceInCents !== null);
+  const offer = getLowestProductOffer(product);
+  const content = readNetContent(offer.variant.attributes);
+  const measurePrice = formatMeasurePrice(pricePerMeasure(offer.priceInCents, content));
+  const measureLabel = [formatNetContent(content), measurePrice].filter(Boolean).join(" · ");
   const productHref = `/producto/${product.slug}${catalogQuery}`;
 
   return (
@@ -30,7 +36,11 @@ export function ProductCard({ product, storeName, compact = false, catalogQuery 
           {product.shortDescription}
         </p> : null}
         <div className="product-card__footer">
-          <div>{!compact ? <small>{product.variants.length > 1 ? "Desde" : "Precio"}</small> : null}<strong>{formatMoney(getLowestProductPrice(product))}</strong></div>
+          <div>
+            {product.variants.length > 1 ? <small>Desde</small> : !compact ? <small>Precio</small> : null}
+            <strong>{formatMoney(offer.priceInCents)}</strong>
+            {measureLabel ? <small className="measure-price">{measureLabel}</small> : null}
+          </div>
           {!compact ? <span className={hasStock ? "stock stock--ok" : "stock stock--out"}>
             {hasStock ? "Disponible" : "Sin stock"}
           </span> : null}

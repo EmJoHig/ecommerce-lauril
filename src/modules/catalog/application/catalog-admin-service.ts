@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ConflictError, NotFoundError, ValidationError } from "@/shared/domain/errors";
 import { parseMoneyInputToCents } from "@/shared/domain/money";
+import { parseNetContent } from "../domain/net-content";
 import { normalizeSku, normalizeSlug } from "../domain/product";
 import type {
   AdminProductListQuery,
@@ -56,6 +57,9 @@ export const productFormSchema = z.object({
     price: requiredMoneyInput(),
     promotionalPrice: optionalMoneyInput(),
     cost: optionalMoneyInput(),
+    netQuantity: z.string().max(32).optional(),
+    netUnit: z.string().max(16).optional(),
+    measurePriceExempt: z.boolean().optional(),
     isDefault: z.boolean(),
     isActive: z.boolean(),
     initialStock: z.number().int().min(0).max(2_000_000_000),
@@ -146,6 +150,9 @@ export class CatalogAdminService {
       priceInCents: variant.price,
       promotionalPriceInCents: variant.promotionalPrice,
       costInCents: variant.cost,
+      netContent: variant.netQuantity === undefined && variant.netUnit === undefined && variant.measurePriceExempt === undefined
+        ? undefined
+        : parseNetContent(variant.netQuantity, variant.netUnit, variant.measurePriceExempt),
       isDefault: variant.isDefault,
       isActive: variant.isActive,
       initialStock: variant.initialStock,

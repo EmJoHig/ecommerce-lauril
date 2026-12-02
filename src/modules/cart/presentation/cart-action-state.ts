@@ -9,6 +9,7 @@ export type CartActionState = Readonly<{
     variantName: string;
     quantity: number;
     unitPrice: string;
+    measurePrice?: string | null;
   }>;
 }>;
 

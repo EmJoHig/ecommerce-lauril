@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useActionState, useMemo, useState } from "react";
+import { measureUnits } from "../domain/net-content";
 import { normalizeSlug } from "../domain/product";
 import { isLocalUploadUrl } from "@/shared/presentation/image-url";
 import { initialCatalogActionState } from "./catalog-action-state";
@@ -17,6 +18,9 @@ export type ProductFormVariant = {
   price: string;
   promotionalPrice: string;
   cost: string;
+  netQuantity?: string;
+  netUnit?: string;
+  measurePriceExempt?: boolean;
   isDefault: boolean;
   isActive: boolean;
   initialStock: number;
@@ -72,6 +76,9 @@ export function ProductForm({
           price: variant.price,
           promotionalPrice: variant.promotionalPrice,
           cost: variant.cost,
+          netQuantity: variant.netQuantity ?? "",
+          netUnit: variant.netUnit ?? "",
+          measurePriceExempt: variant.measurePriceExempt ?? false,
           isDefault: variant.isDefault,
           isActive: variant.isActive,
           initialStock: variant.initialStock,
@@ -196,6 +203,13 @@ export function ProductForm({
                 <label className="form-field">Precio ARS<input inputMode="decimal" onChange={(event) => updateVariant(variant.clientId, { price: event.target.value })} placeholder="4100" required value={variant.price} /></label>
                 <label className="form-field">Precio promocional<input inputMode="decimal" onChange={(event) => updateVariant(variant.clientId, { promotionalPrice: event.target.value })} placeholder="Opcional" value={variant.promotionalPrice} /></label>
                 <label className="form-field">Costo<input inputMode="decimal" onChange={(event) => updateVariant(variant.clientId, { cost: event.target.value })} placeholder="Opcional" value={variant.cost} /></label>
+                <label className="form-field">Contenido neto<input inputMode="decimal" maxLength={19} onChange={(event) => updateVariant(variant.clientId, { netQuantity: event.target.value })} value={variant.netQuantity ?? ""} /></label>
+                <label className="form-field">Unidad de medida<select onChange={(event) => updateVariant(variant.clientId, { netUnit: event.target.value })} value={variant.netUnit ?? ""}>
+                  <option value="">Seleccionar unidad</option>
+                  {Object.entries(measureUnits).map(([unit, label]) => <option key={unit} value={unit}>{label}</option>)}
+                </select></label>
+                <label className="check-field"><input checked={variant.measurePriceExempt ?? false} onChange={(event) => updateVariant(variant.clientId, { measurePriceExempt: event.target.checked })} type="checkbox" /> No corresponde precio por unidad de medida</label>
+                {!variant.measurePriceExempt && !(variant.netQuantity && variant.netUnit) ? <p className="form-help">Contenido neto pendiente. Para concentrados, indicá la cantidad del envase.</p> : null}
                 <label className="form-field">Stock mínimo<input min={0} onChange={(event) => updateVariant(variant.clientId, { minimumStock: Number(event.target.value) })} type="number" value={variant.minimumStock} /></label>
                 {variant.id ? (
                   <div className="stock-readonly"><span>Físico <strong>{variant.stockOnHand}</strong></span><span>Reservado <strong>{variant.stockReserved}</strong></span><Link href="/admin/stock">Ajustar en inventario</Link></div>

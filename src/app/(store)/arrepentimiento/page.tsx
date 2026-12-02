@@ -1,15 +1,16 @@
 import { randomUUID } from "node:crypto";
 import type { Metadata } from "next";
-import { getPublicStoreSettings } from "@/modules/store-settings/infrastructure/store-settings-composition";
+import Link from "next/link";
 import { WithdrawalForm } from "./form";
 
 export const metadata: Metadata = { title: "Botón de arrepentimiento", robots: { index: true, follow: true } };
 
 export default async function WithdrawalPage() {
-  const settings = await getPublicStoreSettings();
-  return <article className="legal-page section"><p className="eyebrow">Derechos del consumidor</p><h1>Botón de arrepentimiento</h1>
-    <p>Podés solicitar la revocación de una compra realizada a distancia sin iniciar sesión. Completá los datos mínimos para identificar tu pedido. Al enviarlos recibirás en esta página un código de registro de inmediato. Guardalo como constancia.</p>
-    <p>Si no conocés el número de pedido, dejá ese campo vacío: igualmente recibirás un código de registro. Si ya no tenés acceso al email que usaste para comprar, ingresá otro email donde podamos contactarte. La solicitud no cancela el pedido ni genera un reembolso automático. Atención al cliente — Lauril te contactará para verificar la compra y coordinar lo que corresponda. También podés escribirnos a <a href={`mailto:${settings.publicEmail}`}>{settings.publicEmail}</a>.</p>
+  return <article className="legal-page section">
+    <h1 className="withdrawal-heading">BOTÓN DE ARREPENTIMIENTO</h1>
+    <p>Podés revocar una compra a distancia sin iniciar sesión ni explicar el motivo. El plazo es de 10 días corridos desde la celebración del contrato o la entrega, lo que ocurra último. Si vence en un día inhábil, se extiende al primer día hábil siguiente.</p>
+    <p>Ingresá un email donde podamos contactarte. Si no conocés el número de pedido, podés dejarlo en blanco. Cuando registremos tu solicitud, verás el código en esta misma página. Atención al Cliente te contactará para verificar la compra y coordinar la devolución cuando corresponda.</p>
+    <p>Consultá <Link href="/cambios-y-devoluciones">cambios y devoluciones</Link> y la <Link href="/politica-de-privacidad">política de privacidad</Link>.</p>
     <WithdrawalForm requestKey={randomUUID()} />
   </article>;
 }

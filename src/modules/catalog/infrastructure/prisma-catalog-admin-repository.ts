@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { ConflictError, NotFoundError, ValidationError } from "@/shared/domain/errors";
+import { readNetContent } from "../domain/net-content";
+import { withNetContent } from "./net-content-attributes";
 import { calculateAvailableStock } from "@/modules/inventory/domain/inventory";
 import type {
   AdminCategory,
@@ -77,6 +79,7 @@ export class PrismaCatalogAdminRepository implements CatalogAdminRepository {
               ),
             0,
           ),
+          pendingNetContent: product.variants.filter((variant) => !readNetContent(variant.attributes)).length,
           updatedAt: product.updatedAt,
         };
       }),
@@ -119,6 +122,7 @@ export class PrismaCatalogAdminRepository implements CatalogAdminRepository {
         priceInCents: variant.priceInCents,
         promotionalPriceInCents: variant.promotionalPriceInCents,
         costInCents: variant.costInCents,
+        netContent: readNetContent(variant.attributes),
         isDefault: variant.isDefault,
         isActive: variant.isActive,
         stockOnHand: variant.inventory?.stockOnHand ?? 0,
@@ -160,6 +164,7 @@ export class PrismaCatalogAdminRepository implements CatalogAdminRepository {
             const savedVariant = await transaction.productVariant.create({
               data: {
                 productId: product.id,
+                attributes: withNetContent(undefined, variant.netContent),
                 sku: variant.sku,
                 name: variant.name,
                 priceInCents: variant.priceInCents,
@@ -258,11 +263,15 @@ export class PrismaCatalogAdminRepository implements CatalogAdminRepository {
               data: { sku: `TMP-${randomUUID().toUpperCase()}` },
             });
           }
+          const attributesById = new Map(current.variants.map(({ id, attributes }) => [id, attributes]));
           for (const [sortOrder, variant] of command.variants.entries()) {
             if (variant.id) {
               await transaction.productVariant.update({
                 where: { id: variant.id },
                 data: {
+                  ...(variant.netContent !== undefined
+                    ? { attributes: withNetContent(attributesById.get(variant.id), variant.netContent) }
+                    : {}),
                   sku: variant.sku,
                   name: variant.name,
                   priceInCents: variant.priceInCents,
@@ -278,6 +287,7 @@ export class PrismaCatalogAdminRepository implements CatalogAdminRepository {
               const savedVariant = await transaction.productVariant.create({
                 data: {
                   productId: command.id,
+                  attributes: withNetContent(undefined, variant.netContent),
                   sku: variant.sku,
                   name: variant.name,
                   priceInCents: variant.priceInCents,

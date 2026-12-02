@@ -1,15 +1,30 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getPublicStoreSettings } from "@/modules/store-settings/infrastructure/store-settings-composition";
+import { PrintPageButton } from "../legal-information";
 
 export const metadata: Metadata = { title: "Cambios y devoluciones" };
 
-export default async function ReturnsPage() {
-  const settings = await getPublicStoreSettings();
-  return <article className="legal-page section"><p className="eyebrow">Ayuda con tu compra</p><h1>Cambios y devoluciones</h1>
-    <section><h2>Arrepentimiento de compra</h2><p>Si compraste a distancia, podés solicitar la revocación dentro de los 10 días corridos desde la entrega del producto o la celebración del contrato, lo que ocurra último, según la Ley 24.240. Usá el <Link href="/arrepentimiento">Botón de arrepentimiento</Link> sin necesidad de iniciar sesión. Te daremos un código de solicitud y nos comunicaremos para coordinar los pasos siguientes. Los gastos de devolución por este derecho están a cargo del vendedor, conforme a la ley.</p></section>
-    <section><h2>Cambios voluntarios de fragancia</h2><p>Lauril permite solicitar cambios voluntarios de fragancia durante 15 días corridos desde la recepción del producto, siempre que esté sin usar y en condiciones originales. Podés elegir otra fragancia; si hay diferencia de precio, se informa y acuerda antes del cambio. La gestión presencial en Tecnoclean — Punto de retiro Lauril no tiene costo adicional. Si solicitás traslados solo para un cambio voluntario, se acuerdan previamente. Escribinos a <a href={`mailto:${settings.publicEmail}`}>{settings.publicEmail}</a> para coordinar.</p></section>
-    <section><h2>Problemas con el producto y garantías</h2><p>Si recibiste un producto distinto, dañado o tenés otra consulta, escribí a <a href={`mailto:${settings.publicEmail}`}>{settings.publicEmail}</a> con tu número de pedido y una descripción del problema. Las condiciones de cambios voluntarios no limitan garantías, derechos por productos defectuosos ni el derecho de arrepentimiento.</p></section>
-    <section><h2>Reembolsos</h2><p>Una solicitud recibida no ejecuta un reembolso automático. Primero se verifica la compra y se coordina la devolución cuando corresponde. Los pagos hechos con Mercado Pago se reembolsan mediante el procedimiento seguro del proveedor. La confirmación se comunica por los canales de atención.</p></section>
-  </article>;
+export default function ReturnsPage() {
+  return (
+    <article className="legal-page section">
+      <h1>Cambios y devoluciones</h1>
+      <PrintPageButton />
+      <section>
+        <h2>Arrepentimiento en compras a distancia</h2>
+        <p>Podés revocar tu compra dentro de los 10 días corridos desde que se celebra el contrato o recibís el producto, lo que suceda último. Si el vencimiento cae en un día inhábil, pasa al primer día hábil siguiente. El plazo no extingue el derecho si no se informó debidamente.</p>
+        <p>Usá el <Link href="/arrepentimiento">BOTÓN DE ARREPENTIMIENTO</Link>. Podés enviar la solicitud sin iniciar sesión, sin explicar el motivo y sin conocer el número de pedido. El sitio te entrega el código en el momento. También podés comunicar tu decisión por escrito u otro medio permitido por la ley.</p>
+        <p>La revocación es gratuita. Poné el producto a disposición para que coordinemos la devolución a cargo del vendedor y la restitución de lo pagado, conforme a la normativa aplicable. Las excepciones se rigen por la normativa vigente.</p>
+      </section>
+      <section>
+        <h2>Productos defectuosos, dañados o distintos de lo ofrecido</h2>
+        <p>Contactá a <Link href="/informacion-comercial#atencion">Atención al Cliente</Link> para que podamos identificar la compra y gestionar tu reclamo. Si se incumple lo ofrecido, podés ejercer las opciones previstas por la Ley 24.240, entre ellas exigir el cumplimiento, aceptar un producto equivalente o resolver el contrato con devolución de lo pagado, según corresponda.</p>
+        <p>Para bienes muebles no consumibles, la garantía legal es de seis meses desde la entrega para productos nuevos y tres meses para productos usados. Cubre defectos que afecten el funcionamiento o la correspondencia entre lo ofrecido y lo entregado. Cuando se necesite un traslado para hacer efectiva la garantía, sus gastos corresponden al responsable de la garantía.</p>
+      </section>
+      <section>
+        <h2>Cambios y restitución del pago</h2>
+        <p>Podés solicitar un cambio voluntario de fragancia dentro de los 15 días corridos desde la recepción, si el producto está sin usar y en sus condiciones originales. Coordiná con Atención al Cliente. Si hay una diferencia de precio o pedís un traslado para el cambio voluntario, se acuerda previamente. La gestión presencial del cambio no tiene cargo. Estas condiciones se aplican al cambio voluntario y dejan vigentes las garantías legales y el derecho de arrepentimiento.</p>
+        <p>Si corresponde devolver un pago, el equipo verifica la operación, coordina la devolución y gestiona la restitución por el circuito del medio de pago. El código de arrepentimiento acredita la recepción de la solicitud.</p>
+      </section>
+    </article>
+  );
 }

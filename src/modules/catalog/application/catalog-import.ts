@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ConflictError, ValidationError } from "@/shared/domain/errors";
 import { parseMoneyInputToCents } from "@/shared/domain/money";
+import { parseNetContent, type NetContent } from "../domain/net-content";
 import { normalizeSku, normalizeSlug } from "../domain/product";
 
 export const COMMERCIAL_CATEGORIES = [
@@ -26,6 +27,9 @@ export type CatalogImportSource = Readonly<{
     stock: string;
     showInStore: string;
     description: string;
+    netQuantity?: string;
+    netUnit?: string;
+    measurePriceExempt?: string;
   }>>;
   workbookErrors: ReadonlyArray<string>;
 }>;
@@ -44,6 +48,7 @@ export type CatalogImportRow = Readonly<{
   stock: number;
   showInStore: boolean;
   description: string | null;
+  netContent?: NetContent | null | undefined;
 }>;
 
 export type CatalogImportError = Readonly<{ row: number; reason: string }>;
@@ -140,6 +145,18 @@ export function validateCatalogImport(source: CatalogImportSource): CatalogImpor
       }
     }
 
+    let netContent: NetContent | null | undefined;
+    const exemptionInput = sourceRow.measurePriceExempt?.trim();
+    if (sourceRow.netQuantity?.trim() || sourceRow.netUnit?.trim() || exemptionInput) {
+      try {
+        const exempt = exemptionInput ? parseShowInStore(exemptionInput) : false;
+        if (exempt === null) throw new ValidationError('Precio por unidad no aplica debe ser "Sí" o "No".');
+        netContent = parseNetContent(sourceRow.netQuantity, sourceRow.netUnit, exempt);
+      } catch (error) {
+        rowErrors.push(errorMessage(error, "Contenido neto inválido."));
+      }
+    }
+
     const stock = parseStock(sourceRow.stock);
     if (stock === null) rowErrors.push("Stock debe ser un entero mayor o igual a 0.");
     const showInStore = parseShowInStore(sourceRow.showInStore);
@@ -164,6 +181,7 @@ export function validateCatalogImport(source: CatalogImportSource): CatalogImpor
       stock,
       showInStore,
       description: sourceRow.description.trim() || null,
+      ...(netContent !== undefined ? { netContent } : {}),
     });
   }
 

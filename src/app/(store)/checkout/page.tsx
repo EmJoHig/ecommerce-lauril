@@ -6,6 +6,7 @@ import { createCheckoutKey } from "@/modules/orders/domain/checkout-key";
 import { getCheckoutService } from "@/modules/orders/infrastructure/order-composition";
 import { CheckoutForm } from "@/modules/orders/presentation/checkout-form";
 import { DomainError } from "@/shared/domain/errors";
+import { formatMeasurePrice } from "@/modules/catalog/presentation/measure-price";
 import { formatMoney } from "@/shared/domain/money";
 
 export const dynamic = "force-dynamic";
@@ -28,12 +29,24 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
       {typeof carrito === "string" && carrito.startsWith("ajustado-") ? <div className="cart-warning">Fusionamos el carrito y ajustamos artículos según disponibilidad actual.</div> : null}
       <div className="cart-heading"><p className="eyebrow">Compra segura</p><h1>Checkout</h1><p>Confirmá tus datos y el método de entrega.</p></div>
       <CheckoutForm
-        addresses={preparation.addresses.map((address) => ({ id: address.id, label: address.label, summary: `${address.street} ${address.streetNumber}, ${address.city}`, isDefault: address.isDefault }))}
+        addresses={preparation.addresses.map((address) => ({ id: address.id, label: address.label, summary: [
+          [address.street, address.streetNumber, address.floorApartment].filter(Boolean).join(" "),
+          address.city, address.province, address.postalCode, address.references,
+          `${address.recipientFirstName} ${address.recipientLastName}`, address.phone,
+        ].filter(Boolean).join(" · "), isDefault: address.isDefault }))}
         authenticatedBuyer={preparation.buyer}
         checkoutKey={createCheckoutKey()}
-        items={preparation.items.map((item) => ({ sku: item.sku, productName: item.productName, variantName: item.variantName, quantity: item.quantity, unitPrice: formatMoney(item.unitPriceInCents), subtotal: formatMoney(item.subtotalInCents) }))}
+        items={preparation.items.map((item) => ({
+          sku: item.sku, productName: item.productName, variantName: item.variantName, quantity: item.quantity,
+          unitPrice: formatMoney(item.unitPriceInCents), subtotal: formatMoney(item.subtotalInCents),
+          measurePrice: formatMeasurePrice(item.measurePrice),
+        }))}
         itemsSubtotal={formatMoney(preparation.itemsSubtotalInCents)}
-        quotes={preparation.shippingQuotes.map((quote) => ({ methodId: quote.methodId, name: quote.name, description: quote.description, type: quote.type, requiresAddress: quote.requiresAddress, amount: formatMoney(quote.amountInCents), total: formatMoney(quote.totalInCents) }))}
+        quotes={preparation.shippingQuotes.map((quote) => ({
+          methodId: quote.methodId, name: quote.name, description: quote.description,
+          type: quote.type, requiresAddress: quote.requiresAddress, amount: formatMoney(quote.amountInCents),
+          total: formatMoney(quote.totalInCents), reviewKey: quote.reviewKey,
+        }))}
       />
     </section>;
 }

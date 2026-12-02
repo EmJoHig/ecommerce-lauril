@@ -104,11 +104,18 @@ describe("fronteras de checkout autenticado", () => {
     expect(mocks.deleteGuestCookie.mock.invocationCallOrder[0]!).toBeLessThan(mocks.redirect.mock.invocationCallOrder[0]!);
     expect(mocks.redirect).toHaveBeenCalledWith("/checkout?carrito=fusionado");
     const form = new FormData();
+    const reviewKey = "B".repeat(43);
     form.set("checkoutKey", "A".repeat(43));
+    form.set("acceptTerms", "yes");
+    form.set("reviewKey", reviewKey);
     form.set("shippingMethodId", "10000000-0000-4000-8000-000000000007");
     form.set("customerId", "identidad-manipulada");
     await expect(confirmCheckoutAction(initialCheckoutActionState, form)).rejects.toThrow("NEXT_REDIRECT");
-    expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({ owner: { kind: "customer", customerId: customer.id } }));
+    expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({
+      owner: { kind: "customer", customerId: customer.id },
+      reviewKey,
+    }));
+    expect(mocks.redirect).toHaveBeenLastCalledWith("/pedido/10001");
   });
 
   it("una fusión fallida conserva la cookie y el aviso actual sin saltar a checkout", async () => {

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { pricePerMeasure, type MeasurePrice } from "@/modules/catalog/domain/net-content";
 import { assertCartLineCanBeSet, currentCartUnitPrice } from "@/modules/cart/domain/cart";
 import type { CustomerAddressInput } from "@/modules/customers/domain/customer";
 import { calculateReservation, calculateReservationRelease } from "@/modules/inventory/domain/inventory";
@@ -6,14 +7,14 @@ import { assertLaurilShippingAddress, isLaurilShippingMethod, quoteShippingMetho
 import type { ShippingProvider } from "@/modules/shipping/application/shipping-provider";
 import { ConflictError, NotFoundError, UnauthorizedError, ValidationError } from "@/shared/domain/errors";
 import { assertOrderTransition, calculateOrderLine, calculateOrderTotals, normalizeBuyerSnapshot, normalizeOrderAddress, validateId } from "../domain/order";
-import { hashCheckoutKey } from "../domain/checkout-key";
+import { CheckoutReviewChangedError, hashCheckoutKey, hashCheckoutReview } from "../domain/checkout-key";
 import type { CheckoutAddressRecord, CheckoutCartRecord, CheckoutOwner, OrderItemView, OrderRepository, OrderView } from "./order-repository";
 
 export type CheckoutPreparation = Readonly<{
   buyer: Readonly<{ firstName: string; lastName: string; email: string; phone: string }>;
   addresses: ReadonlyArray<CheckoutAddressRecord>;
-  items: ReadonlyArray<OrderItemView>;
-  shippingQuotes: ReadonlyArray<ShippingQuote & Readonly<{ totalInCents: bigint }>>;
+  items: ReadonlyArray<OrderItemView & { measurePrice: MeasurePrice | null }>;
+  shippingQuotes: ReadonlyArray<ShippingQuote & Readonly<{ totalInCents: bigint; reviewKey: string }>>;
   itemsSubtotalInCents: bigint;
 }>;
 
@@ -21,6 +22,7 @@ export type ConfirmCheckoutInput = Readonly<{
   owner: CheckoutOwner;
   checkoutKey: string;
   shippingMethodId: string;
+  reviewKey?: string;
   savedAddressId?: string | null;
   newAddress?: CustomerAddressInput | null;
 }>;
@@ -48,9 +50,13 @@ export class CheckoutService {
     return {
       buyer: normalizeBuyerSnapshot(customer),
       addresses: await this.repository.listCustomerAddresses(customer.id),
-      items: items.map(toOrderItemView),
+      items: items.map((item) => ({
+        ...toOrderItemView(item),
+        measurePrice: pricePerMeasure(item.unitPriceInCents, item.netContent),
+      })),
       shippingQuotes: shippingQuotes.map((quote) => ({
         ...quote,
+        reviewKey: checkoutReviewKey(items, quote),
         totalInCents: calculateOrderTotals({
           lineSubtotalsInCents: items.map(({ subtotalInCents }) => subtotalInCents),
           shippingAmountInCents: quote.amountInCents,
@@ -90,6 +96,9 @@ export class CheckoutService {
           }).itemsSubtotalInCents;
           const method = await transaction.findShippingMethod(shippingMethodId);
           const quote = method && isLaurilShippingMethod(method) ? quoteShippingMethod(method, itemsSubtotalInCents) : null;
+          if (input.reviewKey && (!quote || input.reviewKey !== checkoutReviewKey(items, quote))) {
+            throw new CheckoutReviewChangedError("Cambió el carrito o la entrega. Revisá el resumen actualizado antes de confirmar.");
+          }
           if (!quote) throw new ValidationError("El método de entrega ya no está disponible.");
           const address = quote.requiresAddress
             ? await resolveAddress(transaction, owner, input)
@@ -230,8 +239,18 @@ function checkoutItems(cart: CheckoutCartRecord) {
       quantity,
       subtotalInCents: calculateOrderLine(unitPriceInCents, quantity),
       inventory: variant.inventory,
+      netContent: variant.netContent,
     };
   });
+}
+
+function checkoutReviewKey(items: ReadonlyArray<OrderItemView>, quote: ShippingQuote): string {
+  const lines = items.map((item) => JSON.stringify([
+    item.sku, item.productName, item.variantName, item.quantity, item.unitPriceInCents.toString(),
+  ])).sort();
+  return hashCheckoutReview([
+    lines, quote.methodId, quote.name, quote.description, quote.requiresAddress, quote.amountInCents.toString(),
+  ]);
 }
 
 function toOrderItemView(item: ReturnType<typeof checkoutItems>[number]) {

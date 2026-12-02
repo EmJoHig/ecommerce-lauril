@@ -21,6 +21,7 @@ export type CartDrawerView = Readonly<{
     quantity: number;
     availableStock: number;
     unitPrice: string;
+    measurePrice?: string | null;
     lineSubtotal: string;
     availability: string;
     availabilityMessage: string | null;
@@ -146,7 +147,7 @@ export function CartDrawer({ cart, deliveryOptions }: { cart: CartDrawerView; de
                           <div><h3><Link href={`/producto/${item.productSlug}`} onClick={() => setOpen(false)}>{item.productName}</Link></h3><p>{item.variantName}</p></div>
                           <RemoveCartItemButton iconOnly variantId={item.variantId} />
                         </div>
-                        <div className="drawer-item__price"><span>{item.unitPrice}</span><strong>{item.lineSubtotal}</strong></div>
+                        <div className="drawer-item__price"><span>{item.unitPrice}{item.measurePrice ? <small className="measure-price">{item.measurePrice}</small> : null}</span><strong>{item.lineSubtotal}</strong></div>
                         <CartQuantityControl compact currentQuantity={item.quantity} key={`${item.variantId}-${item.quantity}`} maximum={item.availableStock} variantId={item.variantId} />
                         {item.availabilityMessage ? <p className="cart-notice cart-notice--error" role="alert">{item.availabilityMessage}</p> : null}
                       </div>

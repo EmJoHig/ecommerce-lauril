@@ -3,6 +3,7 @@ import "server-only";
 import ExcelJS from "exceljs";
 import JSZip from "jszip";
 import type { CatalogImportSource } from "../application/catalog-import";
+import { measureUnits } from "../domain/net-content";
 import { COMMERCIAL_CATEGORIES } from "../application/catalog-import";
 
 const MAX_ROWS = 5_000;
@@ -18,6 +19,9 @@ const fields = {
   stock: ["stock"],
   showInStore: ["mostrar en tienda"],
   description: ["descripcion"],
+  netQuantity: ["contenido neto", "cantidad neta"],
+  netUnit: ["unidad de medida"],
+  measurePriceExempt: ["precio por unidad no aplica"],
 } as const;
 
 export async function parseCatalogImportWorkbook(bytes: Uint8Array): Promise<CatalogImportSource> {
@@ -58,7 +62,6 @@ export async function parseCatalogImportWorkbook(bytes: Uint8Array): Promise<Cat
   for (let rowNumber = 2; rowNumber <= lastRow; rowNumber += 1) {
     const row = worksheet.getRow(rowNumber);
     const values = {
-      rowNumber,
       name: cellText(row, headers, fields.name),
       sku: cellText(row, headers, fields.sku),
       category: cellText(row, headers, fields.category),
@@ -68,8 +71,11 @@ export async function parseCatalogImportWorkbook(bytes: Uint8Array): Promise<Cat
       stock: cellText(row, headers, fields.stock),
       showInStore: cellText(row, headers, fields.showInStore),
       description: cellText(row, headers, fields.description),
+      netQuantity: cellText(row, headers, fields.netQuantity),
+      netUnit: cellText(row, headers, fields.netUnit),
+      measurePriceExempt: cellText(row, headers, fields.measurePriceExempt),
     };
-    if ([values.name, values.sku, values.category, values.fragrance, values.price, values.promotionalPrice, values.stock, values.showInStore, values.description].some((value) => value.trim())) rows.push(values);
+    if (Object.values(values).some((value) => value.trim())) rows.push({ rowNumber, ...values });
   }
 
   if (rows.length === 0) workbookErrors.push("El archivo no contiene productos.");
@@ -119,6 +125,9 @@ export async function createCatalogImportTemplate(): Promise<Uint8Array> {
     "Stock",
     "Mostrar en tienda",
     "Descripción",
+    "Contenido neto",
+    "Unidad de medida",
+    "Precio por unidad no aplica",
   ];
   worksheet.addRow(headers);
   worksheet.addRows([
@@ -130,13 +139,14 @@ export async function createCatalogImportTemplate(): Promise<Uint8Array> {
   worksheet.columns = [
     { width: 34 }, { width: 18 }, { width: 39 }, { width: 20 }, { width: 14 },
     { width: 16 }, { width: 11 }, { width: 20 }, { width: 38 },
+    { width: 21 }, { width: 21 }, { width: 30 },
   ];
   const header = worksheet.getRow(1);
   header.height = 24;
   header.font = { bold: true, color: { argb: "FFFFFFFF" } };
   header.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF171717" } };
   header.alignment = { vertical: "middle", horizontal: "center" };
-  worksheet.autoFilter = { from: "A1", to: "I4" };
+  worksheet.autoFilter = { from: "A1", to: "L4" };
   worksheet.getColumn(5).numFmt = "#,##0.00";
   worksheet.getColumn(6).numFmt = "#,##0.00";
   worksheet.getColumn(7).numFmt = "0";
@@ -150,6 +160,14 @@ export async function createCatalogImportTemplate(): Promise<Uint8Array> {
       showErrorMessage: true,
       errorTitle: "Categoría inválida",
       error: "Elegí una de las tres categorías permitidas.",
+    };
+    worksheet.getCell(`K${row}`).dataValidation = {
+      type: "list", allowBlank: true, formulae: [`"${Object.keys(measureUnits).join(",")}"`],
+      showErrorMessage: true, error: "Elegí la unidad de medida del contenido neto.",
+    };
+    worksheet.getCell(`L${row}`).dataValidation = {
+      type: "list", allowBlank: true, formulae: ['"Sí,No"'],
+      showErrorMessage: true, error: 'Elegí "Sí" o "No".',
     };
     worksheet.getCell(`H${row}`).dataValidation = {
       type: "list",
@@ -191,6 +209,8 @@ function displayHeader(field: keyof typeof fields): string {
     name: "Nombre", sku: "SKU", category: "Categoría", fragrance: "Fragancia",
     price: "Precio", promotionalPrice: "Precio oferta", stock: "Stock",
     showInStore: "Mostrar en tienda", description: "Descripción",
+    netQuantity: "Contenido neto", netUnit: "Unidad de medida",
+    measurePriceExempt: "Precio por unidad no aplica",
   };
   return names[field];
 }

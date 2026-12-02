@@ -1935,3 +1935,77 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-title) !important; }
 @media (prefers-reduced-motion: reduce) {
   .store-shell .store-nav .contact-trigger:hover, .whatsapp-float:hover { transform: none; }
 }
+
+.store-shell .announcement__withdrawal {
+  border: 1px solid currentColor;
+  border-radius: .35rem;
+  display: inline-flex;
+  font-size: .75rem;
+  justify-content: center;
+  min-height: 32px;
+  padding: .42rem .75rem;
+}
+
+.store-shell .legal-page h1, .withdrawal-receipt strong {
+  overflow-wrap: anywhere;
+}
+
+.store-shell .legal-page .withdrawal-heading { font-size: clamp(1.6rem, 5.5vw, 3.4rem); }
+
+.checkout-legal {
+  margin-block: 1rem;
+  text-align: left;
+}
+
+.checkout-legal a, .legal-contact-form .contact-trigger {
+  text-decoration: underline;
+  text-underline-offset: .15em;
+}
+
+.legal-contact-form .contact-trigger {
+  background: transparent;
+  border: 0;
+  color: var(--brand-red);
+  font: inherit;
+  padding: 0;
+}
+
+.checkout-legal label {
+  align-items: start;
+  display: flex;
+  gap: .55rem;
+}
+
+.checkout-legal input { flex: none; margin-top: .25rem; }
+
+.order-legal { margin-block: 1.5rem; }
+
+@media print {
+  .store-shell:has(.legal-page, .order-page) > :not(main), .print-page-button, .legal-contact-form,
+  .order-navigation, .order-page form { display: none !important; }
+
+  .store-shell .legal-page, .store-shell .order-page {
+    color: #000;
+    margin: 0;
+    max-width: none;
+    padding: 0;
+  }
+
+  .store-shell .legal-page h1, .store-shell .legal-page .withdrawal-heading { font-size: 24pt; }
+  .store-shell .legal-page h2 { break-after: avoid; }
+  .store-shell .legal-page a { color: #000; }
+}
+
+.store-shell .measure-price {
+  display: block;
+  font-size: .72rem;
+  font-weight: 400;
+  line-height: 1.35;
+  text-transform: none;
+}
+
+.store-shell .product-card__footer .measure-price {
+  font-size: .72rem;
+  margin-top: .2rem;
+  text-transform: none;
+}

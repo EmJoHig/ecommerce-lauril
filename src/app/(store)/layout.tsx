@@ -7,6 +7,7 @@ import { HeaderSearch } from "@/modules/catalog/presentation/header-search";
 import { getCurrentCustomer } from "@/modules/customers/presentation/customer-session";
 import { logoutCustomerAction } from "@/modules/customers/presentation/customer-actions";
 import { getPublicStoreSettings } from "@/modules/store-settings/infrastructure/store-settings-composition";
+import { consumerComplaintUrl } from "@/modules/store-settings/infrastructure/commercial-identity";
 import { ContactModal } from "./contact-modal";
 import { NavigationLoading } from "./navigation-loading";
 
@@ -21,7 +22,7 @@ export default async function StoreLayout({ children }: Readonly<{ children: Rea
       <Suspense fallback={null}><NavigationLoading /></Suspense>
       <div className="announcement">
         <span><TruckIcon /> Consultá las opciones de entrega</span>
-        <Link className="announcement__withdrawal" href="/arrepentimiento">Botón de arrepentimiento</Link>
+        <Link className="announcement__withdrawal" href="/arrepentimiento">BOTÓN DE ARREPENTIMIENTO</Link>
         {/* <span><HeartIcon /> Productos que acompañan</span> */}
         {/* <span><CardIcon /> Múltiples medios de pago</span> */}
       </div>
@@ -64,13 +65,14 @@ export default async function StoreLayout({ children }: Readonly<{ children: Rea
           <Link href="/cambios-y-devoluciones">Cambios y devoluciones</Link>
           <Link href="/terminos-y-condiciones">Términos y condiciones</Link>
           <Link href="/politica-de-privacidad">Política de privacidad</Link>
-          <Link className="withdrawal-link" href="/arrepentimiento">Botón de arrepentimiento</Link>
-          {settings.businessAddress ? <span>{settings.businessAddress}</span> : null}
+          <Link className="withdrawal-link" href="/arrepentimiento">BOTÓN DE ARREPENTIMIENTO</Link>
+          <Link href="/informacion-comercial#atencion">Atención al cliente</Link>
+          <a href={consumerComplaintUrl}>Ventanilla Federal Única de Reclamos de Defensa del Consumidor</a>
           <a href={`mailto:${settings.publicEmail}`}>{settings.publicEmail}</a>
           {settings.phone ? <a href={`tel:${settings.phone}`}>{settings.phone}</a> : null}
           {settings.whatsapp ? <a href={`https://wa.me/${settings.whatsapp.replace(/\D/g, "")}`}>WhatsApp</a> : null}
           {settings.facebookUrl ? <a href={settings.facebookUrl} rel="noreferrer" target="_blank">Facebook</a> : null}
-          {settings.fiscalDataUrl && settings.fiscalDataLogoUrl ? <a href={settings.fiscalDataUrl} rel="noreferrer" target="_blank"><Image alt="Formulario 960/D — Data Fiscal del titular de Lauril" height={60} src={settings.fiscalDataLogoUrl} unoptimized width={60} /></a> : null}
+
         </div>
         {settings.instagramUrl ? <a aria-label={`${settings.storeName} en Instagram`} className="footer-instagram" href={settings.instagramUrl} rel="noreferrer" target="_blank"><InstagramIcon /><span>Instagram</span></a> : null}
       </footer>

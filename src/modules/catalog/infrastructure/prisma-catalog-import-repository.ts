@@ -7,6 +7,7 @@ import type {
   CatalogImportRow,
 } from "../application/catalog-import";
 import { COMMERCIAL_CATEGORIES } from "../application/catalog-import";
+import { withNetContent } from "./net-content-attributes";
 import { normalizeSlug } from "../domain/product";
 
 type Transaction = Parameters<Parameters<PrismaClient["$transaction"]>[0]>[0];
@@ -64,7 +65,7 @@ export class PrismaCatalogImportRepository implements CatalogImportRepository {
             });
             await transaction.productVariant.update({
               where: { id: currentVariant.id },
-              data: variantData(row),
+              data: variantData(row, currentVariant.attributes),
             });
             await setImportedStock(transaction, {
               inventoryId: currentVariant.inventory?.id,
@@ -157,10 +158,10 @@ async function createImportedProduct(transaction: Transaction, row: CatalogImpor
   });
 }
 
-function variantData(row: CatalogImportRow) {
+function variantData(row: CatalogImportRow, attributes?: Prisma.JsonValue) {
   return {
     name: "Única",
-    attributes: { fragancia: row.fragrance, fraganciaKey: row.fragranceKey },
+    attributes: { ...withNetContent(attributes, row.netContent), fragancia: row.fragrance, fraganciaKey: row.fragranceKey },
     fragranceKey: row.fragranceKey,
     priceInCents: row.priceInCents,
     promotionalPriceInCents: row.promotionalPriceInCents,

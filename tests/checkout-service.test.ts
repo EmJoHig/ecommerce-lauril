@@ -103,6 +103,25 @@ describe("checkout", () => {
     await expect(third.checkout.confirm(customerInput(), now)).rejects.toThrow(ValidationError);
   });
 
+  it("exige volver a revisar los importes si cambia el carrito o el costo de entrega", async () => {
+    const { checkout, repository } = service();
+    const input = customerInput();
+    const reviewed = await checkout.prepare(input.owner, now);
+    const reviewKey = reviewed.shippingQuotes[0]!.reviewKey;
+    const originalCart = repository.cart;
+    repository.cart = withVariant(originalCart, { priceInCents: 500001n });
+    await expect(checkout.confirm({ ...input, reviewKey }, now)).rejects.toThrow("Revisá el resumen actualizado");
+
+    repository.cart = originalCart;
+    repository.method = { ...repository.method, costInCents: 300000n };
+    await expect(checkout.confirm({ ...input, reviewKey }, now)).rejects.toThrow("Revisá el resumen actualizado");
+    expect(repository.reserved).toBe(1);
+    expect(repository.saved).toBeNull();
+
+    repository.method = shipping();
+    expect((await checkout.confirm({ ...input, reviewKey }, now)).order.totalInCents).toBe(1070000n);
+  });
+
   it("recalcula un precio modificado antes del snapshot", async () => {
     const { checkout, repository } = service();
     repository.cart = withVariant(repository.cart, { priceInCents: 500001n });
