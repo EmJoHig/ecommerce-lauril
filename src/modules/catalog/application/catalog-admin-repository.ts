@@ -1,3 +1,5 @@
+import type { NetContent } from "../domain/net-content";
+
 export type ProductStatusInput = "DRAFT" | "ACTIVE" | "INACTIVE";
 export type ProductSort = "updated-desc" | "updated-asc" | "name-asc" | "name-desc";
 
@@ -21,6 +23,7 @@ export type AdminProductListItem = Readonly<{
   categoryNames: string[];
   priceInCents: bigint;
   availableStock: number;
+  pendingNetContent: number;
   updatedAt: Date;
 }>;
 
@@ -39,6 +42,7 @@ export type ProductVariantCommand = Readonly<{
   priceInCents: bigint;
   promotionalPriceInCents: bigint | null;
   costInCents: bigint | null;
+  netContent?: NetContent | null | undefined;
   isDefault: boolean;
   isActive: boolean;
   initialStock: number;
@@ -86,6 +90,7 @@ export type AdminProductEditor = Readonly<{
     priceInCents: bigint;
     promotionalPriceInCents: bigint | null;
     costInCents: bigint | null;
+    netContent: NetContent | null;
     isDefault: boolean;
     isActive: boolean;
     stockOnHand: number;

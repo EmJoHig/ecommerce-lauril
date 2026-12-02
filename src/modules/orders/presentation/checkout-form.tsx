@@ -36,7 +36,7 @@ export function CheckoutForm({
   authenticatedBuyer: { firstName: string; lastName: string; email: string; phone: string };
   addresses: Address[];
   quotes: Quote[];
-  items: Array<{ sku: string; productName: string; variantName: string; quantity: number; unitPrice: string; subtotal: string }>;
+  items: Array<{ sku: string; productName: string; variantName: string; quantity: number; unitPrice: string; subtotal: string; measurePrice?: string | null }>;
   itemsSubtotal: string;
 }>) {
   const [state, action] = useActionState(confirmCheckoutAction, initialCheckoutActionState);
@@ -107,7 +107,7 @@ export function CheckoutForm({
       <aside className="cart-summary checkout-summary">
         <p className="eyebrow">{quote?.requiresAddress ? "4" : "3"} · Resumen</p>
         {items.map((item) => <div className="checkout-summary__item" key={item.sku}>
-          <span><strong>{item.productName}</strong><small>{item.variantName} · {item.quantity} × <span className="money-amount">{item.unitPrice}</span></small></span><strong>{item.subtotal}</strong>
+          <span><strong>{item.productName}</strong><small>{item.variantName} · {item.quantity} × <span className="money-amount">{item.unitPrice}</span></small>{item.measurePrice ? <small className="measure-price">{item.measurePrice}</small> : null}</span><strong>{item.subtotal}</strong>
         </div>)}
         <div><span>Subtotal</span><strong>{itemsSubtotal}</strong></div>
         <div><span>Entrega</span><strong>{quote?.amount ?? "—"}</strong></div>

@@ -27,6 +27,19 @@ const product: CatalogProduct = {
   ],
 };
 
+it("acompaña el precio Desde con la medida de la variante promocionada que lo determina", () => {
+  const [first, second] = product.variants;
+  const variants = [
+    { ...first!, attributes: { contenidoNetoCantidad: "250", contenidoNetoUnidad: "ml" } },
+    { ...second!, promotionalPriceInCents: 320000n, currentPriceInCents: 320000n,
+      attributes: { contenidoNetoCantidad: "500", contenidoNetoUnidad: "ml" } },
+  ];
+  const html = renderToStaticMarkup(createElement(ProductCard, { product: { ...product, variants }, storeName: "Lauril" }));
+  expect(html).toContain("<small>Desde</small><strong>$ 3.200,00</strong>");
+  expect(html).toContain('<small class="measure-price">500 ml · $ 6.400,00 por l</small>');
+  expect(html).not.toContain("$ 15.200,00 por l");
+});
+
 describe("catálogo público B2", () => {
   it("envía productos con variantes a la elección explícita", () => {
     const html = renderToStaticMarkup(createElement(ProductCard, { product, storeName: "Lauril" }));

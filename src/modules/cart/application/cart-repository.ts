@@ -1,3 +1,5 @@
+import type { NetContent } from "@/modules/catalog/domain/net-content";
+
 export type CartStatusValue = "ACTIVE" | "CONVERTED" | "ABANDONED";
 
 export type CartIdentity = Readonly<{
@@ -16,6 +18,7 @@ export type CartVariantRecord = Readonly<{
   isActive: boolean;
   priceInCents: bigint;
   promotionalPriceInCents: bigint | null;
+  netContent?: NetContent | null;
   product: Readonly<{
     id: string;
     name: string;

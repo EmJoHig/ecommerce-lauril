@@ -6,6 +6,7 @@ import { createCheckoutKey } from "@/modules/orders/domain/checkout-key";
 import { getCheckoutService } from "@/modules/orders/infrastructure/order-composition";
 import { CheckoutForm } from "@/modules/orders/presentation/checkout-form";
 import { DomainError } from "@/shared/domain/errors";
+import { formatMeasurePrice } from "@/modules/catalog/presentation/measure-price";
 import { formatMoney } from "@/shared/domain/money";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +36,11 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
         ].filter(Boolean).join(" · "), isDefault: address.isDefault }))}
         authenticatedBuyer={preparation.buyer}
         checkoutKey={createCheckoutKey()}
-        items={preparation.items.map((item) => ({ sku: item.sku, productName: item.productName, variantName: item.variantName, quantity: item.quantity, unitPrice: formatMoney(item.unitPriceInCents), subtotal: formatMoney(item.subtotalInCents) }))}
+        items={preparation.items.map((item) => ({
+          sku: item.sku, productName: item.productName, variantName: item.variantName, quantity: item.quantity,
+          unitPrice: formatMoney(item.unitPriceInCents), subtotal: formatMoney(item.subtotalInCents),
+          measurePrice: formatMeasurePrice(item.measurePrice),
+        }))}
         itemsSubtotal={formatMoney(preparation.itemsSubtotalInCents)}
         quotes={preparation.shippingQuotes.map((quote) => ({
           methodId: quote.methodId, name: quote.name, description: quote.description,

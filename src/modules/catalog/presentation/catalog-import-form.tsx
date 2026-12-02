@@ -36,6 +36,7 @@ export function CatalogImportForm() {
         <button className="button button--dark" disabled={pending || !file} onClick={() => submit("preview")} type="button">{pending ? "Procesando…" : "Validar Excel"}</button>
         <Link className="button button--secondary" href="/admin/productos/importar/plantilla">Descargar Excel de ejemplo</Link>
       </div>
+      <p className="form-help">Contenido neto y unidad de medida son opcionales. Si dejás las tres columnas nuevas en blanco, se conservan los datos ya cargados para ese SKU.</p>
       {state.message ? <div className={state.status === "error" ? "form-error" : "action-success action-banner"} role="status">{state.message}</div> : null}
     </section>
 

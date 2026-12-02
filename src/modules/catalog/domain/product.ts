@@ -62,13 +62,18 @@ export function normalizeSku(value: string): string {
 }
 
 export function getLowestProductPrice(product: CatalogProduct): bigint {
-  const prices = product.variants.map((variant) =>
-    effectivePrice(variant.priceInCents, variant.promotionalPriceInCents),
-  );
+  return getLowestProductOffer(product).priceInCents;
+}
 
-  if (prices.length === 0) {
+export function getLowestProductOffer(product: CatalogProduct) {
+  const offers = product.variants.map((variant) => ({
+    variant,
+    priceInCents: effectivePrice(variant.priceInCents, variant.promotionalPriceInCents),
+  }));
+
+  if (offers.length === 0) {
     throw new ValidationError("El producto no tiene variantes vendibles.");
   }
 
-  return prices.reduce((lowest, price) => (price < lowest ? price : lowest));
+  return offers.reduce((lowest, offer) => offer.priceInCents < lowest.priceInCents ? offer : lowest);
 }

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { pricePerMeasure, type MeasurePrice } from "@/modules/catalog/domain/net-content";
 import { assertCartLineCanBeSet, currentCartUnitPrice } from "@/modules/cart/domain/cart";
 import type { CustomerAddressInput } from "@/modules/customers/domain/customer";
 import { calculateReservation, calculateReservationRelease } from "@/modules/inventory/domain/inventory";
@@ -12,7 +13,7 @@ import type { CheckoutAddressRecord, CheckoutCartRecord, CheckoutOwner, OrderIte
 export type CheckoutPreparation = Readonly<{
   buyer: Readonly<{ firstName: string; lastName: string; email: string; phone: string }>;
   addresses: ReadonlyArray<CheckoutAddressRecord>;
-  items: ReadonlyArray<OrderItemView>;
+  items: ReadonlyArray<OrderItemView & { measurePrice: MeasurePrice | null }>;
   shippingQuotes: ReadonlyArray<ShippingQuote & Readonly<{ totalInCents: bigint; reviewKey: string }>>;
   itemsSubtotalInCents: bigint;
 }>;
@@ -49,7 +50,10 @@ export class CheckoutService {
     return {
       buyer: normalizeBuyerSnapshot(customer),
       addresses: await this.repository.listCustomerAddresses(customer.id),
-      items: items.map(toOrderItemView),
+      items: items.map((item) => ({
+        ...toOrderItemView(item),
+        measurePrice: pricePerMeasure(item.unitPriceInCents, item.netContent),
+      })),
       shippingQuotes: shippingQuotes.map((quote) => ({
         ...quote,
         reviewKey: checkoutReviewKey(items, quote),
@@ -235,6 +239,7 @@ function checkoutItems(cart: CheckoutCartRecord) {
       quantity,
       subtotalInCents: calculateOrderLine(unitPriceInCents, quantity),
       inventory: variant.inventory,
+      netContent: variant.netContent,
     };
   });
 }

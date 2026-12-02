@@ -1,3 +1,4 @@
+import type { NetContent } from "@/modules/catalog/domain/net-content";
 import type { CustomerAddressInput } from "@/modules/customers/domain/customer";
 import type { ShippingMethodState, ShippingMethodType } from "@/modules/shipping/domain/shipping";
 import type { OrderStatusValue } from "../domain/order";
@@ -13,6 +14,7 @@ export type CheckoutVariantRecord = Readonly<{
   isActive: boolean;
   priceInCents: bigint;
   promotionalPriceInCents: bigint | null;
+  netContent?: NetContent | null;
   product: Readonly<{ id: string; name: string; status: "DRAFT" | "ACTIVE" | "INACTIVE" | "ARCHIVED" }>;
   inventory: Readonly<{ id: string; stockOnHand: number; stockReserved: number; version: number }> | null;
 }>;

@@ -1,3 +1,4 @@
+import { readNetContent } from "@/modules/catalog/domain/net-content";
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { ConflictError } from "@/shared/domain/errors";
 import type {
@@ -196,6 +197,7 @@ function mapVariant(row: VariantRow): CartVariantRecord {
     isActive: row.isActive,
     priceInCents: row.priceInCents,
     promotionalPriceInCents: row.promotionalPriceInCents,
+    netContent: readNetContent(row.attributes),
     product: {
       id: row.product.id,
       name: row.product.name,

@@ -1,3 +1,4 @@
+import { pricePerMeasure, type MeasurePrice } from "@/modules/catalog/domain/net-content";
 import { z } from "zod";
 import { ConflictError, NotFoundError } from "@/shared/domain/errors";
 import {
@@ -54,6 +55,7 @@ export type CartLineView = Readonly<{
   quantity: number;
   availableStock: number;
   unitPriceInCents: bigint;
+  measurePrice?: MeasurePrice | null;
   lineSubtotalInCents: bigint;
   priceChanged: boolean;
   availability: CartLineAvailability;
@@ -388,6 +390,7 @@ function mapCart(cart: CartRecord): CartView {
       quantity: item.quantity,
       availableStock: availability.availableStock,
       unitPriceInCents,
+      measurePrice: pricePerMeasure(unitPriceInCents, item.variant.netContent),
       lineSubtotalInCents: calculateLineSubtotal(unitPriceInCents, item.quantity),
       priceChanged: unitPriceInCents !== item.unitPriceSnapshotInCents,
       availability: availability.status,

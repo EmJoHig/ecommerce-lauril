@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { DomainError } from "@/shared/domain/errors";
+import { formatMeasurePrice } from "@/modules/catalog/presentation/measure-price";
 import { formatMoney } from "@/shared/domain/money";
 import { getCartService } from "../infrastructure/cart-composition";
 import {
@@ -147,6 +148,7 @@ function successState(cart: CartView, message: string): CartActionState {
       variantName: item.variantName,
       quantity: item.quantity,
       unitPrice: formatMoney(item.unitPriceInCents),
+      measurePrice: formatMeasurePrice(item.measurePrice),
     })),
   };
 }

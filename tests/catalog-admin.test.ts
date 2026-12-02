@@ -68,6 +68,24 @@ describe("catalog administration", () => {
     expect(repository.productCommand?.variants[0]).toMatchObject({ id: variantId, priceInCents: 420000n });
   });
 
+  it("guarda contenido neto por variante, conserva compatibilidad y rechaza medidas incompletas", async () => {
+    const repository = new FakeCatalogRepository();
+    const service = new CatalogAdminService(repository, storage);
+    const variant = { ...validProduct().variants[0]!, id: variantId };
+    await service.saveProduct(validProduct({ id: productId, variants: [variant] }), [], actorId);
+    expect(repository.productCommand?.variants[0]?.netContent).toBeUndefined();
+    await service.saveProduct(validProduct({
+      id: productId,
+      variants: [{ ...variant, netQuantity: "0,25", netUnit: "l", measurePriceExempt: false }],
+    }), [], actorId);
+    expect(repository.productCommand?.variants[0]).toMatchObject({
+      id: variantId, netContent: { quantity: "0.25", unit: "l", exempt: false },
+    });
+    await expect(service.saveProduct(validProduct({
+      id: productId, variants: [{ ...variant, netQuantity: "250", netUnit: "" }],
+    }), [], actorId)).rejects.toThrow("unidad de medida");
+  });
+
   it("rechaza SKU repetido y ausencia de variante predeterminada", async () => {
     const service = new CatalogAdminService(new FakeCatalogRepository(), storage);
     const first = validProduct().variants[0]!;

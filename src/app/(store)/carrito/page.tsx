@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { formatMeasurePrice } from "@/modules/catalog/presentation/measure-price";
 import { formatMoney } from "@/shared/domain/money";
 import { ProductImage } from "@/shared/presentation/product-image";
 import { getRequestCart } from "@/modules/cart/presentation/cart-query";
@@ -52,6 +53,7 @@ export default async function CartPage() {
                 <h2><Link href={`/producto/${item.productSlug}`}>{item.productName}</Link></h2>
                 <p>{item.variantName}</p>
                 <strong>{formatMoney(item.unitPriceInCents)}</strong>
+                {item.measurePrice ? <small className="measure-price">{formatMeasurePrice(item.measurePrice)}</small> : null}
                 {item.priceChanged ? <p className="cart-notice">El precio cambió y fue recalculado.</p> : null}
                 {item.availabilityMessage ? <p className="cart-notice cart-notice--error" role="alert">{item.availabilityMessage}</p> : null}
               </div>
