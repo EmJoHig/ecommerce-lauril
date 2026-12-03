@@ -7,6 +7,7 @@ import {
   calculateCartSubtotal,
   calculateLineSubtotal,
   cartAvailabilityMessage,
+  cartSelectionSchema,
   currentCartUnitPrice,
   getCartLineAvailability,
   validateCartQuantity,
@@ -22,12 +23,12 @@ import type {
 const tokenHashSchema = z.string().regex(/^[a-f0-9]{64}$/);
 const mutationSchema = z.object({
   tokenHash: tokenHashSchema,
-  variantId: z.uuid(),
+  variantId: cartSelectionSchema,
   quantity: z.number(),
 });
 const customerMutationSchema = z.object({
   customerId: z.uuid(),
-  variantId: z.uuid(),
+  variantId: cartSelectionSchema,
   quantity: z.number(),
 });
 
@@ -143,7 +144,8 @@ export class CartService {
       const variant = await requireVariant(transaction.findVariant(variantId));
       const existing = await transaction.findItem(cart.id, variantId);
       const quantity = validateCartQuantity((existing?.quantity ?? 0) + quantityToAdd);
-      const state = variantState(variant);
+      const others = variant.stockRequirements?.length ? (await transaction.readCart(cart.id)).items : [];
+      const state = variantState(variant, stockDemand(others.filter((item) => item.variantId !== variantId)));
       assertCartLineCanBeSet(state, quantity);
       await transaction.setItem({
         cartId: cart.id,
@@ -196,7 +198,8 @@ export class CartService {
       const existing = await transaction.findItem(cart.id, variantId);
       if (!existing) throw new NotFoundError("El artículo no pertenece a este carrito.");
       const variant = await requireVariant(transaction.findVariant(variantId));
-      const state = variantState(variant);
+      const others = variant.stockRequirements?.length ? (await transaction.readCart(cart.id)).items : [];
+      const state = variantState(variant, stockDemand(others.filter((item) => item.variantId !== variantId)));
       assertCartLineCanBeSet(state, quantity);
       await transaction.setItem({
         cartId: cart.id,
@@ -215,7 +218,7 @@ export class CartService {
     now = new Date(),
   ): Promise<CartView> {
     const parsedTokenHash = tokenHashSchema.parse(tokenHash);
-    const parsedVariantId = z.uuid().parse(variantId);
+    const parsedVariantId = cartSelectionSchema.parse(variantId);
     return this.removeForOwner(
       { kind: "guest", tokenHash: parsedTokenHash },
       parsedVariantId,
@@ -226,7 +229,7 @@ export class CartService {
   async removeCustomerItem(customerId: string, variantId: string, now = new Date()): Promise<CartView> {
     return this.removeForOwner(
       { kind: "customer", customerId: z.uuid().parse(customerId) },
-      z.uuid().parse(variantId),
+      cartSelectionSchema.parse(variantId),
       now,
     );
   }
@@ -324,6 +327,7 @@ export class CartService {
 
           let adjustedLines = 0;
           let removedLines = 0;
+          const demand = new Map<string, number>();
           for (const [variantId, requested] of quantities) {
             const variant = await transaction.findVariant(variantId);
             if (!variant) {
@@ -331,7 +335,7 @@ export class CartService {
               removedLines += 1;
               continue;
             }
-            const state = variantState(variant);
+            const state = variantState(variant, demand);
             const availability = getCartLineAvailability(state, 1);
             if (availability.status !== "AVAILABLE") {
               await transaction.removeItem(target.id, variantId);
@@ -340,6 +344,7 @@ export class CartService {
             }
             const quantity = Math.min(requested, availability.availableStock, 999);
             if (quantity !== requested) adjustedLines += 1;
+            addDemand(demand, variant, quantity);
             await transaction.setItem({
               cartId: target.id,
               variantId,
@@ -375,8 +380,9 @@ function findOwnerCart(transaction: import("./cart-repository").CartTransaction,
 }
 
 function mapCart(cart: CartRecord): CartView {
+  const demand = stockDemand(cart.items);
   const items = cart.items.map((item): CartLineView => {
-    const state = variantState(item.variant);
+    const state = variantState(item.variant, demand, item.quantity);
     const unitPriceInCents = currentCartUnitPrice(state);
     const availability = getCartLineAvailability(state, item.quantity);
     return {
@@ -416,14 +422,28 @@ function mapCart(cart: CartRecord): CartView {
   };
 }
 
-function variantState(variant: CartVariantRecord): CartVariantState {
+function stockDemand(items: CartRecord["items"]) {
+  const demand = new Map<string, number>();
+  for (const item of items) addDemand(demand, item.variant, item.quantity);
+  return demand;
+}
+
+function addDemand(demand: Map<string, number>, variant: CartVariantRecord, quantity: number) {
+  for (const { variantId } of variant.stockRequirements ?? []) demand.set(variantId, (demand.get(variantId) ?? 0) + quantity);
+}
+
+function variantState(variant: CartVariantRecord, demand: ReadonlyMap<string, number>, ownQuantity = 0): CartVariantState {
+  const available = variant.stockRequirements?.length
+    ? Math.max(0, Math.min(...variant.stockRequirements.map(({ variantId, availableStock }) =>
+      availableStock - Math.max(0, (demand.get(variantId) ?? 0) - ownQuantity))))
+    : undefined;
   return {
     productStatus: variant.product.status,
     variantActive: variant.isActive,
     priceInCents: variant.priceInCents,
     promotionalPriceInCents: variant.promotionalPriceInCents,
-    stockOnHand: variant.inventory?.stockOnHand ?? 0,
-    stockReserved: variant.inventory?.stockReserved ?? 0,
+    stockOnHand: available ?? variant.inventory?.stockOnHand ?? 0,
+    stockReserved: available === undefined ? variant.inventory?.stockReserved ?? 0 : 0,
   };
 }
 

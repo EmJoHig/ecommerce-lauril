@@ -40,6 +40,7 @@ export class PrismaCatalogImportRepository implements CatalogImportRepository {
 
         for (const row of rows) {
           const currentVariant = variantsBySku.get(row.sku);
+          if (currentVariant?.product.isPerfuminaDiffuserCombo) throw new ValidationError("El combo se edita desde su ficha de catálogo.");
           if (currentVariant?.product.status === "ARCHIVED") {
             throw new ConflictError(`Fila ${row.rowNumber}: el SKU ${row.sku} pertenece a un producto archivado.`);
           }

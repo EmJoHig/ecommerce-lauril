@@ -7,6 +7,7 @@ import type {
   ProductCatalogRepository,
 } from "../application/product-catalog-repository";
 import { matchesProductSearch, searchWords } from "../domain/product-search";
+import { comboAvailability, loadComboOptions } from "./perfumina-diffuser-combo";
 import type { CatalogProduct } from "../domain/product";
 
 type ProductRow = Prisma.ProductGetPayload<{ include: typeof productInclude }>;
@@ -21,7 +22,8 @@ export class PrismaProductCatalogRepository
   ): Promise<CatalogProduct[]> {
     const rows = await this.queryProducts(input);
     const pricing = await loadPromotionPricing(this.prisma);
-    return rows.map((row) => mapProduct(row, pricing));
+    const stock = await this.comboStock(rows);
+    return rows.map((row) => mapProduct(row, pricing, stock));
   }
 
   async findBySlug(slug: string): Promise<CatalogProduct | null> {
@@ -34,7 +36,15 @@ export class PrismaProductCatalogRepository
       include: productInclude,
     });
 
-    return row ? mapProduct(row, await loadPromotionPricing(this.prisma)) : null;
+    if (!row) return null;
+    const pricing = await loadPromotionPricing(this.prisma);
+    if (!row.isPerfuminaDiffuserCombo) return mapProduct(row, pricing, 0);
+    const options = await loadComboOptions(this.prisma);
+    return {
+      ...mapProduct(row, pricing, comboAvailability(options)),
+      comboOptions: options.map((group) => group.filter(({ availableStock }) => availableStock > 0)
+        .map(({ variantId, productName, fragrance, availableStock }) => ({ variantId, productName, fragrance, availableStock }))),
+    };
   }
 
   async listProductPage(input: ListCatalogProductsInput) {
@@ -52,13 +62,18 @@ export class PrismaProductCatalogRepository
         take: pageSize,
       });
     const pricing = await loadPromotionPricing(this.prisma);
+    const stock = await this.comboStock(rows);
     return {
-      items: rows.map((row) => mapProduct(row, pricing)),
+      items: rows.map((row) => mapProduct(row, pricing, stock)),
       total,
       page: effectivePage,
       pageSize,
       pageCount,
     };
+  }
+
+  private async comboStock(rows: ProductRow[]) {
+    return rows.some((row) => row.isPerfuminaDiffuserCombo) ? comboAvailability(await loadComboOptions(this.prisma)) : 0;
   }
 
   async listCategories(): Promise<CatalogCategory[]> {
@@ -130,12 +145,13 @@ const productInclude = {
   },
 } satisfies Prisma.ProductInclude;
 
-function mapProduct(row: ProductRow, pricing: Awaited<ReturnType<typeof loadPromotionPricing>>): CatalogProduct {
+function mapProduct(row: ProductRow, pricing: Awaited<ReturnType<typeof loadPromotionPricing>>, comboStock: number): CatalogProduct {
   const image = row.images[0] ?? null;
   return {
     id: row.id,
     name: row.name,
     slug: row.slug,
+    isCombo: row.isPerfuminaDiffuserCombo === true,
     shortDescription: row.shortDescription,
     description: row.description,
     featured: row.featured,
@@ -152,7 +168,7 @@ function mapProduct(row: ProductRow, pricing: Awaited<ReturnType<typeof loadProm
       attributes: toStringRecord(variant.attributes),
       priceInCents: variant.priceInCents,
       ...pricing(row.id, row.categories.map(({ categoryId }) => categoryId), variant.priceInCents, variant.promotionalPriceInCents),
-      availableStock: calculateAvailableStock(
+      availableStock: row.isPerfuminaDiffuserCombo ? comboStock : calculateAvailableStock(
         variant.inventory?.stockOnHand ?? 0,
         variant.inventory?.stockReserved ?? 0,
       ),

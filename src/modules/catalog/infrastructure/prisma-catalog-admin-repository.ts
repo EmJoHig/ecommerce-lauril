@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { ConflictError, NotFoundError, ValidationError } from "@/shared/domain/errors";
 import { readNetContent } from "../domain/net-content";
+import { comboSlug } from "../domain/perfumina-diffuser-combo";
+import { comboAvailability, loadComboOptions } from "./perfumina-diffuser-combo";
 import { withNetContent } from "./net-content-attributes";
 import { calculateAvailableStock } from "@/modules/inventory/domain/inventory";
 import type {
@@ -57,6 +59,8 @@ export class PrismaCatalogAdminRepository implements CatalogAdminRepository {
         },
       });
 
+    const comboStock = products.some((product) => product.isPerfuminaDiffuserCombo)
+      ? comboAvailability(await loadComboOptions(this.prisma)) : 0;
     return {
       items: products.map((product) => {
         const primary = product.variants[0];
@@ -70,7 +74,8 @@ export class PrismaCatalogAdminRepository implements CatalogAdminRepository {
           primarySku: primary?.sku ?? "—",
           categoryNames: product.categories.map(({ category }) => category.name),
           priceInCents: primary?.priceInCents ?? 0n,
-          availableStock: product.variants.reduce(
+          isCombo: product.isPerfuminaDiffuserCombo === true,
+          availableStock: product.isPerfuminaDiffuserCombo ? comboStock : product.variants.reduce(
             (totalStock, variant) =>
               totalStock +
               calculateAvailableStock(
@@ -103,9 +108,11 @@ export class PrismaCatalogAdminRepository implements CatalogAdminRepository {
       },
     });
     if (!product) return null;
+    const comboStock = product.isPerfuminaDiffuserCombo ? comboAvailability(await loadComboOptions(this.prisma)) : 0;
 
     return {
       id: product.id,
+      isCombo: product.isPerfuminaDiffuserCombo === true,
       name: product.name,
       slug: product.slug,
       shortDescription: product.shortDescription,
@@ -127,7 +134,7 @@ export class PrismaCatalogAdminRepository implements CatalogAdminRepository {
         isActive: variant.isActive,
         stockOnHand: variant.inventory?.stockOnHand ?? 0,
         stockReserved: variant.inventory?.stockReserved ?? 0,
-        stockAvailable: calculateAvailableStock(
+        stockAvailable: product.isPerfuminaDiffuserCombo ? comboStock : calculateAvailableStock(
           variant.inventory?.stockOnHand ?? 0,
           variant.inventory?.stockReserved ?? 0,
         ),
@@ -140,8 +147,14 @@ export class PrismaCatalogAdminRepository implements CatalogAdminRepository {
     try {
       return await this.prisma.$transaction(
         async (transaction) => {
+          const isCombo = command.isCombo === true;
+          if (isCombo) {
+            assertComboProduct(command);
+            if (command.status !== "DRAFT") throw new ValidationError("Creá el combo como borrador antes de publicarlo.");
+          }
           const product = await transaction.product.create({
             data: {
+              ...(isCombo ? { isPerfuminaDiffuserCombo: true } : {}),
               name: command.name,
               slug: command.slug,
               shortDescription: command.shortDescription,
@@ -175,7 +188,7 @@ export class PrismaCatalogAdminRepository implements CatalogAdminRepository {
                 sortOrder,
               },
             });
-            await createInventoryWithInitialMovement(transaction, {
+            if (!isCombo) await createInventoryWithInitialMovement(transaction, {
               variantId: savedVariant.id,
               stock: variant.initialStock,
               minimumStock: variant.minimumStock,
@@ -216,6 +229,8 @@ export class PrismaCatalogAdminRepository implements CatalogAdminRepository {
           if (!current || current.status === "ARCHIVED") {
             throw new NotFoundError("No se encontró un producto editable.");
           }
+          if (current.isPerfuminaDiffuserCombo) assertComboProduct(command);
+          else if (command.isCombo) throw new ValidationError("Creá el combo desde Nuevo combo.");
           assertSameIds(
             current.variants.map(({ id }) => id),
             command.variants.flatMap((variant) => (variant.id ? [variant.id] : [])),
@@ -280,7 +295,7 @@ export class PrismaCatalogAdminRepository implements CatalogAdminRepository {
                   isDefault: variant.isDefault,
                   isActive: variant.isActive,
                   sortOrder,
-                  inventory: { update: { minimumStock: variant.minimumStock } },
+                  ...(!current.isPerfuminaDiffuserCombo ? { inventory: { update: { minimumStock: variant.minimumStock } } } : {}),
                 },
               });
             } else {
@@ -483,6 +498,14 @@ export class PrismaCatalogAdminRepository implements CatalogAdminRepository {
 }
 
 type Transaction = Parameters<Parameters<PrismaClient["$transaction"]>[0]>[0];
+
+function assertComboProduct(command: SaveProductCommand) {
+  const [variant] = command.variants;
+  if (command.slug !== comboSlug || command.variants.length !== 1 || !variant?.isActive ||
+      variant.initialStock !== 0 || variant.minimumStock !== 0) {
+    throw new ValidationError("El combo requiere su URL fija, una variante activa y stock derivado de sus componentes.");
+  }
+}
 
 async function createInventoryWithInitialMovement(
   transaction: Transaction,

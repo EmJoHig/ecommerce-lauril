@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { cartSelectionSchema } from "../domain/cart";
 import { DomainError } from "@/shared/domain/errors";
 import { formatMeasurePrice } from "@/modules/catalog/presentation/measure-price";
 import { formatMoney } from "@/shared/domain/money";
@@ -16,10 +17,10 @@ import { getGuestCartToken, setGuestCartCookie } from "./guest-cart-cookie";
 import { getCurrentCustomer } from "@/modules/customers/presentation/customer-session";
 
 const itemSchema = z.object({
-  variantId: z.uuid(),
+  variantId: cartSelectionSchema,
   quantity: z.coerce.number().int(),
 });
-const variantSchema = z.object({ variantId: z.uuid() });
+const variantSchema = z.object({ variantId: cartSelectionSchema });
 
 export async function addCartItemAction(
   _previous: CartActionState,

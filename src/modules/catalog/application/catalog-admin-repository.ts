@@ -13,6 +13,7 @@ export type AdminProductListQuery = Readonly<{
 }>;
 
 export type AdminProductListItem = Readonly<{
+  isCombo?: boolean;
   id: string;
   name: string;
   slug: string;
@@ -58,6 +59,7 @@ export type ProductImageCommand = Readonly<{
 }>;
 
 export type SaveProductCommand = Readonly<{
+  isCombo?: boolean;
   id?: string;
   name: string;
   slug: string;
@@ -73,6 +75,7 @@ export type SaveProductCommand = Readonly<{
 }>;
 
 export type AdminProductEditor = Readonly<{
+  isCombo?: boolean;
   id: string;
   name: string;
   slug: string;

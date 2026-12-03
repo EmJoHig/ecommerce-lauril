@@ -43,6 +43,7 @@ const optionalMoneyInput = () =>
 
 export const productFormSchema = z.object({
   id: z.uuid().optional(),
+  isCombo: z.boolean().optional(),
   name: z.string().trim().min(2).max(200),
   slug: z.string().trim().min(1).max(180),
   shortDescription: optionalText(500),
@@ -165,6 +166,7 @@ export class CatalogAdminService {
     try {
       for (const upload of uploads) stored.push(await this.storage.store(upload));
       const command: SaveProductCommand = {
+        isCombo: Boolean(input.isCombo),
         ...(input.id ? { id: input.id } : {}),
         name: input.name,
         slug: normalizeSlug(input.slug),

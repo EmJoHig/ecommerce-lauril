@@ -60,6 +60,7 @@ export class CheckoutService {
       postalCode: resolvedPostalCode,
       items: items.map((item) => ({
         ...toOrderItemView(item),
+        ...("selectionKey" in item ? { selectionKey: item.selectionKey } : {}),
         measurePrice: pricePerMeasure(item.unitPriceInCents, item.netContent),
       })),
       shippingQuotes: shippingQuotes.map((quote) => ({
@@ -123,7 +124,7 @@ export class CheckoutService {
 
           if (totals.totalInCents === 0n) throw new ValidationError("Los pedidos sin importe final no pueden confirmarse desde este checkout.");
 
-          for (const item of items) {
+          for (const item of inventoryRequirements(items)) {
             const stockReserved = calculateReservation(
               item.inventory.stockOnHand,
               item.inventory.stockReserved,
@@ -225,15 +226,20 @@ function validateOwner(owner: CheckoutOwner): Extract<CheckoutOwner, { kind: "cu
 }
 
 function checkoutItems(cart: CheckoutCartRecord) {
-  return cart.items.map(({ quantity, variant }) => {
-    if (!variant.inventory) throw new ValidationError(`La variante ${variant.sku} no posee inventario.`);
+  const items = cart.items.map(({ quantity, variant }) => {
+    const components = variant.comboComponents ?? [];
+    const stock = components.length ? {
+      stockOnHand: Math.min(...components.map(({ inventory }) => inventory.stockOnHand - inventory.stockReserved)),
+      stockReserved: 0,
+    } : variant.inventory;
+    if (!stock) throw new ValidationError(`La variante ${variant.sku} no posee inventario.`);
     const state = {
       productStatus: variant.product.status,
       variantActive: variant.isActive,
       priceInCents: variant.priceInCents,
       promotionalPriceInCents: variant.promotionalPriceInCents,
-      stockOnHand: variant.inventory.stockOnHand,
-      stockReserved: variant.inventory.stockReserved,
+      stockOnHand: stock.stockOnHand,
+      stockReserved: stock.stockReserved,
     } as const;
     assertCartLineCanBeSet(state, quantity);
     const unitPriceInCents = currentCartUnitPrice(state);
@@ -248,15 +254,33 @@ function checkoutItems(cart: CheckoutCartRecord) {
       discountBasisPoints: variant.discountPercent == null ? null : Math.round(variant.discountPercent * 100),
       quantity,
       subtotalInCents: calculateOrderLine(unitPriceInCents, quantity),
-      inventory: variant.inventory,
+      inventories: components.length ? components.map(({ inventory }) => inventory) : variant.inventory ? [variant.inventory] : [],
+      comboComponents: components.map(({ variantId, productName, fragrance }) => ({ variantId, productName, fragrance })),
+      ...(variant.selectionKey ? { selectionKey: variant.selectionKey } : {}),
       netContent: variant.netContent,
     };
   });
+  for (const { inventory, quantity } of inventoryRequirements(items)) {
+    calculateReservation(inventory.stockOnHand, inventory.stockReserved, quantity);
+  }
+  return items;
+}
+
+function inventoryRequirements(items: ReturnType<typeof checkoutItems>) {
+  const requirements = new Map<string, { inventory: (typeof items)[number]["inventories"][number]; quantity: number }>();
+  for (const item of items) {
+    for (const inventory of item.inventories) {
+      const current = requirements.get(inventory.id);
+      if (current) current.quantity += item.quantity;
+      else requirements.set(inventory.id, { inventory, quantity: item.quantity });
+    }
+  }
+  return [...requirements.values()].sort((left, right) => left.inventory.id.localeCompare(right.inventory.id));
 }
 
 function checkoutReviewKey(items: ReadonlyArray<OrderItemView>, quote: ShippingQuote): string {
   const lines = items.map((item) => JSON.stringify([
-    item.sku, item.productName, item.variantName, item.quantity, item.unitPriceInCents.toString(), item.originalUnitPriceInCents?.toString(), item.discountBasisPoints,
+    item.selectionKey ?? item.sku, item.productName, item.variantName, item.quantity, item.unitPriceInCents.toString(), item.originalUnitPriceInCents?.toString(), item.discountBasisPoints,
   ])).sort();
   return hashCheckoutReview([
     purchaseTermsVersion, lines, quote.methodId, quote.name, quote.description, quote.requiresAddress, quote.amountInCents.toString(), quote.pricePending,
@@ -280,6 +304,7 @@ function toCreateOrderItem(item: ReturnType<typeof checkoutItems>[number]) {
   return {
     productId: item.productId,
     productVariantId: item.productVariantId,
+    ...(item.comboComponents.length ? { comboComponents: item.comboComponents } : {}),
     ...toOrderItemView(item),
   };
 }

@@ -1,3 +1,4 @@
+import { regularProduct } from "@/modules/catalog/infrastructure/perfumina-diffuser-combo";
 import type { PrismaClient } from "@/generated/prisma/client";
 import type {
   InventoryMovementTransaction,
@@ -13,8 +14,8 @@ export class PrismaInventoryUnitOfWork implements InventoryUnitOfWork {
     return this.prisma.$transaction(async (prismaTransaction) => {
       const transaction: InventoryMovementTransaction = {
         findInventory: (id) =>
-          prismaTransaction.inventory.findUnique({
-            where: { id },
+          prismaTransaction.inventory.findFirst({
+            where: { id, variant: { product: regularProduct } },
             select: {
               id: true,
               stockOnHand: true,
@@ -55,6 +56,6 @@ export class PrismaInventoryUnitOfWork implements InventoryUnitOfWork {
       };
 
       return work(transaction);
-    });
+    }, { timeout: 60_000 });
   }
 }

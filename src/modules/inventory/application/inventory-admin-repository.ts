@@ -4,7 +4,7 @@ export const inventorySorts = ["updated-desc", "product-asc", "stock-asc", "stoc
 export type InventorySort = (typeof inventorySorts)[number];
 
 export type InventoryAdminQuery = Readonly<{
-  page: number; pageSize: number; sort: InventorySort; search?: string; lowStockOnly?: boolean;
+  page: number; pageSize: number; sort: InventorySort; search?: string; lowStockOnly?: boolean; categoryId?: string;
 }>;
 
 export type InventoryMovementQuery = Readonly<{
@@ -26,6 +26,7 @@ export type InventoryMovementRow = Readonly<{
 export type AdminPage<T> = Readonly<{ items: ReadonlyArray<T>; total: number; page: number; pageSize: number; pageCount: number }>;
 
 export interface InventoryAdminRepository {
+  inventoryIdsInCategory?(categoryId: string): Promise<string[]>;
   listInventory(query: InventoryAdminQuery): Promise<AdminPage<InventoryAdminRow>>;
   listMovements(query: InventoryMovementQuery): Promise<AdminPage<InventoryMovementRow>>;
 }

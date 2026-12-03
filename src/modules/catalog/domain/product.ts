@@ -1,3 +1,4 @@
+import type { ComboOption } from "./perfumina-diffuser-combo";
 import { ValidationError } from "@/shared/domain/errors";
 import { effectivePrice } from "@/shared/domain/money";
 
@@ -15,6 +16,8 @@ export type CatalogVariant = Readonly<{
 }>;
 
 export type CatalogProduct = Readonly<{
+  isCombo?: boolean;
+  comboOptions?: readonly (readonly ComboOption[])[];
   id: string;
   name: string;
   slug: string;

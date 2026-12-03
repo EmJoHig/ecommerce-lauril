@@ -1,3 +1,4 @@
+import type { ComboComponent } from "@/modules/catalog/domain/perfumina-diffuser-combo";
 import type { ShippingMethodType } from "@/modules/shipping/domain/shipping";
 import type { OrderStatusValue } from "../domain/order";
 
@@ -79,6 +80,7 @@ export type AdminOrderDetail = Readonly<{
     productVariantId: string | null;
     productName: string;
     variantName: string;
+    comboComponents?: readonly ComboComponent[];
     sku: string;
     unitPriceInCents: bigint;
     quantity: number;

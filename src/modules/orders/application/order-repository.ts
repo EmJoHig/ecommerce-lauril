@@ -1,3 +1,4 @@
+import type { ComboComponent } from "@/modules/catalog/domain/perfumina-diffuser-combo";
 import type { NetContent } from "@/modules/catalog/domain/net-content";
 import type { CustomerAddressInput } from "@/modules/customers/domain/customer";
 import type { ShippingMethodState, ShippingMethodType } from "@/modules/shipping/domain/shipping";
@@ -6,6 +7,8 @@ import type { OrderStatusValue } from "../domain/order";
 export type CheckoutOwner =
   | Readonly<{ kind: "guest"; tokenHash: string }>
   | Readonly<{ kind: "customer"; customerId: string }>;
+
+type CheckoutInventory = Readonly<{ id: string; stockOnHand: number; stockReserved: number; version: number }>;
 
 export type CheckoutVariantRecord = Readonly<{
   id: string;
@@ -17,7 +20,9 @@ export type CheckoutVariantRecord = Readonly<{
   discountPercent?: number | null;
   netContent?: NetContent | null;
   product: Readonly<{ id: string; name: string; status: "DRAFT" | "ACTIVE" | "INACTIVE" | "ARCHIVED" }>;
-  inventory: Readonly<{ id: string; stockOnHand: number; stockReserved: number; version: number }> | null;
+  inventory: CheckoutInventory | null;
+  comboComponents?: readonly (ComboComponent & { inventory: CheckoutInventory })[];
+  selectionKey?: string;
 }>;
 
 export type CheckoutCartRecord = Readonly<{
@@ -47,6 +52,8 @@ export type CheckoutAddressRecord = CustomerAddressInput & Readonly<{
 }>;
 
 export type OrderItemView = Readonly<{
+  id?: string;
+  selectionKey?: string;
   productName: string;
   variantName: string;
   sku: string;
@@ -185,6 +192,7 @@ export type CreateOrderRecordInput = Readonly<{
   items: ReadonlyArray<Readonly<{
     productId: string;
     productVariantId: string;
+    comboComponents?: ComboComponent[];
     productName: string;
     variantName: string;
     sku: string;
