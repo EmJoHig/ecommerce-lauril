@@ -48,7 +48,7 @@ describe("confirmCheckoutAction", () => {
     expect(result).toMatchObject({ status: "error", message: "La modalidad de entrega no corresponde a la localidad y provincia indicadas." });
     const values = Object.fromEntries(submitted);
     delete values.checkoutKey;
-    delete values.acceptTerms;
+    delete values.confirmTermsVersion;
     delete values.reviewKey;
     expect(result.values).toEqual(values);
     expect(mocks.redirect).not.toHaveBeenCalled();
@@ -58,11 +58,11 @@ describe("confirmCheckoutAction", () => {
   it("exige aceptación expresa antes de confirmar y conserva los datos", async () => {
     mocks.getCurrentCustomer.mockResolvedValue({ id: "10000000-0000-4000-8000-000000000002" });
     const data = form({ city: "La Plata" });
-    data.delete("acceptTerms");
+    data.delete("confirmTermsVersion");
     const result = await confirmCheckoutAction(initialCheckoutActionState, data);
     expect(result).toMatchObject({
       status: "error",
-      message: "Aceptá los términos y condiciones para confirmar el pedido.",
+      message: "Confirmá el pedido para aceptar las condiciones de compra.",
       values: { city: "La Plata" },
     });
     expect(mocks.confirm).not.toHaveBeenCalled();
@@ -105,6 +105,7 @@ describe("confirmCheckoutAction", () => {
       checkoutKey,
       shippingMethodId,
       reviewKey: "B".repeat(43),
+      acceptedTermsVersion: "lauril-1",
     });
     expect(mocks.confirm.mock.calls[0]?.[0]).not.toHaveProperty("guestBuyer");
     expect(mocks.assertRateLimit).toHaveBeenNthCalledWith(1, {
@@ -125,7 +126,7 @@ describe("confirmCheckoutAction", () => {
 function form(overrides: Record<string, string> = {}) {
   const values = {
     checkoutKey,
-    acceptTerms: "yes",
+    confirmTermsVersion: "lauril-1",
     reviewKey: "B".repeat(43),
     shippingMethodId,
     firstName: "Ana",

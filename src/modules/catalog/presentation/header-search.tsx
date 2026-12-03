@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { searchWords } from "../domain/product-search";
 import { ProductImage } from "@/shared/presentation/product-image";
 
 export type HeaderSearchItem = Readonly<{
@@ -12,7 +13,7 @@ export type HeaderSearchItem = Readonly<{
   imageAlt: string;
 }>;
 
-export function HeaderSearch({ products }: { products: readonly HeaderSearchItem[] }) {
+export function HeaderSearch() {
   const [query, setQuery] = useState("");
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
@@ -23,14 +24,25 @@ export function HeaderSearch({ products }: { products: readonly HeaderSearchItem
   const formId = useId();
   const resultsId = useId();
   useEffect(() => { if (mobileOpen) inputRef.current?.focus(); }, [mobileOpen]);
-  const normalizedQuery = normalize(query.trim());
-  const results = useMemo(
-    () => normalizedQuery.length < 2
-      ? []
-      : products.filter((product) => normalize(product.name).includes(normalizedQuery)).slice(0, 5),
-    [normalizedQuery, products],
-  );
-  const showResults = showSuggestions && normalizedQuery.length >= 2;
+  const normalizedQuery = searchWords(query).join(" ");
+  const [suggestions, setSuggestions] = useState<{ query: string; results: HeaderSearchItem[] } | null>(null);
+  useEffect(() => {
+    if (!showSuggestions || normalizedQuery.length < 2) return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const response = await fetch(`/api/catalogo/buscar?${new URLSearchParams({ q: normalizedQuery })}`, { signal: controller.signal });
+        if (!response.ok) throw new Error("Consulta no disponible.");
+        const results: HeaderSearchItem[] = await response.json();
+        if (!controller.signal.aborted) setSuggestions({ query: normalizedQuery, results });
+      } catch {
+        if (!controller.signal.aborted) setSuggestions({ query: normalizedQuery, results: [] });
+      }
+    }, 200);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [normalizedQuery, showSuggestions]);
+  const results = suggestions?.query === normalizedQuery ? suggestions.results : [];
+  const showResults = showSuggestions && suggestions?.query === normalizedQuery;
   const expanded = showResults && results.length > 0;
   const activeOptionId = expanded && activeIndex >= 0 ? `${resultsId}-${activeIndex}` : undefined;
 
@@ -111,10 +123,6 @@ export function HeaderSearch({ products }: { products: readonly HeaderSearchItem
     </p>
     </div>
   </div>;
-}
-
-function normalize(value: string): string {
-  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 }
 
 function SearchIcon() {

@@ -5,19 +5,22 @@ import { useActionState, useEffect, useState } from "react";
 import { addCartItemAction } from "@/modules/cart/presentation/cart-actions";
 import { initialCartActionState } from "@/modules/cart/presentation/cart-action-state";
 import { cartOpenEvent, cartUpdatedEvent } from "@/modules/cart/presentation/cart-events";
+import { DiscountBadge } from "@/modules/promotions/presentation/discount-badge";
+import { DeliveryOptions } from "@/modules/shipping/presentation/delivery-options";
 import { ProductImage } from "@/shared/presentation/product-image";
 
 type VariantView = {
   id: string; sku: string; name: string; price: string; regularPrice: string | null;
+  discountPercent?: number | null;
   measurePrice?: string | null; netContent?: string | null; availableStock: number; isDefault: boolean;
 };
 
-export function ProductDetail({ name, description, images, variants, deliveryOptions }: Readonly<{
+export function ProductDetail({ name, description, images, variants, slug }: Readonly<{
   name: string;
   description?: string | null;
   images: ReadonlyArray<{ id: string; url: string; altText: string }>;
   variants: ReadonlyArray<VariantView>;
-  deliveryOptions?: React.ReactNode;
+  slug: string;
 }>) {
   const [variantId, setVariantId] = useState(variants.find((variant) => variant.isDefault && variant.availableStock > 0)?.id
     ?? variants.find((variant) => variant.availableStock > 0)?.id ?? variants[0]?.id);
@@ -42,6 +45,7 @@ export function ProductDetail({ name, description, images, variants, deliveryOpt
       <div aria-atomic="true" className="product-detail__price" role="status">
         {variant.regularPrice ? <del>{variant.regularPrice}</del> : null}
         <strong>{variant.price}</strong>
+        <DiscountBadge percent={variant.discountPercent} />
         {variant.measurePrice ? <small className="measure-price">{variant.measurePrice}</small> : null}
         <span className={variant.availableStock > 0 ? "stock stock--ok" : "stock stock--out"}>{variant.availableStock > 0 ? "Disponible" : "Sin stock"}</span>
       </div>
@@ -50,7 +54,7 @@ export function ProductDetail({ name, description, images, variants, deliveryOpt
     </div>
     <div className="product-detail__gallery"><div className="product-detail__image"><ProductImage alt={image?.altText ?? name} priority sizes="(max-width: 800px) 100vw, 56vw" src={image?.url ?? null} /></div>{images.length > 1 ? <div className="product-thumbnails">{images.map((item) => <button aria-label={`Ver ${item.altText}`} aria-pressed={item.id === image?.id} className={item.id === image?.id ? "is-active" : ""} key={item.id} onClick={() => setImageId(item.id)} type="button"><ProductImage alt="" sizes="72px" src={item.url} /></button>)}</div> : null}</div>
     <div className="variant-picker">
-      {variants.length > 1 ? <fieldset><legend>Elegí una variante</legend>{variants.map((item) => <button aria-pressed={item.id === variant.id} className={item.id === variant.id ? "variant-option is-active" : "variant-option"} key={item.id} onClick={() => { setVariantId(item.id); setQuantity(1); }} type="button"><span>{item.name}{item.netContent ? ` · ${item.netContent}` : ""}</span><strong>{item.price}</strong>{item.measurePrice ? <small className="measure-price">{item.measurePrice}</small> : null}<small>SKU {item.sku} · {item.availableStock > 0 ? `${item.availableStock} disponibles` : "Sin stock"}</small></button>)}</fieldset> : <div className="single-variant"><strong>{variant.name}</strong><small>SKU {variant.sku} · {variant.availableStock > 0 ? `${variant.availableStock} disponibles` : "Sin stock"}</small></div>}
+      {variants.length > 1 ? <fieldset><legend>Elegí una variante</legend>{variants.map((item) => <button aria-pressed={item.id === variant.id} className={item.id === variant.id ? "variant-option is-active" : "variant-option"} key={item.id} onClick={() => { setVariantId(item.id); setQuantity(1); }} type="button"><span>{item.name}{item.netContent ? ` · ${item.netContent}` : ""}</span>{item.regularPrice ? <del>{item.regularPrice}</del> : null}<strong>{item.price}</strong><DiscountBadge percent={item.discountPercent} />{item.measurePrice ? <small className="measure-price">{item.measurePrice}</small> : null}<small>SKU {item.sku} · {item.availableStock > 0 ? `${item.availableStock} disponibles` : "Sin stock"}</small></button>)}</fieldset> : null}
       <form action={action} className="add-cart-form">
         <input name="variantId" type="hidden" value={variant.id} />
         <div className="product-quantity"><span>Cantidad</span><div><button aria-label="Disminuir cantidad" disabled={pending || quantity <= 1} onClick={() => setQuantity((current) => Math.max(1, current - 1))} type="button">−</button><input aria-label="Cantidad" disabled={pending || variant.availableStock < 1} max={Math.max(variant.availableStock, 1)} min={1} name="quantity" onChange={(event) => setQuantity(Number(event.target.value))} type="number" value={quantity} /><button aria-label="Aumentar cantidad" disabled={pending || quantity >= variant.availableStock} onClick={() => setQuantity((current) => Math.min(variant.availableStock, current + 1))} type="button">+</button></div></div>
@@ -60,8 +64,7 @@ export function ProductDetail({ name, description, images, variants, deliveryOpt
         {state.status === "error" ? <p className="cart-feedback action-error" role="alert">{state.message}</p> : null}
       </form>
       {state.status === "success" ? <p className="cart-feedback action-success" role="status">{state.message}</p> : null}
-      <div className="purchase-assurances"><span>✓ Stock validado al comprar</span><span>✓ Elegís la entrega en checkout</span></div>
-      {deliveryOptions}
+      {variant.availableStock > 0 ? <DeliveryOptions variantId={variant.id} slug={slug} quantity={quantity} /> : null}
     </div>
   </div>;
 }

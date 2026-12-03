@@ -9,7 +9,6 @@ import { pricePerMeasure, readNetContent } from "@/modules/catalog/domain/net-co
 import { formatMeasurePrice, formatNetContent } from "@/modules/catalog/presentation/measure-price";
 import { formatMoney, moneyToDecimalString } from "@/shared/domain/money";
 import { getPublicStoreSettings } from "@/modules/store-settings/infrastructure/store-settings-composition";
-import { DeliveryOptions } from "@/modules/shipping/presentation/delivery-options";
 
 export const dynamic = "force-dynamic";
 
@@ -34,10 +33,11 @@ export default async function ProductPage({ params, searchParams }: {
       id: variant.id, sku: variant.sku, name: variant.name,
       price: formatMoney(variant.currentPriceInCents),
       regularPrice: variant.promotionalPriceInCents === null ? null : formatMoney(variant.priceInCents),
+      discountPercent: variant.discountPercent ?? null,
       measurePrice: formatMeasurePrice(pricePerMeasure(variant.currentPriceInCents, content)),
       netContent: formatNetContent(content),
       availableStock: variant.availableStock, isDefault: variant.isDefault,
     };
   });
-  return <section className="product-detail section"><script dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} type="application/ld+json" /><div className="product-detail__heading"><Link className="text-link" href={returnHref}>← Volver al catálogo</Link><p className="eyebrow">{product.categories.map((category) => category.name).join(" · ") || settings.storeName}</p><h1>{product.name}</h1></div><ProductDetail deliveryOptions={<DeliveryOptions />} description={product.description ?? product.shortDescription} images={product.images} name={product.name} variants={variants} /></section>;
+  return <section className="product-detail section"><script dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} type="application/ld+json" /><div className="product-detail__heading"><Link className="text-link" href={returnHref}>← Volver al catálogo</Link><p className="eyebrow">{product.categories.map((category) => category.name).join(" · ") || settings.storeName}</p><h1>{product.name}</h1></div><ProductDetail description={product.description ?? product.shortDescription} images={product.images} name={product.name} slug={product.slug} variants={variants} /></section>;
 }

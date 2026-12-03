@@ -1,11 +1,12 @@
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
-import { effectivePrice } from "@/shared/domain/money";
+import { loadPromotionPricing } from "@/modules/promotions/infrastructure/prisma-promotion-pricing";
 import { calculateAvailableStock } from "@/modules/inventory/domain/inventory";
 import type {
   CatalogCategory,
   ListCatalogProductsInput,
   ProductCatalogRepository,
 } from "../application/product-catalog-repository";
+import { matchesProductSearch, searchWords } from "../domain/product-search";
 import type { CatalogProduct } from "../domain/product";
 
 type ProductRow = Prisma.ProductGetPayload<{ include: typeof productInclude }>;
@@ -19,7 +20,8 @@ export class PrismaProductCatalogRepository
     input: ListCatalogProductsInput = {},
   ): Promise<CatalogProduct[]> {
     const rows = await this.queryProducts(input);
-    return rows.map(mapProduct);
+    const pricing = await loadPromotionPricing(this.prisma);
+    return rows.map((row) => mapProduct(row, pricing));
   }
 
   async findBySlug(slug: string): Promise<CatalogProduct | null> {
@@ -32,13 +34,13 @@ export class PrismaProductCatalogRepository
       include: productInclude,
     });
 
-    return row ? mapProduct(row) : null;
+    return row ? mapProduct(row, await loadPromotionPricing(this.prisma)) : null;
   }
 
   async listProductPage(input: ListCatalogProductsInput) {
     const page = input.page ?? 1;
     const pageSize = input.pageSize ?? 12;
-    const where = publicProductWhere(input);
+    const where = await this.searchWhere(input);
     const total = await this.prisma.product.count({ where });
     const pageCount = Math.max(1, Math.ceil(total / pageSize));
     const effectivePage = Math.min(page, pageCount);
@@ -49,8 +51,9 @@ export class PrismaProductCatalogRepository
         skip: (effectivePage - 1) * pageSize,
         take: pageSize,
       });
+    const pricing = await loadPromotionPricing(this.prisma);
     return {
-      items: rows.map(mapProduct),
+      items: rows.map((row) => mapProduct(row, pricing)),
       total,
       page: effectivePage,
       pageSize,
@@ -81,9 +84,32 @@ export class PrismaProductCatalogRepository
     return [...fragrances].map(([key, name]) => ({ key, name })).sort((left, right) => left.name.localeCompare(right.name, "es"));
   }
 
-  queryProducts(input: ListCatalogProductsInput = {}) {
+  private async searchWhere(input: ListCatalogProductsInput): Promise<Prisma.ProductWhereInput> {
+    const where = publicProductWhere(input);
+    const words = searchWords(input.search ?? "");
+    if (!words.length) return where;
+    const candidates = await this.prisma.product.findMany({
+      where,
+      select: {
+        id: true, name: true, shortDescription: true,
+        categories: {
+          where: { category: { isActive: true } },
+          select: { category: { select: { name: true } } },
+        },
+        variants: { where: { isActive: true }, select: { sku: true, name: true } },
+      },
+    });
+    const ids = candidates.filter((product) => matchesProductSearch(words, [
+      product.name, product.shortDescription ?? "",
+      ...product.categories.map(({ category }) => category.name),
+      ...product.variants.flatMap(({ sku, name }) => [sku, name]),
+    ])).map(({ id }) => id);
+    return { ...where, id: { in: ids } };
+  }
+
+  async queryProducts(input: ListCatalogProductsInput = {}) {
     return this.prisma.product.findMany({
-      where: publicProductWhere(input),
+      where: await this.searchWhere(input),
       include: productInclude,
       orderBy: publicProductOrder(input.sort),
       take: input.limit ?? 24,
@@ -94,9 +120,8 @@ export class PrismaProductCatalogRepository
 const productInclude = {
   images: { orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] },
   categories: {
-    where: { category: { isActive: true } },
     orderBy: { sortOrder: "asc" },
-    include: { category: { select: { name: true, slug: true } } },
+    include: { category: { select: { name: true, slug: true, isActive: true } } },
   },
   variants: {
     where: { isActive: true },
@@ -105,7 +130,7 @@ const productInclude = {
   },
 } satisfies Prisma.ProductInclude;
 
-function mapProduct(row: ProductRow): CatalogProduct {
+function mapProduct(row: ProductRow, pricing: Awaited<ReturnType<typeof loadPromotionPricing>>): CatalogProduct {
   const image = row.images[0] ?? null;
   return {
     id: row.id,
@@ -119,18 +144,14 @@ function mapProduct(row: ProductRow): CatalogProduct {
     imageUrl: image?.url ?? null,
     imageAlt: image?.altText ?? null,
     images: row.images.map(({ id, url, altText }) => ({ id, url, altText })),
-    categories: row.categories.map(({ category }) => category),
+    categories: row.categories.filter(({ category }) => category.isActive).map(({ category: { name, slug } }) => ({ name, slug })),
     variants: row.variants.map((variant) => ({
       id: variant.id,
       sku: variant.sku,
       name: variant.name,
       attributes: toStringRecord(variant.attributes),
       priceInCents: variant.priceInCents,
-      promotionalPriceInCents: variant.promotionalPriceInCents,
-      currentPriceInCents: effectivePrice(
-        variant.priceInCents,
-        variant.promotionalPriceInCents,
-      ),
+      ...pricing(row.id, row.categories.map(({ categoryId }) => categoryId), variant.priceInCents, variant.promotionalPriceInCents),
       availableStock: calculateAvailableStock(
         variant.inventory?.stockOnHand ?? 0,
         variant.inventory?.stockReserved ?? 0,
@@ -158,15 +179,6 @@ function publicProductWhere(input: ListCatalogProductsInput): Prisma.ProductWher
           categories: {
             some: { category: { slug: input.categorySlug, isActive: true } },
           },
-        }
-      : {}),
-    ...(input.search
-      ? {
-          OR: [
-            { name: { contains: input.search, mode: "insensitive" } },
-            { shortDescription: { contains: input.search, mode: "insensitive" } },
-            { variants: { some: { sku: { contains: input.search.toUpperCase() } } } },
-          ],
         }
       : {}),
   };

@@ -1,20 +1,19 @@
-import { isLaurilShippingMethod, quoteShippingMethod } from "../domain/shipping";
+import { quoteShippingMethod } from "../domain/shipping";
 import type { ShippingMethodReader, ShippingProvider } from "./shipping-provider";
 
 export class CustomShippingProvider implements ShippingProvider {
   constructor(private readonly reader: ShippingMethodReader) {}
 
-  async quoteAll(itemsSubtotalInCents: bigint) {
+  async quoteAll(itemsSubtotalInCents: bigint, postalCode?: string) {
     const methods = await this.reader.listActive();
     return methods.flatMap((method) => {
-      if (!isLaurilShippingMethod(method)) return [];
-      const quote = quoteShippingMethod(method, itemsSubtotalInCents);
+      const quote = quoteShippingMethod(method, itemsSubtotalInCents, postalCode);
       return quote ? [quote] : [];
     });
   }
 
-  async quote(methodId: string, itemsSubtotalInCents: bigint) {
+  async quote(methodId: string, itemsSubtotalInCents: bigint, postalCode?: string) {
     const method = await this.reader.findActiveById(methodId);
-    return method && isLaurilShippingMethod(method) ? quoteShippingMethod(method, itemsSubtotalInCents) : null;
+    return method ? quoteShippingMethod(method, itemsSubtotalInCents, postalCode) : null;
   }
 }

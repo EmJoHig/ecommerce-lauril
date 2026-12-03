@@ -17,7 +17,7 @@ const guestHash = "a".repeat(64);
 const now = new Date("2026-09-01T12:00:00.000Z");
 
 function shipping(overrides: Partial<ShippingMethodState> = {}): ShippingMethodState {
-  return { id: ids.shipping, code: "ENVIO_LA_PLATA", name: "Entrega en La Plata", description: null, type: "LOCAL_DELIVERY", costInCents: 250000n, requiresAddress: true, minimumSubtotalInCents: null, freeShippingFromInCents: null, isActive: true, sortOrder: 1, ...overrides };
+  return { id: ids.shipping, code: "ENVIO_LA_PLATA", name: "Entrega en La Plata", description: null, type: "LOCAL_DELIVERY", costInCents: 250000n, requiresAddress: true, minimumSubtotalInCents: null, freeShippingFromInCents: null, isActive: true, sortOrder: 1, postalCodes: "1900", ...overrides };
 }
 
 function cart(overrides: Partial<CheckoutCartRecord> = {}): CheckoutCartRecord {
@@ -145,7 +145,7 @@ describe("checkout", () => {
 
   it("rechaza tarifa antigua y destino fuera de la cobertura antes de reservar", async () => {
     const old = service();
-    old.repository.method = shipping({ code: "ENVIO_FIJO", type: "FLAT_RATE", costInCents: 450000n });
+    old.repository.method = shipping({ code: "ENVIO_FIJO", type: "FLAT_RATE", costInCents: 450000n, postalCodes: null });
     await expect(old.checkout.confirm(customerInput(), now)).rejects.toThrow("ya no está disponible");
     expect(old.repository.reserved).toBe(1);
 
@@ -155,11 +155,18 @@ describe("checkout", () => {
     expect(outside.repository.reserved).toBe(1);
   });
 
-  it("rechaza una tarifa local alterada antes de crear el pedido", async () => {
+  it("usa la tarifa local configurada y registra la aceptación con el pedido", async () => {
     const { checkout, repository } = service();
     repository.method = shipping({ costInCents: 300000n });
-    await expect(checkout.confirm(customerInput(), now)).rejects.toThrow("ya no está disponible");
-    expect(repository.saved).toBeNull();
+    const run = repository.run.bind(repository);
+    const create = vi.fn();
+    vi.spyOn(repository, "run").mockImplementation((work) => run((transaction) => work({
+      ...transaction,
+      createOrder: (input) => { create(input); return transaction.createOrder(input); },
+    })));
+    const result = await checkout.confirm({ ...customerInput(), acceptedTermsVersion: "lauril-1" }, now);
+    expect(result.order.totalInCents).toBe(1120000n);
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ termsAcceptedAt: now, termsVersion: "lauril-1" }));
   });
 
   it("rechaza destinos incompatibles y fuera de cobertura sin pedidos ni reservas", async () => {

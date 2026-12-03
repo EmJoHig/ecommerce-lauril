@@ -35,7 +35,7 @@ it("acompaña el precio Desde con la medida de la variante promocionada que lo d
       attributes: { contenidoNetoCantidad: "500", contenidoNetoUnidad: "ml" } },
   ];
   const html = renderToStaticMarkup(createElement(ProductCard, { product: { ...product, variants }, storeName: "Lauril" }));
-  expect(html).toContain("<small>Desde</small><strong>$ 3.200,00</strong>");
+  expect(html).toContain("<small>Desde</small><del>$ 4.200,00</del><strong>$ 3.200,00</strong>");
   expect(html).toContain('<small class="measure-price">500 ml · $ 6.400,00 por l</small>');
   expect(html).not.toContain("$ 15.200,00 por l");
 });
@@ -56,7 +56,7 @@ describe("catálogo público B2", () => {
 
   it("muestra precios y stock por variante antes de comprar", () => {
     const html = renderToStaticMarkup(createElement(ProductDetail, {
-      name: product.name, images: [],
+      name: product.name, slug: product.slug, images: [],
       variants: product.variants.map((variant) => ({
         id: variant.id, sku: variant.sku, name: variant.name,
         price: `$ ${variant.currentPriceInCents / 100n}`, regularPrice: null,

@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { formatMeasurePrice } from "@/modules/catalog/presentation/measure-price";
 import { formatMoney } from "@/shared/domain/money";
+import { DiscountBadge } from "@/modules/promotions/presentation/discount-badge";
+import { DeliveryOptions } from "@/modules/shipping/presentation/delivery-options";
 import { ProductImage } from "@/shared/presentation/product-image";
 import { getRequestCart } from "@/modules/cart/presentation/cart-query";
 import {
@@ -33,6 +35,7 @@ export default async function CartPage() {
     );
   }
 
+  const savings = cart.items.reduce((sum, item) => sum + ((item.originalUnitPriceInCents ?? item.unitPriceInCents) - item.unitPriceInCents) * BigInt(item.quantity), 0n);
   return (
     <section className="cart-page section">
       <div className="cart-heading">
@@ -52,7 +55,8 @@ export default async function CartPage() {
                 <p className="eyebrow">SKU {item.sku}</p>
                 <h2><Link href={`/producto/${item.productSlug}`}>{item.productName}</Link></h2>
                 <p>{item.variantName}</p>
-                <strong>{formatMoney(item.unitPriceInCents)}</strong>
+                {item.originalUnitPriceInCents != null ? <del>{formatMoney(item.originalUnitPriceInCents)}</del> : null}
+                <strong>{formatMoney(item.unitPriceInCents)}</strong> <DiscountBadge percent={item.discountPercent} />
                 {item.measurePrice ? <small className="measure-price">{formatMeasurePrice(item.measurePrice)}</small> : null}
                 {item.priceChanged ? <p className="cart-notice">El precio cambió y fue recalculado.</p> : null}
                 {item.availabilityMessage ? <p className="cart-notice cart-notice--error" role="alert">{item.availabilityMessage}</p> : null}
@@ -69,6 +73,8 @@ export default async function CartPage() {
           <p className="eyebrow">Resumen</p>
           <div><span>Unidades</span><strong>{cart.itemCount}</strong></div>
           <div><span>Subtotal</span><strong className="money-amount">{formatMoney(cart.subtotalInCents)}</strong></div>
+          {savings > 0n ? <div><span>Ahorro en productos</span><strong>{formatMoney(savings)}</strong></div> : null}
+          <DeliveryOptions cartRevision={`${cart.version}:${cart.subtotalInCents}`} />
           <div><span>Envío</span><strong>A definir en checkout</strong></div>
           <div className="cart-summary__total"><span>Total parcial</span><strong className="money-amount">{formatMoney(cart.subtotalInCents)}</strong></div>
           <p>Los precios y el stock se validan nuevamente en el servidor. El carrito no reserva unidades.</p>

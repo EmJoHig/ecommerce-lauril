@@ -78,6 +78,7 @@ export function mapShippingMethod(row: Prisma.ShippingMethodGetPayload<object>):
     freeShippingFromInCents: row.freeShippingFromInCents,
     isActive: row.isActive,
     sortOrder: row.sortOrder,
+    postalCodes: row.postalCodes,
   };
 }
 

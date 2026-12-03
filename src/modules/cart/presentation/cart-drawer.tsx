@@ -6,9 +6,12 @@ import { ProductImage } from "@/shared/presentation/product-image";
 import { CartQuantityControl, RemoveCartItemButton } from "./cart-controls";
 import { cartOpenEvent, cartUpdatedEvent } from "./cart-events";
 
+import { DiscountBadge } from "@/modules/promotions/presentation/discount-badge";
+
 export type CartDrawerView = Readonly<{
   itemCount: number;
   subtotal: string;
+  savings?: string | null;
   hasIssues: boolean;
   items: ReadonlyArray<Readonly<{
     id: string;
@@ -21,6 +24,8 @@ export type CartDrawerView = Readonly<{
     quantity: number;
     availableStock: number;
     unitPrice: string;
+    originalPrice?: string | null;
+    discountPercent?: number | null;
     measurePrice?: string | null;
     lineSubtotal: string;
     availability: string;
@@ -147,7 +152,7 @@ export function CartDrawer({ cart, deliveryOptions }: { cart: CartDrawerView; de
                           <div><h3><Link href={`/producto/${item.productSlug}`} onClick={() => setOpen(false)}>{item.productName}</Link></h3><p>{item.variantName}</p></div>
                           <RemoveCartItemButton iconOnly variantId={item.variantId} />
                         </div>
-                        <div className="drawer-item__price"><span>{item.unitPrice}{item.measurePrice ? <small className="measure-price">{item.measurePrice}</small> : null}</span><strong>{item.lineSubtotal}</strong></div>
+                        <div className="drawer-item__price"><span>{item.originalPrice ? <del>{item.originalPrice}</del> : null} {item.unitPrice} <DiscountBadge percent={item.discountPercent} />{item.measurePrice ? <small className="measure-price">{item.measurePrice}</small> : null}</span><strong>{item.lineSubtotal}</strong></div>
                         <CartQuantityControl compact currentQuantity={item.quantity} key={`${item.variantId}-${item.quantity}`} maximum={item.availableStock} variantId={item.variantId} />
                         {item.availabilityMessage ? <p className="cart-notice cart-notice--error" role="alert">{item.availabilityMessage}</p> : null}
                       </div>
@@ -155,12 +160,13 @@ export function CartDrawer({ cart, deliveryOptions }: { cart: CartDrawerView; de
                   ))}
                 </div>
 
-                {deliveryOptions}
+                {open ? deliveryOptions : null}
               </div>
 
               <footer className="cart-drawer__footer">
                 <dl className="drawer-totals">
                   <div><dt>Subtotal</dt><dd>{cart.subtotal}</dd></div>
+                  {cart.savings ? <div><dt>Ahorro en productos</dt><dd>{cart.savings}</dd></div> : null}
                   <div><dt>Envío</dt><dd>A definir en checkout</dd></div>
                   <div className="drawer-totals__total"><dt>Total parcial</dt><dd>{cart.subtotal}</dd></div>
                 </dl>

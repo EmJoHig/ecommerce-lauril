@@ -23,12 +23,14 @@ export type ShippingMethodState = Readonly<{
   freeShippingFromInCents: bigint | null;
   isActive: boolean;
   sortOrder: number;
+  postalCodes?: string | null;
 }>;
 
 export type ShippingMethodDraft = Omit<ShippingMethodState, "id">;
 
 export type ShippingQuote = Readonly<{
   methodId: string;
+  pricePending?: boolean;
   code: string;
   name: string;
   description: string | null;
@@ -62,16 +64,19 @@ export function validateShippingMethodDraft(state: ShippingMethodDraft): Shippin
     throw new ValidationError("El orden debe ser un entero no negativo.");
   }
   assertAddressPolicy(state.type, state.requiresAddress);
-  return { ...state, code: normalizeShippingCode(state.code), name, description };
+  const postalCodes = state.postalCodes?.split(/[\s,]+/).filter(Boolean).map(normalizePostalCode) ?? [];
+  if (postalCodes.some((code) => !code)) throw new ValidationError("Ingresá códigos postales argentinos válidos.");
+  return { ...state, code: normalizeShippingCode(state.code), name, description, postalCodes: [...new Set(postalCodes)].join(", ") || null };
 }
 
 export function quoteShippingMethod(
   stateInput: ShippingMethodState,
   itemsSubtotalInCents: bigint,
+  postalCode?: string,
 ): ShippingQuote | null {
   const state = validateShippingMethod(stateInput);
   money(itemsSubtotalInCents);
-  if (!state.isActive) return null;
+  if (!state.isActive || !coversPostalCode(state, postalCode)) return null;
   if (state.minimumSubtotalInCents !== null && itemsSubtotalInCents < state.minimumSubtotalInCents) {
     return null;
   }
@@ -85,29 +90,35 @@ export function quoteShippingMethod(
     type: state.type,
     amountInCents: isFree ? 0n : state.costInCents,
     requiresAddress: state.requiresAddress,
+    pricePending: state.type === "TO_COORDINATE" && state.costInCents === 0n && !isFree,
   };
 }
 
-const laurilMethods = {
-  RETIRO_LOCAL: { type: "PICKUP", costInCents: 0n, requiresAddress: false },
-  ENVIO_LA_PLATA: { type: "LOCAL_DELIVERY", costInCents: 250000n, requiresAddress: true },
-  ENVIO_BERISSO: { type: "LOCAL_DELIVERY", costInCents: 350000n, requiresAddress: true },
-} as const;
+export function normalizePostalCode(value: string): string | null {
+  const code = value.toUpperCase().replace(/\s+/g, "");
+  return /^(?:\d{4}|[A-Z]\d{4}(?:[A-Z]{3})?)$/.test(code) ? code : null;
+}
 
-export function isLaurilShippingMethod(method: ShippingMethodState): boolean {
-  const expected = laurilMethods[method.code as keyof typeof laurilMethods];
-  return Boolean(expected && method.isActive && method.type === expected.type
-    && method.costInCents === expected.costInCents
-    && method.requiresAddress === expected.requiresAddress
-    && method.minimumSubtotalInCents === null
-    && method.freeShippingFromInCents === null);
+export function shippingCoverageMissing(method: ShippingMethodState): boolean {
+  return (method.type === "LOCAL_DELIVERY" || method.type === "FLAT_RATE") && !method.postalCodes;
+}
+
+function coversPostalCode(method: ShippingMethodState, postalCode?: string): boolean {
+  if (method.type === "PICKUP") return true;
+  if (!method.postalCodes) return !shippingCoverageMissing(method);
+  const codes = method.postalCodes.split(", ");
+  const code = normalizePostalCode(postalCode ?? "");
+  return !!code && codes.some((allowed) => (
+    code === allowed || (allowed.length === 4 && code.slice(1, 5) === allowed)
+    || (allowed.length === 5 && code.startsWith(allowed))
+  ));
 }
 
 export function assertLaurilShippingAddress(
   code: string,
   address: Readonly<{ city: string; province: string }> | null,
 ): void {
-  if (code === "RETIRO_LOCAL") return;
+  if (code !== "ENVIO_LA_PLATA" && code !== "ENVIO_BERISSO") return;
   const expectedCity = code === "ENVIO_LA_PLATA" ? "la plata" : "berisso";
   const normalizedCity = address ? normalizeLocation(address.city) : "";
   const normalizedProvince = address ? normalizeLocation(address.province) : "";

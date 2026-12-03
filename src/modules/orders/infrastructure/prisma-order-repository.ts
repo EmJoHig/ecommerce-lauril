@@ -1,3 +1,4 @@
+import { loadPromotionPricing } from "@/modules/promotions/infrastructure/prisma-promotion-pricing";
 import { readNetContent } from "@/modules/catalog/domain/net-content";
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { ConflictError } from "@/shared/domain/errors";
@@ -21,7 +22,7 @@ import { reservationNotReleasedWhere } from "./prisma-order-filters";
 const checkoutCartInclude = {
   items: {
     orderBy: [{ createdAt: "asc" as const }, { id: "asc" as const }],
-    include: { variant: { include: { product: true, inventory: true } } },
+    include: { variant: { include: { product: { include: { categories: { select: { categoryId: true } } } }, inventory: true } } },
   },
 } satisfies Prisma.CartInclude;
 
@@ -42,7 +43,7 @@ export class PrismaOrderRepository implements OrderRepository {
       where: { ...ownerWhere(owner), status: "ACTIVE", expiresAt: { gt: now } },
       include: checkoutCartInclude,
     });
-    return cart ? mapCheckoutCart(cart) : null;
+    return cart ? mapCheckoutCart(cart, await loadPromotionPricing(this.prisma, now)) : null;
   }
 
   async findCustomer(customerId: string): Promise<CheckoutCustomerRecord | null> {
@@ -187,9 +188,9 @@ function createTransaction(tx: Transaction): CheckoutTransaction {
       const row = await tx.order.findUnique({ where: { checkoutKeyHash }, include: orderInclude });
       return row ? mapOrder(row) : null;
     },
-    findCart: async (owner) => {
+    findCart: async (owner, now) => {
       const row = await tx.cart.findFirst({ where: ownerWhere(owner), include: checkoutCartInclude });
-      return row ? mapCheckoutCart(row) : null;
+      return row ? mapCheckoutCart(row, await loadPromotionPricing(tx, now)) : null;
     },
     findCustomer: async (customerId) => {
       const row = await tx.customer.findUnique({ where: { id: customerId }, include: { user: true } });
@@ -219,6 +220,8 @@ function createTransaction(tx: Transaction): CheckoutTransaction {
           customerId: input.customerId,
           shippingMethodId: input.shippingMethodId,
           checkoutKeyHash: input.checkoutKeyHash,
+          termsAcceptedAt: input.termsAcceptedAt ?? null,
+          termsVersion: input.termsVersion ?? null,
           guestAccessTokenHash: input.guestAccessTokenHash,
           status: "PENDING_PAYMENT",
           buyerFirstName: input.buyer.firstName,
@@ -325,7 +328,7 @@ function ownerWhere(owner: CheckoutOwner) {
     : { guestTokenHash: owner.tokenHash };
 }
 
-function mapCheckoutCart(row: CheckoutCartRow): CheckoutCartRecord {
+function mapCheckoutCart(row: CheckoutCartRow, pricing: Awaited<ReturnType<typeof loadPromotionPricing>>): CheckoutCartRecord {
   return {
     id: row.id,
     status: row.status,
@@ -340,7 +343,7 @@ function mapCheckoutCart(row: CheckoutCartRow): CheckoutCartRecord {
         name: item.variant.name,
         isActive: item.variant.isActive,
         priceInCents: item.variant.priceInCents,
-        promotionalPriceInCents: item.variant.promotionalPriceInCents,
+        ...pricing(item.variant.productId, item.variant.product.categories.map(({ categoryId }) => categoryId), item.variant.priceInCents, item.variant.promotionalPriceInCents),
         netContent: readNetContent(item.variant.attributes),
         product: {
           id: item.variant.product.id,
@@ -429,6 +432,8 @@ function mapOrder(row: OrderRow): OrderView {
       variantName: item.variantName,
       sku: item.sku,
       unitPriceInCents: item.unitPriceInCents,
+      originalUnitPriceInCents: item.originalUnitPriceInCents,
+      discountBasisPoints: item.discountBasisPoints,
       quantity: item.quantity,
       subtotalInCents: item.subtotalInCents,
     })),

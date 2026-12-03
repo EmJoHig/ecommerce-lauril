@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { purchaseTermsVersion } from "@/modules/orders/domain/purchase-terms";
 import { CustomerService } from "@/modules/customers/application/customer-service";
 import type { CustomerRecord, CustomerRepository } from "@/modules/customers/application/customer-repository";
 
@@ -9,7 +10,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("server-only", () => ({}));
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers(), cookies: async () => ({ get: () => ({ value: "1900" }) }) }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("@/shared/infrastructure/rate-limit", () => ({ assertRateLimit: vi.fn() }));
@@ -72,10 +73,10 @@ describe("fronteras de checkout autenticado", () => {
   });
 
   it("checkout tolera parámetros carrito repetidos sin perder el formulario", async () => {
-    mocks.prepare.mockResolvedValue({ buyer: customer, addresses: [], items: [], shippingQuotes: [], itemsSubtotalInCents: 0n });
+    mocks.prepare.mockResolvedValue({ buyer: customer, addresses: [], items: [], shippingQuotes: [], itemsSubtotalInCents: 0n, postalCode: "1900" });
     const searchParams = Promise.resolve({ carrito: ["fusionado", "ajustado-1-0"] });
     await expect(CheckoutPage({ searchParams })).resolves.toMatchObject({ type: "section" });
-    expect(mocks.prepare).toHaveBeenCalledWith({ kind: "customer", customerId: customer.id });
+    expect(mocks.prepare).toHaveBeenCalledWith({ kind: "customer", customerId: customer.id }, expect.any(Date), "1900");
     expect(mocks.deleteGuestCookie).not.toHaveBeenCalled();
   });
 
@@ -106,7 +107,7 @@ describe("fronteras de checkout autenticado", () => {
     const form = new FormData();
     const reviewKey = "B".repeat(43);
     form.set("checkoutKey", "A".repeat(43));
-    form.set("acceptTerms", "yes");
+    form.set("confirmTermsVersion", purchaseTermsVersion);
     form.set("reviewKey", reviewKey);
     form.set("shippingMethodId", "10000000-0000-4000-8000-000000000007");
     form.set("customerId", "identidad-manipulada");

@@ -19,7 +19,7 @@ export default async function ShippingInformationPage() {
         <p>La entrega a domicilio está limitada a La Plata y Berisso, provincia de Buenos Aires, según la cobertura de las modalidades habilitadas. El checkout muestra las opciones disponibles para tu carrito, su costo y el total antes de confirmar. Si elegís envío a domicilio, revisá que la localidad y la dirección correspondan a la opción seleccionada.</p>
         {methods.length ? <ul>{methods.map((method) => (
           <li key={method.id}>
-            <strong>{method.name}</strong> · Tarifa base {formatMoney(method.costInCents)}
+            <strong>{method.name}</strong> · {method.type === "TO_COORDINATE" && method.costInCents === 0n ? "Importe a coordinar" : `Tarifa base ${formatMoney(method.costInCents)}`}
             {method.minimumSubtotalInCents !== null ? <> · Compra mínima {formatMoney(method.minimumSubtotalInCents)}</> : null}
             {method.freeShippingFromInCents !== null ? <> · Sin cargo desde {formatMoney(method.freeShippingFromInCents)}</> : null}
             {method.description ? <p>{method.description}</p> : null}

@@ -104,7 +104,6 @@ button { color: inherit; }
 .store-footer { background: #20271f; color: #bfc5b8; display: grid; font-size: .82rem; gap: 5rem; grid-template-columns: 2fr 1fr 1fr; padding: 4rem clamp(2rem,6vw,6.5rem); }
 .store-footer > div { display: flex; flex-direction: column; gap: .7rem; }
 .store-footer strong { color: white; }
-.store-footer .withdrawal-link { color: #fff; font-weight: 800; text-decoration: underline; text-underline-offset: 4px; }
 .brand--footer { color: white; margin: 0; }
 .store-shell .legal-page { margin-inline: auto; max-width: 900px; padding-inline: clamp(1rem, 4vw, 2rem); }
 .store-shell .legal-page h1 { font-family: var(--font-sans); font-size: clamp(2.5rem, 6vw, 4.5rem); letter-spacing: -.05em; line-height: 1.05; }
@@ -509,7 +508,6 @@ button { color: inherit; }
 
 @media (max-width: 800px) {
   .store-header { min-height: 68px; }
-  .store-header__actions span:first-child { display: none; }
   .hero { grid-template-columns: 1fr; }
   .hero__copy { padding: 5rem 1.4rem; }
   .hero__visual { min-height: 520px; }
@@ -627,7 +625,20 @@ button { color: inherit; }
 .store-shell .announcement span { align-items: center; display: inline-flex; }
 .store-shell .announcement { flex-wrap: wrap; gap: clamp(.7rem, 3vw, 2rem); text-align: center; }
 .store-shell .announcement__withdrawal { color: #fff; font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
-.store-shell .store-footer .withdrawal-link { color: var(--brand-red); font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+.store-shell .store-footer .withdrawal-link {
+  align-items: center;
+  align-self: flex-start;
+  background: var(--brand-red);
+  border-radius: .5rem;
+  color: #fff;
+  display: inline-flex;
+  font-weight: 800;
+  min-height: 44px;
+  padding: .55rem .85rem;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.store-shell .store-footer .withdrawal-link:hover { background: #95171d; color: #fff; }
 .store-shell .announcement span + span::before { color: var(--brand-red); content: "•"; margin: 0 1.4rem; }
 
 .store-shell .store-header {
@@ -796,7 +807,7 @@ button { color: inherit; }
 .store-shell .drawer-item__heading h3 { font-size: .9rem; line-height: 1.25; margin: 0; }
 .store-shell .drawer-item__heading p { color: var(--muted); font-size: .7rem; margin: .3rem 0 0; }
 .store-shell .drawer-item__price { align-items: center; display: flex; font-size: .75rem; justify-content: space-between; margin: .8rem 0; }
-.store-shell .drawer-item__price span { color: var(--muted); }
+.store-shell .drawer-item__price > span { color: var(--muted); }
 .store-shell .drawer-item__price strong { font-size: .85rem; }
 .store-shell .cart-remove-form { min-width: 26px; }
 .store-shell .cart-remove-button--icon { align-items: center; border-radius: 8px; display: flex; height: 32px; justify-content: center; width: 32px; }
@@ -812,7 +823,15 @@ button { color: inherit; }
 .store-shell .shipping-estimator summary::-webkit-details-marker { display: none; }
 .store-shell .shipping-estimator[open] summary span { transform: rotate(45deg); }
 .store-shell .shipping-estimator summary span { color: var(--brand-red); font-size: 1.2rem; transition: transform 180ms ease; }
-.store-shell .shipping-estimator > div { padding-bottom: 1.2rem; }
+.store-shell .shipping-estimator { padding: .85rem 0; }
+.store-shell .shipping-estimator > div + div { margin-top: .65rem; }
+.store-shell .shipping-estimator__methods { margin-top: .7rem; font-size: .8rem; }
+.store-shell .shipping-estimator__methods ul { border: 1px solid var(--line); border-radius: .55rem; list-style: none; margin: .35rem 0 0; padding: 0; }
+.store-shell .shipping-estimator__methods li { padding: .65rem; }
+.store-shell .shipping-estimator__methods li + li { border-top: 1px solid var(--line); }
+.store-shell .discount-badge { display: inline-block; padding: .15rem .35rem; border-radius: .25rem; background: #fce8e8; color: #95171d; font-size: .7rem; font-weight: 800; white-space: nowrap; }
+.store-shell .checkout-delivery-note { color: var(--muted); font-size: .85rem; }
+.store-shell .checkout-payment-note { margin: .65rem 0 0; text-align: center; font-size: .75rem; }
 .store-shell .shipping-estimator label { display: block; font-size: .68rem; font-weight: 800; margin-bottom: .45rem; }
 .store-shell .shipping-estimator__form { display: grid; gap: .5rem; grid-template-columns: minmax(0, 1fr) auto; }
 .store-shell .shipping-estimator input { border: 1px solid #ddd; border-radius: 10px; min-width: 0; padding: .7rem; }
