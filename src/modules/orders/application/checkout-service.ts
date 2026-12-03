@@ -3,10 +3,11 @@ import { pricePerMeasure, type MeasurePrice } from "@/modules/catalog/domain/net
 import { assertCartLineCanBeSet, currentCartUnitPrice } from "@/modules/cart/domain/cart";
 import type { CustomerAddressInput } from "@/modules/customers/domain/customer";
 import { calculateReservation, calculateReservationRelease } from "@/modules/inventory/domain/inventory";
-import { assertLaurilShippingAddress, isLaurilShippingMethod, quoteShippingMethod, type ShippingQuote } from "@/modules/shipping/domain/shipping";
+import { assertLaurilShippingAddress, normalizePostalCode, quoteShippingMethod, type ShippingQuote } from "@/modules/shipping/domain/shipping";
 import type { ShippingProvider } from "@/modules/shipping/application/shipping-provider";
 import { ConflictError, NotFoundError, UnauthorizedError, ValidationError } from "@/shared/domain/errors";
 import { assertOrderTransition, calculateOrderLine, calculateOrderTotals, normalizeBuyerSnapshot, normalizeOrderAddress, validateId } from "../domain/order";
+import { purchaseTermsVersion } from "../domain/purchase-terms";
 import { CheckoutReviewChangedError, hashCheckoutKey, hashCheckoutReview } from "../domain/checkout-key";
 import type { CheckoutAddressRecord, CheckoutCartRecord, CheckoutOwner, OrderItemView, OrderRepository, OrderView } from "./order-repository";
 
@@ -15,6 +16,7 @@ export type CheckoutPreparation = Readonly<{
   addresses: ReadonlyArray<CheckoutAddressRecord>;
   items: ReadonlyArray<OrderItemView & { measurePrice: MeasurePrice | null }>;
   shippingQuotes: ReadonlyArray<ShippingQuote & Readonly<{ totalInCents: bigint; reviewKey: string }>>;
+  postalCode: string | null;
   itemsSubtotalInCents: bigint;
 }>;
 
@@ -23,6 +25,8 @@ export type ConfirmCheckoutInput = Readonly<{
   checkoutKey: string;
   shippingMethodId: string;
   reviewKey?: string;
+  acceptedTermsVersion?: string;
+  deliveryPostalCode?: string;
   savedAddressId?: string | null;
   newAddress?: CustomerAddressInput | null;
 }>;
@@ -36,20 +40,24 @@ export class CheckoutService {
     private readonly reservationMinutes = 15,
   ) {}
 
-  async prepare(owner: CheckoutOwner, now = new Date()): Promise<CheckoutPreparation> {
+  async prepare(owner: CheckoutOwner, now = new Date(), postalCode?: string): Promise<CheckoutPreparation> {
     const customerOwner = validateOwner(owner);
     const cart = await this.repository.findCheckoutCart(customerOwner, now);
     if (!cart || cart.items.length === 0) throw new ValidationError("El carrito está vacío.");
-    const itemsSubtotalInCents = validateCartAndSubtotal(cart);
     const customer = await this.repository.findCustomer(customerOwner.customerId);
     if (!customer || customer.status !== "ACTIVE" || customer.userStatus !== "ACTIVE") {
       throw new NotFoundError("No se encontró la cuenta activa.");
     }
     const items = checkoutItems(cart);
-    const shippingQuotes = await this.shippingProvider.quoteAll(itemsSubtotalInCents);
+    const itemsSubtotalInCents = items.reduce((sum, item) => sum + item.subtotalInCents, 0n);
+    const addresses = await this.repository.listCustomerAddresses(customer.id);
+    const defaultAddress = addresses.find((address) => address.isDefault) ?? addresses[0];
+    const resolvedPostalCode = normalizePostalCode(postalCode ?? defaultAddress?.postalCode ?? "");
+    const shippingQuotes = await this.shippingProvider.quoteAll(itemsSubtotalInCents, resolvedPostalCode ?? undefined);
     return {
       buyer: normalizeBuyerSnapshot(customer),
-      addresses: await this.repository.listCustomerAddresses(customer.id),
+      addresses,
+      postalCode: resolvedPostalCode,
       items: items.map((item) => ({
         ...toOrderItemView(item),
         measurePrice: pricePerMeasure(item.unitPriceInCents, item.netContent),
@@ -83,7 +91,7 @@ export class CheckoutService {
             return { order: existing, reused: true };
           }
 
-          const cart = await transaction.findCart(owner);
+          const cart = await transaction.findCart(owner, now);
           if (!cart || cart.status !== "ACTIVE" || cart.expiresAt <= now || cart.items.length === 0) {
             throw new ValidationError("El carrito está vacío o ya fue convertido.");
           }
@@ -95,19 +103,25 @@ export class CheckoutService {
             shippingAmountInCents: 0n,
           }).itemsSubtotalInCents;
           const method = await transaction.findShippingMethod(shippingMethodId);
-          const quote = method && isLaurilShippingMethod(method) ? quoteShippingMethod(method, itemsSubtotalInCents) : null;
+          const address = method?.requiresAddress ? await resolveAddress(transaction, owner, input) : null;
+          const postalCode = normalizePostalCode(address?.postalCode ?? input.deliveryPostalCode ?? "");
+          if (address && !postalCode) throw new ValidationError("Ingresá un código postal argentino válido.");
+          const quote = method ? quoteShippingMethod(method, itemsSubtotalInCents, postalCode ?? undefined) : null;
+          if (input.acceptedTermsVersion && input.acceptedTermsVersion !== purchaseTermsVersion) {
+            throw new CheckoutReviewChangedError("Las condiciones de compra se actualizaron. Revisalas antes de confirmar.");
+          }
           if (input.reviewKey && (!quote || input.reviewKey !== checkoutReviewKey(items, quote))) {
             throw new CheckoutReviewChangedError("Cambió el carrito o la entrega. Revisá el resumen actualizado antes de confirmar.");
           }
           if (!quote) throw new ValidationError("El método de entrega ya no está disponible.");
-          const address = quote.requiresAddress
-            ? await resolveAddress(transaction, owner, input)
-            : null;
+          if (quote.pricePending) throw new ValidationError("Este envío requiere acordar el importe antes de confirmar.");
           assertLaurilShippingAddress(quote.code, address);
           const totals = calculateOrderTotals({
             lineSubtotalsInCents: items.map(({ subtotalInCents }) => subtotalInCents),
             shippingAmountInCents: quote.amountInCents,
           });
+
+          if (totals.totalInCents === 0n) throw new ValidationError("Los pedidos sin importe final no pueden confirmarse desde este checkout.");
 
           for (const item of items) {
             const stockReserved = calculateReservation(
@@ -127,6 +141,7 @@ export class CheckoutService {
             customerId: owner.customerId,
             shippingMethodId: quote.methodId,
             checkoutKeyHash,
+            ...(input.acceptedTermsVersion ? { termsVersion: purchaseTermsVersion, termsAcceptedAt: now } : {}),
             guestAccessTokenHash: null,
             buyer,
             shipping: {
@@ -209,13 +224,6 @@ function validateOwner(owner: CheckoutOwner): Extract<CheckoutOwner, { kind: "cu
   return { kind: "customer", customerId: z.uuid().parse(owner.customerId) };
 }
 
-function validateCartAndSubtotal(cart: CheckoutCartRecord): bigint {
-  return calculateOrderTotals({
-    lineSubtotalsInCents: checkoutItems(cart).map(({ subtotalInCents }) => subtotalInCents),
-    shippingAmountInCents: 0n,
-  }).itemsSubtotalInCents;
-}
-
 function checkoutItems(cart: CheckoutCartRecord) {
   return cart.items.map(({ quantity, variant }) => {
     if (!variant.inventory) throw new ValidationError(`La variante ${variant.sku} no posee inventario.`);
@@ -236,6 +244,8 @@ function checkoutItems(cart: CheckoutCartRecord) {
       variantName: variant.name,
       sku: variant.sku,
       unitPriceInCents,
+      originalUnitPriceInCents: unitPriceInCents < variant.priceInCents ? variant.priceInCents : null,
+      discountBasisPoints: variant.discountPercent == null ? null : Math.round(variant.discountPercent * 100),
       quantity,
       subtotalInCents: calculateOrderLine(unitPriceInCents, quantity),
       inventory: variant.inventory,
@@ -246,10 +256,10 @@ function checkoutItems(cart: CheckoutCartRecord) {
 
 function checkoutReviewKey(items: ReadonlyArray<OrderItemView>, quote: ShippingQuote): string {
   const lines = items.map((item) => JSON.stringify([
-    item.sku, item.productName, item.variantName, item.quantity, item.unitPriceInCents.toString(),
+    item.sku, item.productName, item.variantName, item.quantity, item.unitPriceInCents.toString(), item.originalUnitPriceInCents?.toString(), item.discountBasisPoints,
   ])).sort();
   return hashCheckoutReview([
-    lines, quote.methodId, quote.name, quote.description, quote.requiresAddress, quote.amountInCents.toString(),
+    purchaseTermsVersion, lines, quote.methodId, quote.name, quote.description, quote.requiresAddress, quote.amountInCents.toString(), quote.pricePending,
   ]);
 }
 
@@ -259,6 +269,8 @@ function toOrderItemView(item: ReturnType<typeof checkoutItems>[number]) {
     variantName: item.variantName,
     sku: item.sku,
     unitPriceInCents: item.unitPriceInCents,
+    originalUnitPriceInCents: item.originalUnitPriceInCents,
+    discountBasisPoints: item.discountBasisPoints,
     quantity: item.quantity,
     subtotalInCents: item.subtotalInCents,
   };

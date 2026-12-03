@@ -6,6 +6,6 @@ export interface ShippingMethodReader {
 }
 
 export interface ShippingProvider {
-  quoteAll(itemsSubtotalInCents: bigint): Promise<ReadonlyArray<ShippingQuote>>;
-  quote(methodId: string, itemsSubtotalInCents: bigint): Promise<ShippingQuote | null>;
+  quoteAll(itemsSubtotalInCents: bigint, postalCode?: string): Promise<ReadonlyArray<ShippingQuote>>;
+  quote(methodId: string, itemsSubtotalInCents: bigint, postalCode?: string): Promise<ShippingQuote | null>;
 }

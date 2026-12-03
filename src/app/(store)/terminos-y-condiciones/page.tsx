@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getPublicStoreSettings } from "@/modules/store-settings/infrastructure/store-settings-composition";
+import { purchaseTermsVersion } from "@/modules/orders/domain/purchase-terms";
 import { PrintPageButton } from "../legal-information";
 
 export const metadata: Metadata = { title: "Términos y condiciones" };
@@ -11,6 +12,7 @@ export default async function TermsPage() {
     <article className="legal-page section">
       <h1>Términos y condiciones</h1>
       <PrintPageButton />
+      <p>Versión {purchaseTermsVersion}</p>
       <section>
         <h2>Comercio y productos</h2>
         <p>Estas condiciones se aplican a las compras de productos {settings.storeName} en esta tienda. Podés consultar la identificación del vendedor y sus canales en <Link href="/informacion-comercial">información comercial</Link>.</p>

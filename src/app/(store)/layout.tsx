@@ -2,7 +2,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
 import { CartIndicator } from "@/modules/cart/presentation/cart-indicator";
-import { getCatalogService } from "@/modules/catalog/infrastructure/catalog-composition";
 import { HeaderSearch } from "@/modules/catalog/presentation/header-search";
 import { getCurrentCustomer } from "@/modules/customers/presentation/customer-session";
 import { logoutCustomerAction } from "@/modules/customers/presentation/customer-actions";
@@ -12,20 +11,13 @@ import { ContactModal } from "./contact-modal";
 import { NavigationLoading } from "./navigation-loading";
 
 export default async function StoreLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const [customer, settings, searchProducts] = await Promise.all([
+  const [customer, settings] = await Promise.all([
     getCurrentCustomer(),
     getPublicStoreSettings(),
-    getCatalogService().listProducts({ limit: 100 }),
   ]);
   return (
     <div className="store-shell">
       <Suspense fallback={null}><NavigationLoading /></Suspense>
-      <div className="announcement">
-        <span><TruckIcon /> Consultá las opciones de entrega</span>
-        <Link className="announcement__withdrawal" href="/arrepentimiento">BOTÓN DE ARREPENTIMIENTO</Link>
-        {/* <span><HeartIcon /> Productos que acompañan</span> */}
-        {/* <span><CardIcon /> Múltiples medios de pago</span> */}
-      </div>
       <header className="store-header">
         <Link className="brand" href="/" aria-label={`${settings.storeName}, inicio`}>
           <Image alt={settings.storeName} className="brand__logo" height={122} preload src="/brand/lauril-logo.png" width={128} />
@@ -36,7 +28,7 @@ export default async function StoreLayout({ children }: Readonly<{ children: Rea
           <ContactModal />
         </nav>
         <div className="store-header__actions">
-          <HeaderSearch products={searchProducts.map((product) => ({ name: product.name, slug: product.slug, imageUrl: product.imageUrl, imageAlt: product.imageAlt ?? product.name }))} />
+          <HeaderSearch />
           {customer ? <Link aria-label="Ir a mi cuenta" className="header-account" href="/mi-cuenta"><AccountIcon /><span>Mi cuenta</span></Link> : <Link aria-label="Ingresar a mi cuenta" className="header-account" href="/login"><AccountIcon /><span>Ingresar</span></Link>}
           <CartIndicator />
           <details className="store-mobile-nav"><summary aria-label="Abrir menú"><MenuIcon /></summary><nav aria-label="Navegación mobile"><Link href="/">Inicio</Link><Link href="/productos">Productos</Link><ContactModal />{customer ? <><Link href="/mi-cuenta">Mi cuenta</Link><form action={logoutCustomerAction}><button type="submit">Cerrar sesión</button></form></> : <><Link href="/login">Ingresar</Link><Link href="/registro">Crear cuenta</Link></>}</nav></details>

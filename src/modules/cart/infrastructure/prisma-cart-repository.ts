@@ -1,3 +1,4 @@
+import { loadPromotionPricing } from "@/modules/promotions/infrastructure/prisma-promotion-pricing";
 import { readNetContent } from "@/modules/catalog/domain/net-content";
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { ConflictError } from "@/shared/domain/errors";
@@ -13,6 +14,7 @@ import type {
 const variantInclude = {
   product: {
     include: {
+      categories: { select: { categoryId: true } },
       images: {
         orderBy: [{ sortOrder: "asc" as const }, { createdAt: "asc" as const }],
         take: 1,
@@ -41,7 +43,7 @@ export class PrismaCartRepository implements CartRepository {
       where: { guestTokenHash: tokenHash, status: "ACTIVE", expiresAt: { gt: now } },
       include: cartInclude,
     });
-    return cart ? mapCart(cart) : null;
+    return cart ? mapCart(cart, await loadPromotionPricing(this.prisma, now)) : null;
   }
 
   async findActiveByCustomerId(customerId: string, now: Date): Promise<CartRecord | null> {
@@ -49,7 +51,7 @@ export class PrismaCartRepository implements CartRepository {
       where: { customerId, status: "ACTIVE", expiresAt: { gt: now } },
       include: cartInclude,
     });
-    return cart ? mapCart(cart) : null;
+    return cart ? mapCart(cart, await loadPromotionPricing(this.prisma, now)) : null;
   }
 
   async run<T>(work: (transaction: CartTransaction) => Promise<T>): Promise<T> {
@@ -64,6 +66,8 @@ export class PrismaCartRepository implements CartRepository {
 }
 
 function createTransaction(transaction: Transaction): CartTransaction {
+  let pricing: ReturnType<typeof loadPromotionPricing> | undefined;
+  const getPricing = () => pricing ??= loadPromotionPricing(transaction);
   return {
     findCartByTokenHash: async (tokenHash) => {
       const cart = await transaction.cart.findFirst({
@@ -109,14 +113,14 @@ function createTransaction(transaction: Transaction): CartTransaction {
         where: { id: variantId },
         include: variantInclude,
       });
-      return variant ? mapVariant(variant) : null;
+      return variant ? mapVariant(variant, await getPricing()) : null;
     },
     findItem: async (cartId, variantId) => {
       const item = await transaction.cartItem.findUnique({
         where: { cartId_variantId: { cartId, variantId } },
         include: { variant: { include: variantInclude } },
       });
-      return item ? mapItem(item) : null;
+      return item ? mapItem(item, await getPricing()) : null;
     },
     setItem: async (input) => {
       await transaction.cartItem.upsert({
@@ -173,6 +177,7 @@ function createTransaction(transaction: Transaction): CartTransaction {
           where: { id: cartId },
           include: cartInclude,
         }),
+        await getPricing(),
       ),
   };
 }
@@ -188,7 +193,9 @@ function mapIdentity(row: {
   return row;
 }
 
-function mapVariant(row: VariantRow): CartVariantRecord {
+type Pricing = Awaited<ReturnType<typeof loadPromotionPricing>>;
+
+function mapVariant(row: VariantRow, pricing: Pricing): CartVariantRecord {
   const image = row.product.images[0];
   return {
     id: row.id,
@@ -196,7 +203,7 @@ function mapVariant(row: VariantRow): CartVariantRecord {
     name: row.name,
     isActive: row.isActive,
     priceInCents: row.priceInCents,
-    promotionalPriceInCents: row.promotionalPriceInCents,
+    ...pricing(row.productId, row.product.categories.map(({ categoryId }) => categoryId), row.priceInCents, row.promotionalPriceInCents),
     netContent: readNetContent(row.attributes),
     product: {
       id: row.product.id,
@@ -214,21 +221,21 @@ function mapVariant(row: VariantRow): CartVariantRecord {
   };
 }
 
-function mapItem(row: CartRow["items"][number]): CartItemRecord {
+function mapItem(row: CartRow["items"][number], pricing: Pricing): CartItemRecord {
   return {
     id: row.id,
     variantId: row.variantId,
     quantity: row.quantity,
     unitPriceSnapshotInCents: row.unitPriceSnapshotInCents,
     createdAt: row.createdAt,
-    variant: mapVariant(row.variant),
+    variant: mapVariant(row.variant, pricing),
   };
 }
 
-function mapCart(row: CartRow): CartRecord {
+function mapCart(row: CartRow, pricing: Pricing): CartRecord {
   return {
     ...mapIdentity(row),
-    items: row.items.map(mapItem),
+    items: row.items.map((item) => mapItem(item, pricing)),
   };
 }
 

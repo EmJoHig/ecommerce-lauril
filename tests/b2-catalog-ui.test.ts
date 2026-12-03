@@ -56,7 +56,7 @@ describe("catálogo público B2", () => {
 
   it("muestra precios y stock por variante antes de comprar", () => {
     const html = renderToStaticMarkup(createElement(ProductDetail, {
-      name: product.name, images: [],
+      name: product.name, slug: product.slug, images: [],
       variants: product.variants.map((variant) => ({
         id: variant.id, sku: variant.sku, name: variant.name,
         price: `$ ${variant.currentPriceInCents / 100n}`, regularPrice: null,

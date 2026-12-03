@@ -55,6 +55,8 @@ export type CartLineView = Readonly<{
   quantity: number;
   availableStock: number;
   unitPriceInCents: bigint;
+  originalUnitPriceInCents?: bigint | null;
+  discountPercent?: number | null;
   measurePrice?: MeasurePrice | null;
   lineSubtotalInCents: bigint;
   priceChanged: boolean;
@@ -390,6 +392,8 @@ function mapCart(cart: CartRecord): CartView {
       quantity: item.quantity,
       availableStock: availability.availableStock,
       unitPriceInCents,
+      originalUnitPriceInCents: unitPriceInCents < item.variant.priceInCents ? item.variant.priceInCents : null,
+      discountPercent: item.variant.discountPercent ?? null,
       measurePrice: pricePerMeasure(unitPriceInCents, item.variant.netContent),
       lineSubtotalInCents: calculateLineSubtotal(unitPriceInCents, item.quantity),
       priceChanged: unitPriceInCents !== item.unitPriceSnapshotInCents,

@@ -15,6 +15,7 @@ const saveSchema = z.object({
   description: z.string().trim().max(500).optional().default(""),
   type: z.enum(["PICKUP", "FLAT_RATE", "LOCAL_DELIVERY", "TO_COORDINATE"]),
   cost: z.string().trim().min(1),
+  postalCodes: z.string().max(4000).optional(),
   requiresAddress: z.string().optional(),
   minimumSubtotal: z.string().trim().optional().default(""),
   freeShippingFrom: z.string().trim().optional().default(""),

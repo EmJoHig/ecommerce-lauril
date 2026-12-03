@@ -14,6 +14,7 @@ export type CheckoutVariantRecord = Readonly<{
   isActive: boolean;
   priceInCents: bigint;
   promotionalPriceInCents: bigint | null;
+  discountPercent?: number | null;
   netContent?: NetContent | null;
   product: Readonly<{ id: string; name: string; status: "DRAFT" | "ACTIVE" | "INACTIVE" | "ARCHIVED" }>;
   inventory: Readonly<{ id: string; stockOnHand: number; stockReserved: number; version: number }> | null;
@@ -50,6 +51,8 @@ export type OrderItemView = Readonly<{
   variantName: string;
   sku: string;
   unitPriceInCents: bigint;
+  originalUnitPriceInCents?: bigint | null;
+  discountBasisPoints?: number | null;
   quantity: number;
   subtotalInCents: bigint;
 }>;
@@ -136,7 +139,7 @@ export interface PaymentOrderReader {
 
 export interface CheckoutTransaction {
   findOrderByCheckoutKey(checkoutKeyHash: string): Promise<OrderView | null>;
-  findCart(owner: CheckoutOwner): Promise<CheckoutCartRecord | null>;
+  findCart(owner: CheckoutOwner, now?: Date): Promise<CheckoutCartRecord | null>;
   findCustomer(customerId: string): Promise<CheckoutCustomerRecord | null>;
   findAddress(customerId: string, addressId: string): Promise<CheckoutAddressRecord | null>;
   findShippingMethod(methodId: string): Promise<ShippingMethodState | null>;
@@ -153,6 +156,8 @@ export type CreateOrderRecordInput = Readonly<{
   customerId: string | null;
   shippingMethodId: string;
   checkoutKeyHash: string;
+  termsAcceptedAt?: Date;
+  termsVersion?: string;
   guestAccessTokenHash: string | null;
   buyer: Readonly<{ firstName: string; lastName: string; email: string; phone: string }>;
   shipping: Readonly<{
@@ -184,6 +189,8 @@ export type CreateOrderRecordInput = Readonly<{
     variantName: string;
     sku: string;
     unitPriceInCents: bigint;
+  originalUnitPriceInCents?: bigint | null;
+  discountBasisPoints?: number | null;
     quantity: number;
     subtotalInCents: bigint;
   }>>;

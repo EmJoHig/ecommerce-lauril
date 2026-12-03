@@ -10,6 +10,7 @@ const inputSchema = z.object({
   description: z.string().trim().max(500).optional().default(""),
   type: z.enum(shippingMethodTypes),
   cost: z.string().trim().min(1),
+  postalCodes: z.string().max(4000).optional(),
   requiresAddress: z.boolean().default(true),
   minimumSubtotal: z.string().trim().optional().default(""),
   freeShippingFrom: z.string().trim().optional().default(""),
@@ -55,11 +56,7 @@ export class ShippingAdminService {
 
 function normalizeInput(raw: ShippingAdminInput): ShippingMethodWrite {
   const input = inputSchema.parse(raw);
-  const requiresAddress = input.type === "LOCAL_DELIVERY"
-    ? true
-    : input.type === "FLAT_RATE"
-      ? input.requiresAddress
-      : false;
+  const requiresAddress = input.type === "LOCAL_DELIVERY" || (input.type === "FLAT_RATE" && input.requiresAddress);
   return validateShippingMethodDraft({
     code: normalizeShippingCode(input.code),
     name: input.name,
@@ -71,5 +68,6 @@ function normalizeInput(raw: ShippingAdminInput): ShippingMethodWrite {
     freeShippingFromInCents: input.freeShippingFrom ? parseMoneyInputToCents(input.freeShippingFrom) : null,
     isActive: input.isActive,
     sortOrder: input.sortOrder,
+    postalCodes: input.postalCodes ?? null,
   });
 }

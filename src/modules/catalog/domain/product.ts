@@ -8,6 +8,7 @@ export type CatalogVariant = Readonly<{
   attributes: Readonly<Record<string, string>>;
   priceInCents: bigint;
   promotionalPriceInCents: bigint | null;
+  discountPercent?: number | null;
   currentPriceInCents: bigint;
   availableStock: number;
   isDefault: boolean;

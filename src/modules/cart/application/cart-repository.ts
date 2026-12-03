@@ -18,6 +18,7 @@ export type CartVariantRecord = Readonly<{
   isActive: boolean;
   priceInCents: bigint;
   promotionalPriceInCents: bigint | null;
+  discountPercent?: number | null;
   netContent?: NetContent | null;
   product: Readonly<{
     id: string;

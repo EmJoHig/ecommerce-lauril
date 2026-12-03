@@ -5,6 +5,7 @@ import { pricePerMeasure, readNetContent } from "../domain/net-content";
 import { formatMeasurePrice, formatNetContent } from "./measure-price";
 import { formatMoney } from "@/shared/domain/money";
 import { ProductImage } from "@/shared/presentation/product-image";
+import { DiscountBadge } from "@/modules/promotions/presentation/discount-badge";
 import { AddToCartButton } from "./add-to-cart-button";
 
 export function ProductCard({ product, storeName, compact = false, catalogQuery = "" }: { product: CatalogProduct; storeName: string; compact?: boolean; catalogQuery?: string }) {
@@ -38,7 +39,9 @@ export function ProductCard({ product, storeName, compact = false, catalogQuery 
         <div className="product-card__footer">
           <div>
             {product.variants.length > 1 ? <small>Desde</small> : !compact ? <small>Precio</small> : null}
+            {offer.priceInCents < offer.variant.priceInCents ? <del>{formatMoney(offer.variant.priceInCents)}</del> : null}
             <strong>{formatMoney(offer.priceInCents)}</strong>
+            <DiscountBadge percent={offer.variant.discountPercent} />
             {measureLabel ? <small className="measure-price">{measureLabel}</small> : null}
           </div>
           {!compact ? <span className={hasStock ? "stock stock--ok" : "stock stock--out"}>

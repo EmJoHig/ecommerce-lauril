@@ -63,7 +63,7 @@ function FilterPanel({ categories, fragrances, currentCategory, currentFragrance
   return <div className="catalog-filter-panel">
     <strong className="catalog-filter-panel__title">Filtrar productos</strong>
     <CatalogAutoForm className="public-filters">
-      <label>Buscar<input aria-label="Buscar productos o SKU" defaultValue={search} name="buscar" placeholder="Producto o SKU" type="search" /></label>
+      <label>Buscar<input aria-label="Buscar productos o SKU" defaultValue={search} name="buscar" placeholder="Producto" type="search" /></label>
       {currentCategory ? <input name="categoria" type="hidden" value={currentCategory} /> : null}
       {currentFragrance ? <input name="fragancia" type="hidden" value={currentFragrance} /> : null}
       <nav aria-label="Categorías" className="catalog-sidebar__categories"><strong>Categorías</strong><Link aria-current={!currentCategory ? "page" : undefined} className={!currentCategory ? "is-active" : ""} href={catalogHref({ fragrance: currentFragrance, search, sort })}>Todas <span>→</span></Link>{categories.map((category) => <Link aria-current={currentCategory === category.slug ? "page" : undefined} className={currentCategory === category.slug ? "is-active" : ""} href={catalogHref({ category: category.slug, fragrance: currentFragrance, search, sort })} key={category.id}>{category.name}<span>→</span></Link>)}</nav>

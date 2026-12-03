@@ -17,6 +17,7 @@ const formSchema = z.object({
   checkoutKey: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
   shippingMethodId: z.uuid(),
   reviewKey: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
+  deliveryPostalCode: z.string().max(12),
   firstName: z.string().trim().max(100),
   lastName: z.string().trim().max(100),
   email: z.string().trim().max(320),
@@ -42,11 +43,13 @@ export async function confirmCheckoutAction(
   const customer = await getCurrentCustomer();
   if (!customer) redirect("/login?returnTo=/checkout");
   const values = checkoutFormValues(formData);
-  if (formData.get("acceptTerms") !== "yes") {
-    return failure("Aceptá los términos y condiciones para confirmar el pedido.", values);
+  const acceptedTermsVersion = formData.get("confirmTermsVersion");
+  if (typeof acceptedTermsVersion !== "string" || !/^[a-z0-9-]{1,40}$/.test(acceptedTermsVersion)) {
+    return failure("Confirmá el pedido para aceptar las condiciones de compra.", values);
   }
   const parsed = formSchema.safeParse({
     ...values, checkoutKey: formData.get("checkoutKey"), reviewKey: formData.get("reviewKey"),
+    deliveryPostalCode: formData.get("deliveryPostalCode") ?? "",
   });
   if (!parsed.success) return invalidFields(parsed.error, values);
   const identity = customer.id;
@@ -62,6 +65,8 @@ export async function confirmCheckoutAction(
       checkoutKey: data.checkoutKey,
       shippingMethodId: data.shippingMethodId,
       reviewKey: data.reviewKey,
+      acceptedTermsVersion,
+      deliveryPostalCode: data.deliveryPostalCode,
       savedAddressId: data.addressMode === "saved" && data.savedAddressId ? data.savedAddressId : null,
       newAddress: data.addressMode === "new" ? {
         label: "Checkout",
