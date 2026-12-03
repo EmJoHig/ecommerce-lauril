@@ -1,22 +1,39 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 
 type Method = { methodId: string; name: string; description: string | null; amount: string; type: string };
 type Result = { postalCode: string; methods: Method[] };
 type Context = { slug: string; variantId: string; quantity: number } | { cartRevision: string; checkout?: boolean; initialPostalCode?: string };
 
+function readStoredPostalCode() {
+  return document.cookie.match(/(?:^|; )lauril_cp=([A-Z0-9]+)/)?.[1] ?? "";
+}
+
+function emptyPostalCode() {
+  return "";
+}
+
+function subscribeToPostalCode(callback: () => void) {
+  window.cookieStore?.addEventListener("change", callback);
+  return () => window.cookieStore?.removeEventListener("change", callback);
+}
+
 export function DeliveryOptions(context: Context) {
   const product = "slug" in context;
   const checkout = !product && context.checkout;
   const id = useId();
   const router = useRouter();
-  const [draft, setDraft] = useState(!product ? context.initialPostalCode ?? "" : "");
+  const storedPostalCode = useSyncExternalStore(subscribeToPostalCode, checkout ? emptyPostalCode : readStoredPostalCode, emptyPostalCode);
+  const [editedPostalCode, setEditedPostalCode] = useState<string | null>(null);
   const [requested, setRequested] = useState<{ postalCode: string; refresh: boolean } | null>(null);
   const [result, setResult] = useState<{ key: string; value?: Result; error?: string } | null>(null);
+  const initialPostalCode = product ? "" : context.initialPostalCode ?? "";
+  const draft = editedPostalCode ?? (storedPostalCode || initialPostalCode);
+  const quotePostalCode = requested?.postalCode ?? storedPostalCode;
   const params = new URLSearchParams();
-  if (requested) params.set("cp", requested.postalCode);
+  if (quotePostalCode) params.set("cp", quotePostalCode);
   if (product) {
     params.set("producto", context.slug);
     params.set("variante", context.variantId);
@@ -26,16 +43,7 @@ export function DeliveryOptions(context: Context) {
   const key = product ? query : `${query}:${context.cartRevision}`;
 
   useEffect(() => {
-    if (checkout) return;
-    const stored = document.cookie.match(/(?:^|; )lauril_cp=([A-Z0-9]+)/)?.[1];
-    if (stored) {
-      setDraft(stored);
-      setRequested({ postalCode: stored, refresh: false });
-    }
-  }, [checkout]);
-
-  useEffect(() => {
-    if (!requested) return;
+    if (!quotePostalCode) return;
     const controller = new AbortController();
     async function fetchQuote() {
       try {
@@ -54,7 +62,7 @@ export function DeliveryOptions(context: Context) {
     }
     void fetchQuote();
     return () => controller.abort();
-  }, [query, key, requested, checkout, router]);
+  }, [query, key, quotePostalCode, requested, checkout, router]);
 
   function consult() {
     if (!draft.trim()) return;
@@ -63,16 +71,16 @@ export function DeliveryOptions(context: Context) {
   }
 
   const current = result?.key === key ? result : null;
-  const pending = requested && !current;
+  const pending = !!quotePostalCode && !current;
   const methods = current?.value?.methods;
   const shipping = methods?.filter(({ type }) => type !== "PICKUP") ?? [];
   const pickup = methods?.filter(({ type }) => type === "PICKUP") ?? [];
   return <section className="shipping-estimator">
     <label htmlFor={id}>Código postal</label>
     <div className="shipping-estimator__form">
-      <input autoComplete="postal-code" id={id} maxLength={12} onChange={(event) => setDraft(event.target.value)}
+      <input autoComplete="postal-code" id={id} maxLength={12} onChange={(event) => setEditedPostalCode(event.target.value)}
         onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); consult(); } }} value={draft} />
-      <button className="button button--secondary" disabled={!!pending || !draft.trim()} type="button" onClick={consult}>Consultar entrega</button>
+      <button className="button button--secondary" disabled={pending || !draft.trim()} type="button" onClick={consult}>Consultar entrega</button>
     </div>
     <div aria-live="polite">
       {pending ? <p>Consultando opciones…</p> : null}
