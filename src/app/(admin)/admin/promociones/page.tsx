@@ -1,3 +1,5 @@
+import { PromotionDeleteButton } from "@/modules/promotions/presentation/promotion-delete-button";
+import { AdminActionButton, AdminActionLink } from "@/modules/admin/presentation/admin-action-icon";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/modules/auth/presentation/session";
@@ -39,11 +41,11 @@ export default async function PromotionsPage({ searchParams }: { searchParams: P
           <td>{promotion.type === "PERCENTAGE" ? `${formatMoneyInput(promotion.value)} %` : formatMoney(promotion.value)}</td>
           <td>{!promotion.isActive ? "Inactiva" : promotion.endsAt && promotion.endsAt <= now ? "Vencida" : promotion.startsAt && promotion.startsAt > now ? "Programada" : "Vigente"}</td>
           <td><div className="table-actions">
-            <Link href={`/admin/promociones?editar=${promotion.id}`}>Editar</Link>
+            <AdminActionLink icon="edit" label="Editar promoción" href={`/admin/promociones?editar=${promotion.id}`} />
             <form action={changePromotionAction}><input name="id" type="hidden" value={promotion.id} />
-              <button name="operation" value={promotion.isActive ? "deactivate" : "activate"} type="submit">{promotion.isActive ? "Desactivar" : "Activar"}</button>
-              <button name="operation" value="delete" type="submit">Eliminar</button>
+              <AdminActionButton icon={promotion.isActive ? "deactivate" : "activate"} label={promotion.isActive ? "Desactivar promoción" : "Activar promoción"} name="operation" value={promotion.isActive ? "deactivate" : "activate"} />
             </form>
+            <PromotionDeleteButton id={promotion.id} name={promotion.name} />
           </div></td>
         </tr>)}</tbody></table> : <p className="empty-state empty-state--small">Todavía no hay promociones.</p>}
     </section>}

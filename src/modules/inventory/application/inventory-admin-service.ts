@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { businessDate, boundedPageSize, normalizedSearch, positivePage } from "@/shared/application/admin-list-query";
 import { inventoryMovementTypes } from "../domain/inventory";
 import { inventorySorts, type InventoryAdminRepository } from "./inventory-admin-repository";
@@ -5,10 +6,16 @@ import { inventorySorts, type InventoryAdminRepository } from "./inventory-admin
 export class InventoryAdminService {
   constructor(private readonly repository: InventoryAdminRepository) {}
 
-  listInventory(input: Readonly<{ page?: number; pageSize?: number; search?: string; lowStock?: string; sort?: string }>) {
+  inventoryIdsInCategory(categoryId: string) {
+    return this.repository.inventoryIdsInCategory?.(z.uuid().parse(categoryId)) ?? Promise.resolve([]);
+  }
+
+  listInventory(input: Readonly<{ page?: number; pageSize?: number; search?: string; lowStock?: string; sort?: string; categoryId?: string }>) {
     const search = normalizedSearch(input.search);
+    const categoryId = z.uuid().safeParse(input.categoryId).data;
     return this.repository.listInventory({
       page: positivePage(input.page), pageSize: boundedPageSize(input.pageSize),
+      ...(categoryId ? { categoryId } : {}),
       sort: inventorySorts.find((value) => value === input.sort) ?? "updated-desc",
       ...(search ? { search } : {}), ...(input.lowStock === "true" ? { lowStockOnly: true } : {}),
     });

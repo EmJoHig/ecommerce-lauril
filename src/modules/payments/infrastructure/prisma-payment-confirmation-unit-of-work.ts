@@ -1,3 +1,4 @@
+import { loadOrderInventory } from "@/modules/inventory/infrastructure/order-inventory";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { reservationNotReleasedWhere } from "@/modules/orders/infrastructure/prisma-order-filters";
 import type {
@@ -89,18 +90,7 @@ function createTransaction(tx: Transaction): PaymentConfirmationTransaction {
           currency: true,
           totalInCents: true,
           reservationReleasedAt: true,
-          items: {
-            select: {
-              quantity: true,
-              productVariant: {
-                select: {
-                  inventory: {
-                    select: { id: true, stockOnHand: true, stockReserved: true, version: true },
-                  },
-                },
-              },
-            },
-          },
+          items: { select: { quantity: true, comboComponents: true, productVariant: { select: { inventory: true } } } },
         },
       });
       if (!row) return null;
@@ -111,10 +101,7 @@ function createTransaction(tx: Transaction): PaymentConfirmationTransaction {
         currency: row.currency,
         totalInCents: row.totalInCents,
         reservationReleasedAt: row.reservationReleasedAt,
-        items: row.items.map((item) => ({
-          quantity: item.quantity,
-          inventory: item.productVariant?.inventory ?? null,
-        })),
+        items: await loadOrderInventory(tx, row.items),
       };
     },
     updateAttempt: async (input) => {

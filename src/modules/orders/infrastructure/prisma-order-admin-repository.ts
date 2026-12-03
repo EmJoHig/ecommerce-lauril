@@ -1,4 +1,6 @@
+import { readComboComponents } from "@/modules/catalog/domain/perfumina-diffuser-combo";
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
+import { loadOrderInventory } from "@/modules/inventory/infrastructure/order-inventory";
 import { calculateReservationRelease } from "@/modules/inventory/domain/inventory";
 import { ConflictError } from "@/shared/domain/errors";
 import type {
@@ -141,13 +143,12 @@ export class PrismaOrderAdminRepository implements OrderAdminRepository {
       if (order.status !== "PENDING_PAYMENT" || order.reservationReleasedAt) {
         throw new ConflictError("El pedido ya no puede cancelarse o su reserva ya fue liberada.");
       }
-      for (const item of order.items) {
-        const inventory = item.productVariant?.inventory;
+      for (const { inventory, quantity } of await loadOrderInventory(tx, order.items)) {
         if (!inventory) throw new ConflictError("No se encontró el inventario reservado del pedido.");
         const stockReserved = calculateReservationRelease(
           inventory.stockOnHand,
           inventory.stockReserved,
-          item.quantity,
+          quantity,
         );
         const released = await tx.inventory.updateMany({
           where: { id: inventory.id, version: inventory.version },
@@ -270,7 +271,7 @@ function mapAdminOrder(row: AdminOrderRow): AdminOrderDetail {
     reservationReleasedAt: row.reservationReleasedAt,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
-    items: row.items,
+    items: row.items.map(({ comboComponents, ...item }) => ({ ...item, comboComponents: readComboComponents(comboComponents) })),
     history: row.statusHistory.map((entry) => ({
       id: entry.id,
       fromStatus: entry.fromStatus,

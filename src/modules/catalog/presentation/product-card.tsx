@@ -48,8 +48,8 @@ export function ProductCard({ product, storeName, compact = false, catalogQuery 
             {hasStock ? "Disponible" : "Sin stock"}
           </span> : null}
         </div>
-        {!compact ? product.variants.length > 1
-          ? <Link className="product-card__add product-card__choose" href={productHref}>Ver variantes</Link>
+        {!compact ? product.isCombo || product.variants.length > 1
+          ? <Link className="product-card__add product-card__choose" href={productHref}>{product.isCombo ? "Elegir fragancias" : "Ver variantes"}</Link>
           : purchaseVariant ? <AddToCartButton variantId={purchaseVariant.id} /> : <button className="product-card__add" disabled type="button">Sin stock</button> : null}
         {/* <Link className="product-card__cta" href={`/producto/${product.slug}`}>Ver detalle <span aria-hidden="true">→</span></Link> */}
       </div>

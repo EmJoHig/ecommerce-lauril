@@ -1,3 +1,4 @@
+import { regularProduct } from "@/modules/catalog/infrastructure/perfumina-diffuser-combo";
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { calculateAvailableStock, isLowStock } from "../domain/inventory";
 import type {
@@ -13,13 +14,14 @@ type InventoryRow = Prisma.InventoryGetPayload<{ include: typeof inventoryInclud
 export class PrismaInventoryAdminRepository implements InventoryAdminRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
+  async inventoryIdsInCategory(categoryId: string) {
+    const rows = await this.prisma.inventory.findMany({ where: inventoryWhere({ categoryId }), select: { id: true } });
+    return rows.map(({ id }) => id);
+  }
+
   async listInventory(query: InventoryAdminQuery): Promise<AdminPage<InventoryAdminRow>> {
     if (query.lowStockOnly) return this.listLowStock(query);
-    const where: Prisma.InventoryWhereInput = query.search ? { variant: { OR: [
-      { sku: { contains: query.search, mode: "insensitive" } },
-      { name: { contains: query.search, mode: "insensitive" } },
-      { product: { name: { contains: query.search, mode: "insensitive" } } },
-    ] } } : {};
+    const where = inventoryWhere(query);
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.inventory.findMany({
         where, orderBy: inventoryOrderBy(query.sort), skip: (query.page - 1) * query.pageSize,
@@ -31,11 +33,7 @@ export class PrismaInventoryAdminRepository implements InventoryAdminRepository 
   }
 
   private async listLowStock(query: InventoryAdminQuery): Promise<AdminPage<InventoryAdminRow>> {
-    const where: Prisma.InventoryWhereInput = query.search ? { variant: { OR: [
-      { sku: { contains: query.search, mode: "insensitive" } },
-      { name: { contains: query.search, mode: "insensitive" } },
-      { product: { name: { contains: query.search, mode: "insensitive" } } },
-    ] } } : {};
+    const where = inventoryWhere(query);
     const rows = await this.prisma.inventory.findMany({
       where,
       orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
@@ -87,6 +85,18 @@ export class PrismaInventoryAdminRepository implements InventoryAdminRepository 
       actorEmail: row.adminUser?.email ?? null, createdAt: row.createdAt,
     })), total, query);
   }
+}
+
+function inventoryWhere(query: { categoryId?: string; search?: string }): Prisma.InventoryWhereInput {
+  const categoryFilter = query.categoryId ? { categories: { some: { categoryId: query.categoryId } } } : {};
+  return { variant: {
+    product: { ...regularProduct, ...categoryFilter },
+    ...(query.search ? { OR: [
+      { sku: { contains: query.search, mode: "insensitive" } },
+      { name: { contains: query.search, mode: "insensitive" } },
+      { product: { name: { contains: query.search, mode: "insensitive" } } },
+    ] } : {}),
+  } };
 }
 
 function mapInventory(row: InventoryRow): InventoryAdminRow {

@@ -44,7 +44,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
         mercadoPagoAvailable={isMercadoPagoCheckoutAvailable()}
         savings={formatSavings(preparation.items)}
         items={preparation.items.map((item) => ({
-          sku: item.sku, productName: item.productName, variantName: item.variantName, quantity: item.quantity,
+          key: item.selectionKey ?? item.sku, sku: item.sku, productName: item.productName, variantName: item.variantName, quantity: item.quantity,
           unitPrice: formatMoney(item.unitPriceInCents), subtotal: formatMoney(item.subtotalInCents),
           measurePrice: formatMeasurePrice(item.measurePrice),
           originalPrice: item.originalUnitPriceInCents != null ? formatMoney(item.originalUnitPriceInCents) : null,

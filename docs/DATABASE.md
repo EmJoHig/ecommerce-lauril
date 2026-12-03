@@ -86,7 +86,9 @@ Invariantes:
   autenticado identificado por `customerId`, estado, expiración, versión y
   timestamps UTC.
 - `CartItem`: relación entre carrito y variante, cantidad y precio observado en
-  centavos. `unique(cartId, variantId)` evita líneas duplicadas.
+  centavos. El índice único `(cartId, variantId, comboKey)` agrupa la variante
+  común o cada par de componentes del combo Perfumina + Difusor. Las líneas
+  anteriores conservan el campo ausente y siguen siendo compatibles.
 
 El precio observado no es una cotización ni una fuente autoritativa: cada lectura
 y mutación obtiene el precio efectivo actual de `ProductVariant`. La cantidad se
@@ -108,7 +110,10 @@ adopción se elimina el token invitado; durante un merge el origen queda
   cliente opcional o hash de acceso invitado (XOR), clave de checkout hasheada,
   comprador/dirección/método snapshot, estado, importes y vencimiento UTC.
 - `OrderItem`: referencia opcional a variante más snapshot obligatorio de nombre,
-  SKU, variante, precio unitario, cantidad y subtotal exacto.
+  SKU, variante, precio unitario, cantidad y subtotal exacto. Las líneas del
+  combo guardan además los IDs de las dos variantes, sus nombres y fragancias.
+  Las reservas y movimientos agrupan los componentes por inventario, incluida
+  cualquier compra individual de la misma variante en el pedido.
 - `OrderStatusHistory`: estado anterior/nuevo, actor, motivo y fecha. Índices por
   pedido/fecha y estado/fecha.
 - `OrderNote`: contenido interno, pedido, administrador autor y fecha. No forma

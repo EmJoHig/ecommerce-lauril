@@ -1,6 +1,9 @@
 import { loadPromotionPricing } from "@/modules/promotions/infrastructure/prisma-promotion-pricing";
+import { calculateAvailableStock } from "@/modules/inventory/domain/inventory";
 import { readNetContent } from "@/modules/catalog/domain/net-content";
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
+import { comboDescription } from "@/modules/catalog/domain/perfumina-diffuser-combo";
+import { describeUnavailableCombo, resolveCombo } from "@/modules/catalog/infrastructure/perfumina-diffuser-combo";
 import { ConflictError } from "@/shared/domain/errors";
 import type {
   CartIdentity,
@@ -43,7 +46,7 @@ export class PrismaCartRepository implements CartRepository {
       where: { guestTokenHash: tokenHash, status: "ACTIVE", expiresAt: { gt: now } },
       include: cartInclude,
     });
-    return cart ? mapCart(cart, await loadPromotionPricing(this.prisma, now)) : null;
+    return cart ? mapCart(this.prisma, cart, await loadPromotionPricing(this.prisma, now)) : null;
   }
 
   async findActiveByCustomerId(customerId: string, now: Date): Promise<CartRecord | null> {
@@ -51,7 +54,7 @@ export class PrismaCartRepository implements CartRepository {
       where: { customerId, status: "ACTIVE", expiresAt: { gt: now } },
       include: cartInclude,
     });
-    return cart ? mapCart(cart, await loadPromotionPricing(this.prisma, now)) : null;
+    return cart ? mapCart(this.prisma, cart, await loadPromotionPricing(this.prisma, now)) : null;
   }
 
   async run<T>(work: (transaction: CartTransaction) => Promise<T>): Promise<T> {
@@ -108,38 +111,32 @@ function createTransaction(transaction: Transaction): CartTransaction {
         }),
       );
     },
-    findVariant: async (variantId) => {
+    findVariant: async (selection) => {
+      const { variantId, comboKey } = cartSelection(selection);
       const variant = await transaction.productVariant.findUnique({
         where: { id: variantId },
         include: variantInclude,
       });
-      return variant ? mapVariant(variant, await getPricing()) : null;
+      return variant ? mapVariant(transaction, variant, await getPricing(), comboKey) : null;
     },
-    findItem: async (cartId, variantId) => {
-      const item = await transaction.cartItem.findUnique({
-        where: { cartId_variantId: { cartId, variantId } },
+    findItem: async (cartId, selection) => {
+      const item = await transaction.cartItem.findFirst({
+        where: { cartId, ...selectionWhere(selection) },
         include: { variant: { include: variantInclude } },
       });
-      return item ? mapItem(item, await getPricing()) : null;
+      return item ? mapItem(transaction, item, await getPricing()) : null;
     },
     setItem: async (input) => {
-      await transaction.cartItem.upsert({
-        where: {
-          cartId_variantId: {
-            cartId: input.cartId,
-            variantId: input.variantId,
-          },
-        },
-        update: {
-          quantity: input.quantity,
-          unitPriceSnapshotInCents: input.unitPriceSnapshotInCents,
-        },
-        create: input,
+      const { variantId, comboKey } = cartSelection(input.variantId);
+      const data = { quantity: input.quantity, unitPriceSnapshotInCents: input.unitPriceSnapshotInCents };
+      const updated = await transaction.cartItem.updateMany({
+        where: { cartId: input.cartId, ...selectionWhere(input.variantId) }, data,
       });
+      if (!updated.count) await transaction.cartItem.create({ data: { ...data, cartId: input.cartId, variantId, comboKey } });
     },
-    removeItem: async (cartId, variantId) => {
+    removeItem: async (cartId, selection) => {
       const result = await transaction.cartItem.deleteMany({
-        where: { cartId, variantId },
+        where: { cartId, ...selectionWhere(selection) },
       });
       return result.count === 1;
     },
@@ -173,6 +170,7 @@ function createTransaction(transaction: Transaction): CartTransaction {
     },
     readCart: async (cartId) =>
       mapCart(
+        transaction,
         await transaction.cart.findUniqueOrThrow({
           where: { id: cartId },
           include: cartInclude,
@@ -195,16 +193,32 @@ function mapIdentity(row: {
 
 type Pricing = Awaited<ReturnType<typeof loadPromotionPricing>>;
 
-function mapVariant(row: VariantRow, pricing: Pricing): CartVariantRecord {
+function cartSelection(selection: string) {
+  const [variantId = "", ...ids] = selection.split(":");
+  return { variantId, comboKey: ids.length ? ids.join(":") : null };
+}
+
+function selectionWhere(selection: string): Prisma.CartItemWhereInput {
+  const { variantId, comboKey } = cartSelection(selection);
+  return comboKey ? { variantId, comboKey } : {
+    variantId, OR: [{ comboKey: null }, { comboKey: { isSet: false } }],
+  };
+}
+
+async function mapVariant(db: Transaction, row: VariantRow, pricing: Pricing, comboKey: string | null): Promise<CartVariantRecord> {
+  const isCombo = row.product.isPerfuminaDiffuserCombo === true;
+  const components = isCombo && comboKey ? await resolveCombo(db, comboKey) : null;
   const image = row.product.images[0];
   return {
-    id: row.id,
+    id: comboKey ? [row.id, comboKey].join(":") : row.id,
     sku: row.sku,
-    name: row.name,
-    isActive: row.isActive,
+    name: components ? comboDescription(components) : row.name,
+    isActive: row.isActive && (isCombo ? Boolean(components) : !comboKey),
     priceInCents: row.priceInCents,
     ...pricing(row.productId, row.product.categories.map(({ categoryId }) => categoryId), row.priceInCents, row.promotionalPriceInCents),
     netContent: readNetContent(row.attributes),
+    stockRequirements: isCombo ? (components?.map(({ variantId, availableStock }) => ({ variantId, availableStock })) ?? [])
+      : row.inventory ? [{ variantId: row.id, availableStock: calculateAvailableStock(row.inventory.stockOnHand, row.inventory.stockReserved) }] : [],
     product: {
       id: row.product.id,
       name: row.product.name,
@@ -212,7 +226,7 @@ function mapVariant(row: VariantRow, pricing: Pricing): CartVariantRecord {
       status: row.product.status,
       image: image ? { url: image.url, altText: image.altText } : null,
     },
-    inventory: row.inventory
+    inventory: isCombo ? { stockOnHand: components ? Math.min(...components.map((item) => item.availableStock)) : 0, stockReserved: 0 } : row.inventory
       ? {
           stockOnHand: row.inventory.stockOnHand,
           stockReserved: row.inventory.stockReserved,
@@ -221,21 +235,24 @@ function mapVariant(row: VariantRow, pricing: Pricing): CartVariantRecord {
   };
 }
 
-function mapItem(row: CartRow["items"][number], pricing: Pricing): CartItemRecord {
+async function mapItem(db: Transaction, row: CartRow["items"][number], pricing: Pricing): Promise<CartItemRecord> {
+  const variant = await mapVariant(db, row.variant, pricing, row.comboKey);
   return {
     id: row.id,
-    variantId: row.variantId,
+    variantId: variant.id,
     quantity: row.quantity,
     unitPriceSnapshotInCents: row.unitPriceSnapshotInCents,
     createdAt: row.createdAt,
-    variant: mapVariant(row.variant, pricing),
+    variant: row.comboKey && row.variant.product.isPerfuminaDiffuserCombo && !variant.stockRequirements?.length
+      ? { ...variant, name: comboDescription(await describeUnavailableCombo(db, row.comboKey)) }
+      : variant,
   };
 }
 
-function mapCart(row: CartRow, pricing: Pricing): CartRecord {
+async function mapCart(db: Transaction, row: CartRow, pricing: Pricing): Promise<CartRecord> {
   return {
     ...mapIdentity(row),
-    items: row.items.map((item) => mapItem(item, pricing)),
+    items: await Promise.all(row.items.map((item) => mapItem(db, item, pricing))),
   };
 }
 

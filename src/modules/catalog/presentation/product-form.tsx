@@ -37,6 +37,7 @@ export type ProductFormImage = {
 };
 
 export type ProductFormModel = {
+  isCombo?: boolean;
   id?: string;
   name: string;
   slug: string;
@@ -57,11 +58,12 @@ export function ProductForm({
 }: Readonly<{ initial: ProductFormModel; categories: CategoryOption[] }>) {
   const [state, action] = useActionState(saveProductAction, initialCatalogActionState);
   const [model, setModel] = useState(initial);
-  const [slugTouched, setSlugTouched] = useState(Boolean(initial.id));
+  const [slugTouched, setSlugTouched] = useState(Boolean(initial.id || initial.isCombo));
   const payload = useMemo(
     () =>
       JSON.stringify({
         id: model.id,
+        isCombo: model.isCombo,
         name: model.name,
         slug: model.slug,
         shortDescription: model.shortDescription,
@@ -176,7 +178,7 @@ export function ProductForm({
           <label className="form-field form-field--wide">Slug<input maxLength={180} onChange={(event) => { setSlugTouched(true); setModel({ ...model, slug: event.target.value }); }} required value={model.slug} /></label>
           <label className="form-field form-field--wide">Descripción corta<textarea maxLength={500} onChange={(event) => setModel({ ...model, shortDescription: event.target.value })} rows={3} value={model.shortDescription} /></label>
           <label className="form-field form-field--wide">Descripción completa<textarea maxLength={20000} onChange={(event) => setModel({ ...model, description: event.target.value })} rows={7} value={model.description} /></label>
-          <label className="form-field">Estado<select onChange={(event) => setModel({ ...model, status: event.target.value as ProductFormModel["status"] })} value={model.status}><option value="DRAFT">Borrador</option><option value="ACTIVE">Activo</option><option value="INACTIVE">Inactivo</option></select></label>
+          <label className="form-field">Estado<select onChange={(event) => setModel({ ...model, status: event.target.value as ProductFormModel["status"] })} value={model.status}><option value="DRAFT">Borrador</option>{!model.isCombo || model.id ? <><option value="ACTIVE">Activo</option><option value="INACTIVE">Inactivo</option></> : null}</select></label>
           <label className="check-field"><input checked={model.featured} onChange={(event) => setModel({ ...model, featured: event.target.checked })} type="checkbox" /> Producto destacado</label>
         </div>
       </section>
@@ -192,7 +194,7 @@ export function ProductForm({
       </section>
 
       <section className="admin-panel form-section">
-        <div className="panel-heading"><div><p className="eyebrow">Unidades vendibles</p><h2>Variantes</h2></div><button className="button button--secondary" onClick={addVariant} type="button">Agregar variante</button></div>
+        <div className="panel-heading"><div><p className="eyebrow">Unidades vendibles</p><h2>Variantes</h2></div>{!model.isCombo ? <button className="button button--secondary" onClick={addVariant} type="button">Agregar variante</button> : null}</div>
         <div className="variant-editor-list">
           {model.variants.map((variant, index) => (
             <article className="variant-editor" key={variant.clientId}>
@@ -210,12 +212,13 @@ export function ProductForm({
                 </select></label>
                 <label className="check-field"><input checked={variant.measurePriceExempt ?? false} onChange={(event) => updateVariant(variant.clientId, { measurePriceExempt: event.target.checked })} type="checkbox" /> No corresponde precio por unidad de medida</label>
                 {!variant.measurePriceExempt && !(variant.netQuantity && variant.netUnit) ? <p className="form-help">Contenido neto pendiente. Para concentrados, indicá la cantidad del envase.</p> : null}
-                <label className="form-field">Stock mínimo<input min={0} onChange={(event) => updateVariant(variant.clientId, { minimumStock: Number(event.target.value) })} type="number" value={variant.minimumStock} /></label>
+                {model.isCombo ? <p className="form-help">Stock derivado de las perfuminas y los difusores disponibles.</p> : <><label className="form-field">Stock mínimo<input min={0} onChange={(event) => updateVariant(variant.clientId, { minimumStock: Number(event.target.value) })} type="number" value={variant.minimumStock} /></label>
                 {variant.id ? (
                   <div className="stock-readonly"><span>Físico <strong>{variant.stockOnHand}</strong></span><span>Reservado <strong>{variant.stockReserved}</strong></span><Link href="/admin/stock">Ajustar en inventario</Link></div>
                 ) : (
                   <label className="form-field">Stock inicial<input min={0} onChange={(event) => updateVariant(variant.clientId, { initialStock: Number(event.target.value) })} type="number" value={variant.initialStock} /></label>
                 )}
+                </>}
                 <div className="variant-checks"><label className="check-field"><input checked={variant.isDefault} name="defaultVariant" onChange={() => selectDefault(variant.clientId)} type="radio" /> Predeterminada</label><label className="check-field"><input checked={variant.isActive} disabled={variant.isDefault} onChange={(event) => updateVariant(variant.clientId, { isActive: event.target.checked })} type="checkbox" /> Activa</label></div>
               </div>
             </article>

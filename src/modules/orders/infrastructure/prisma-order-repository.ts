@@ -16,6 +16,9 @@ import type {
   PendingOrderRecord,
 } from "../application/order-repository";
 import { mapShippingMethod } from "@/modules/shipping/infrastructure/prisma-shipping-repository";
+import { comboDescription } from "@/modules/catalog/domain/perfumina-diffuser-combo";
+import { resolveCombo } from "@/modules/catalog/infrastructure/perfumina-diffuser-combo";
+import { loadOrderInventory } from "@/modules/inventory/infrastructure/order-inventory";
 import { nextOrderNumber } from "./next-order-number";
 import { reservationNotReleasedWhere } from "./prisma-order-filters";
 
@@ -43,7 +46,7 @@ export class PrismaOrderRepository implements OrderRepository {
       where: { ...ownerWhere(owner), status: "ACTIVE", expiresAt: { gt: now } },
       include: checkoutCartInclude,
     });
-    return cart ? mapCheckoutCart(cart, await loadPromotionPricing(this.prisma, now)) : null;
+    return cart ? mapCheckoutCart(this.prisma, cart, await loadPromotionPricing(this.prisma, now)) : null;
   }
 
   async findCustomer(customerId: string): Promise<CheckoutCustomerRecord | null> {
@@ -188,9 +191,9 @@ function createTransaction(tx: Transaction): CheckoutTransaction {
       const row = await tx.order.findUnique({ where: { checkoutKeyHash }, include: orderInclude });
       return row ? mapOrder(row) : null;
     },
-    findCart: async (owner, now) => {
-      const row = await tx.cart.findFirst({ where: ownerWhere(owner), include: checkoutCartInclude });
-      return row ? mapCheckoutCart(row, await loadPromotionPricing(tx, now)) : null;
+    findCart: async (owner, now = new Date()) => {
+      const row = await tx.cart.findFirst({ where: { ...ownerWhere(owner), status: "ACTIVE", expiresAt: { gt: now } }, include: checkoutCartInclude });
+      return row ? mapCheckoutCart(tx, row, await loadPromotionPricing(tx, now)) : null;
     },
     findCustomer: async (customerId) => {
       const row = await tx.customer.findUnique({ where: { id: customerId }, include: { user: true } });
@@ -278,17 +281,7 @@ function createTransaction(tx: Transaction): CheckoutTransaction {
         status: row.status,
         paymentExpiresAt: row.paymentExpiresAt,
         reservationReleasedAt: row.reservationReleasedAt,
-        reservations: row.items.map((item) => ({
-          quantity: item.quantity,
-          inventory: item.productVariant?.inventory
-            ? {
-                id: item.productVariant.inventory.id,
-                stockOnHand: item.productVariant.inventory.stockOnHand,
-                stockReserved: item.productVariant.inventory.stockReserved,
-                version: item.productVariant.inventory.version,
-              }
-            : null,
-        })),
+        reservations: await loadOrderInventory(tx, row.items),
       };
     },
     releaseInventory: async (input) => {
@@ -328,37 +321,42 @@ function ownerWhere(owner: CheckoutOwner) {
     : { guestTokenHash: owner.tokenHash };
 }
 
-function mapCheckoutCart(row: CheckoutCartRow, pricing: Awaited<ReturnType<typeof loadPromotionPricing>>): CheckoutCartRecord {
+async function mapCheckoutCart(db: Transaction, row: CheckoutCartRow, pricing: Awaited<ReturnType<typeof loadPromotionPricing>>): Promise<CheckoutCartRecord> {
   return {
     id: row.id,
     status: row.status,
     expiresAt: row.expiresAt,
     guestTokenHash: row.guestTokenHash,
     customerId: row.customerId,
-    items: row.items.map((item) => ({
-      quantity: item.quantity,
-      variant: {
-        id: item.variant.id,
-        sku: item.variant.sku,
-        name: item.variant.name,
-        isActive: item.variant.isActive,
-        priceInCents: item.variant.priceInCents,
-        ...pricing(item.variant.productId, item.variant.product.categories.map(({ categoryId }) => categoryId), item.variant.priceInCents, item.variant.promotionalPriceInCents),
-        netContent: readNetContent(item.variant.attributes),
-        product: {
-          id: item.variant.product.id,
-          name: item.variant.product.name,
-          status: item.variant.product.status,
+    items: await Promise.all(row.items.map(async (item) => {
+      const isCombo = item.variant.product.isPerfuminaDiffuserCombo === true;
+      const components = isCombo && item.comboKey ? await resolveCombo(db, item.comboKey) : null;
+      return {
+        quantity: item.quantity,
+        variant: {
+          id: item.variant.id,
+          sku: item.variant.sku,
+          name: components ? comboDescription(components) : item.variant.name,
+          isActive: item.variant.isActive && (isCombo ? Boolean(components) : !item.comboKey),
+          ...(components ? { comboComponents: components, selectionKey: [item.variantId, item.comboKey].join(":") } : {}),
+          priceInCents: item.variant.priceInCents,
+          ...pricing(item.variant.productId, item.variant.product.categories.map(({ categoryId }) => categoryId), item.variant.priceInCents, item.variant.promotionalPriceInCents),
+          netContent: readNetContent(item.variant.attributes),
+          product: {
+            id: item.variant.product.id,
+            name: item.variant.product.name,
+            status: item.variant.product.status,
+          },
+          inventory: !isCombo && item.variant.inventory
+            ? {
+                id: item.variant.inventory.id,
+                stockOnHand: item.variant.inventory.stockOnHand,
+                stockReserved: item.variant.inventory.stockReserved,
+                version: item.variant.inventory.version,
+              }
+            : null,
         },
-        inventory: item.variant.inventory
-          ? {
-              id: item.variant.inventory.id,
-              stockOnHand: item.variant.inventory.stockOnHand,
-              stockReserved: item.variant.inventory.stockReserved,
-              version: item.variant.inventory.version,
-            }
-          : null,
-      },
+      };
     })),
   };
 }
@@ -428,6 +426,7 @@ function mapOrder(row: OrderRow): OrderView {
     reservationReleasedAt: row.reservationReleasedAt,
     createdAt: row.createdAt,
     items: row.items.map((item) => ({
+      id: item.id,
       productName: item.productName,
       variantName: item.variantName,
       sku: item.sku,

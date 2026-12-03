@@ -66,6 +66,25 @@ export interface InventoryUnitOfWork {
 export class RecordInventoryMovement {
   constructor(private readonly unitOfWork: InventoryUnitOfWork) {}
 
+  setStock(ids: readonly string[], stock: number, adminUserId: string): Promise<void> {
+    const inventoryIds = [...new Set(z.array(z.uuid()).min(1).parse(ids))].sort();
+    const target = z.number().int().min(0).max(2147483647).parse(stock);
+    const referenceId = crypto.randomUUID();
+    const movement = recordInventoryMovementSchema.omit({ inventoryId: true, quantity: true }).parse({
+      type: "ADJUSTMENT", reason: "Establecimiento de stock físico",
+      referenceType: "admin_stock_set", referenceId, adminUserId,
+    });
+    return this.unitOfWork.run(async (transaction) => {
+      for (const id of inventoryIds) {
+        const inventory = await transaction.findInventory(id);
+        if (!inventory) throw new NotFoundError("No se encontró uno de los inventarios seleccionados.");
+        if (target !== inventory.stockOnHand) {
+          await this.record(transaction, inventory, { ...movement, quantity: target - inventory.stockOnHand });
+        }
+      }
+    });
+  }
+
   execute(rawInput: RecordInventoryMovementInput): Promise<{ movementId: string }> {
     const input = recordInventoryMovementSchema.parse(rawInput);
 
@@ -75,48 +94,52 @@ export class RecordInventoryMovement {
         throw new NotFoundError("No se encontró el inventario.");
       }
 
-      const transition = calculateStockTransition({
-        stockOnHand: inventory.stockOnHand,
-        stockReserved: inventory.stockReserved,
-        quantity: input.quantity,
-        type: input.type,
-      });
+      return this.record(transaction, inventory, input);
+    });
+  }
 
-      const updated = await transaction.updateStock({
-        id: inventory.id,
-        expectedVersion: inventory.version,
-        stockOnHand: transition.stockAfter,
-      });
-      if (!updated) {
-        throw new ConflictError(
-          "El inventario cambió durante la operación; reintente con datos actuales.",
-        );
-      }
+  private async record(transaction: InventoryMovementTransaction, inventory: InventorySnapshot, input: Omit<z.output<typeof recordInventoryMovementSchema>, "inventoryId">) {
+    const transition = calculateStockTransition({
+      stockOnHand: inventory.stockOnHand,
+      stockReserved: inventory.stockReserved,
+      quantity: input.quantity,
+      type: input.type,
+    });
 
-      const movement = await transaction.createMovement({
+    const updated = await transaction.updateStock({
+      id: inventory.id,
+      expectedVersion: inventory.version,
+      stockOnHand: transition.stockAfter,
+    });
+    if (!updated) {
+      throw new ConflictError(
+        "El inventario cambió durante la operación; reintente con datos actuales.",
+      );
+    }
+
+    const movement = await transaction.createMovement({
+      inventoryId: inventory.id,
+      type: input.type,
+      quantity: input.quantity,
+      stockBefore: transition.stockBefore,
+      stockAfter: transition.stockAfter,
+      reason: input.reason,
+      referenceType: input.referenceType,
+      referenceId: input.referenceId,
+      adminUserId: input.adminUserId,
+    });
+
+    if (input.adminUserId) {
+      await transaction.createAudit({
+        actorUserId: input.adminUserId,
         inventoryId: inventory.id,
-        type: input.type,
+        movementId: movement.id,
         quantity: input.quantity,
         stockBefore: transition.stockBefore,
         stockAfter: transition.stockAfter,
-        reason: input.reason,
-        referenceType: input.referenceType,
-        referenceId: input.referenceId,
-        adminUserId: input.adminUserId,
       });
+    }
 
-      if (input.adminUserId) {
-        await transaction.createAudit({
-          actorUserId: input.adminUserId,
-          inventoryId: inventory.id,
-          movementId: movement.id,
-          quantity: input.quantity,
-          stockBefore: transition.stockBefore,
-          stockAfter: transition.stockAfter,
-        });
-      }
-
-      return { movementId: movement.id };
-    });
+    return { movementId: movement.id };
   }
 }

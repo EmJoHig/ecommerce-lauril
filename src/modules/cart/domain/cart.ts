@@ -1,6 +1,12 @@
+import { z } from "zod";
 import { calculateAvailableStock } from "@/modules/inventory/domain/inventory";
 import { ValidationError } from "@/shared/domain/errors";
 import { effectivePrice, money } from "@/shared/domain/money";
+
+export const cartSelectionSchema = z.string().max(110).refine((value) => {
+  const ids = value.split(":");
+  return (ids.length === 1 || ids.length === 3) && ids.every((id) => z.uuid().safeParse(id).success);
+}, "Elegí una variante y las fragancias requeridas.");
 
 export const MAX_CART_ITEM_QUANTITY = 999;
 

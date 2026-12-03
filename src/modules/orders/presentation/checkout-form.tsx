@@ -45,7 +45,7 @@ export function CheckoutForm({
   authenticatedBuyer: { firstName: string; lastName: string; email: string; phone: string };
   addresses: Address[];
   quotes: Quote[];
-  items: Array<{ sku: string; productName: string; variantName: string; quantity: number; unitPrice: string; subtotal: string; measurePrice?: string | null; originalPrice: string | null; discountPercent: number | null }>;
+  items: Array<{ key?: string; sku: string; productName: string; variantName: string; quantity: number; unitPrice: string; subtotal: string; measurePrice?: string | null; originalPrice: string | null; discountPercent: number | null }>;
   itemsSubtotal: string;
   savings: string | null;
   postalCode: string;
@@ -133,7 +133,7 @@ export function CheckoutForm({
 
       <aside className="cart-summary checkout-summary">
         <p className="eyebrow">{quote?.requiresAddress ? "4" : "3"} · Resumen</p>
-        {items.map((item) => <div className="checkout-summary__item" key={item.sku}>
+        {items.map((item) => <div className="checkout-summary__item" key={item.key ?? item.sku}>
           <span><strong>{item.productName}</strong><small>{item.variantName} · {item.quantity} × {item.originalPrice ? <del className="money-amount">{item.originalPrice}</del> : null} <span className="money-amount">{item.unitPrice}</span> <DiscountBadge percent={item.discountPercent} /></small>{item.measurePrice ? <small className="measure-price">{item.measurePrice}</small> : null}</span><strong>{item.subtotal}</strong>
         </div>)}
         <div><span>Subtotal</span><strong>{itemsSubtotal}</strong></div>
