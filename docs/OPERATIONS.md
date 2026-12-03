@@ -1,7 +1,7 @@
 # Operación de Lauril Ecommerce
 
 El estado productivo restringido vigente, las rutas efectivas, el respaldo A1 y
-el rollback con v2 están en el [cierre técnico del 2 de diciembre de 2026](DEPLOY-PRODUCTIVO-RESTRINGIDO.md#cierre-técnico-del-2-de-diciembre-de-2026).
+el rollback con v2 están documentados en el [cierre técnico del 2 de diciembre de 2026](DEPLOY-PRODUCTIVO-RESTRINGIDO.md#cierre-técnico-del-2-de-diciembre-de-2026).
 Ese procedimiento también registra las autorizaciones requeridas antes de
 retirar el control financiero o abrir el acceso comercial.
 
@@ -1178,7 +1178,7 @@ requiere identidad, CUIT, domicilio fiscal, encuadre y comprobante confirmados,
 
 Referencias: [guía comercial](B1-COMERCIAL-LEGAL.md), [condiciones operativas
 de B1](B1-PAYMENT-STATUS.md#condiciones-antes-de-autorizar-producción) y
-[rollback de código](#rollback-de-código).
+[despliegue y rollback](#despliegue-productivo-restringido).
 
 ### Secret Scanning de MongoDB — propuesta de cierre
 
@@ -1206,152 +1206,50 @@ cerrar esa alerta concreta como **Used in tests**. La alerta de GitHub
 no se modificó. No se probó autenticación ni se registraron valores de
 conexión, nombres de usuario o secretos.
 
-## Deploy productivo
+## Despliegue productivo restringido
 
-Este procedimiento se ejecuta en el VPS, en `/root/ecommerce-lauril`, después de
-que la versión destinada a producción esté integrada y validada en `origin/main`.
-No ejecutar estos comandos en el checkout de documentación de `dev`.
-Planificar una ventana de mantenimiento: la instalación y el build se realizan
-en el mismo directorio que usa la aplicación, sin garantía de cero interrupciones.
+Sólo el propietario ejecuta los comandos del VPS en la sesión root de PM2. El mecanismo usa los releases separados, Nginx, PM2, los dos timers, el relay de solo lectura y el entorno privado ya instalados. Conserva las imágenes y la configuración persistente. El cambio de release tiene una pausa breve; con A1 la pausa dura hasta acreditar el respaldo.
 
-1. Revisar `git status --short --untracked-files=no`: debe estar vacío, incluidos
-   cambios staged. Si hay cambios tracked, detenerse y resolverlos sin descartarlos.
-   Preservar `.env` y los archivos untracked/ignorados en una copia
-   privada fuera del repositorio; verificarla sin imprimir secretos. No usar
-   `git clean`. Registrar el commit actual con `git rev-parse HEAD`.
-2. Obtener ramas y tags con `git fetch origin --tags`, cambiar a `main` y
-   actualizarla exclusivamente por fast-forward desde `origin/main`. Si hay
-   divergencia, detenerse; no resolverla mediante un reset automático.
-3. Instalar dependencias, comprobar tipos, construir y verificar la base de datos.
-   Ante cualquier fallo, detener el procedimiento antes del reinicio.
-4. Reiniciar el proceso existente de PM2 y realizar todas las comprobaciones
-   de la sección de verificación posterior.
-
-Después de completar la preservación previa, ejecutar en Bash. El subshell se
-detiene ante errores y comprueba nuevamente la ausencia de cambios tracked:
-
-Next.js puede modificar automáticamente el archivo tracked `next-env.d.ts`
-durante `npm run build`. Tanto en deploy como en rollback, después del build se
-comprueban los cambios tracked, incluidos los staged, excluyendo sólo ese archivo.
-Si aparece cualquier otro cambio, se aborta sin limpiar nada. Sólo entonces se
-restaura `next-env.d.ts` con `git restore -- next-env.d.ts` y se exige que el
-working tree tracked quede limpio antes de `db:verify` y del reinicio de PM2.
-No usar `git restore .`, `git reset --hard` ni `git clean` para limpiar cambios
-producidos por el build.
+Una vez que este mecanismo esté publicado en main, crear un checkout **de herramientas**, separado del release activo y del rollback histórico:
 
 ```bash
-(
-  set -eu
-  cd /root/ecommerce-lauril
-  test -z "$(git status --porcelain --untracked-files=no)"
-  git rev-parse HEAD
-  git fetch origin --tags
-  git switch main
-  git merge --ff-only origin/main
-  test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
-  npm ci
-  npm run typecheck
-  npm run build
-  build_changes=$(git status --porcelain --untracked-files=no -- . ':(top,exclude)next-env.d.ts')
-  if [ -n "$build_changes" ]; then
-    printf '%s\n' 'Abortado: cambios tracked inesperados después del build.' "$build_changes" >&2
-    exit 1
-  fi
-  git restore -- next-env.d.ts
-  tracked_status=$(git status --porcelain --untracked-files=no)
-  test -z "$tracked_status"
-  npm run db:verify
-  pm2 restart lauril-ecommerce
-)
+git clone --single-branch --branch main https://github.com/EmJoHig/ecommerce-lauril.git /root/lauril-deploy-tools
 ```
 
-PM2 conserva la definición existente cuyo comando efectivo es `npm start`.
-No crear un segundo proceso. `npm run db:push` **no es un paso automático del
-deploy**: sólo se ejecuta cuando existen cambios reales de schema/índices revisados
-explícitamente, con su backup y evaluación de compatibilidad correspondientes.
-Un fallo de `db:verify` debe investigarse; no dispara `db:push` automáticamente.
-
-## Rollback de código
-
-Punto de rollback remoto validado previo al deploy final de F15:
-
-- Tag: `pre-f15-final-prod-20260922`.
-- Commit esperado: `01438d58c0f8e77108f0e04fe7ac0d901439b4e7`.
-
-Antes de cualquier `git reset --hard`, cumplir estas condiciones obligatorias:
-
-1. Confirmar que `git status --short --untracked-files=no` esté vacío. Si hay
-   cambios tracked, detenerse; no descartarlos con el reset.
-2. Preservar `.env` y todos los archivos untracked/ignorados mediante
-   una copia privada fuera de `/root/ecommerce-lauril`. Verificar que la copia
-   exista y sea recuperable, manteniendo permisos restrictivos para secretos.
-   Revisar posibles colisiones con rutas tracked del commit destino: un reset
-   puede sobrescribir archivos untracked que interfieran con ellas. No usar
-   `git clean`; no continuar hasta haber confirmado la preservación.
-3. Obtener los tags y verificar que el tag resuelva exactamente al commit esperado.
-   Si no coincide, detenerse sin ejecutar el reset.
-4. Confirmar la compatibilidad del código anterior con la base actual. Si hubo
-   cambios incompatibles de schema/índices, detenerse y tratar el incidente por
-   separado; no restaurar MongoDB automáticamente.
-
-Sólo después de completar estas condiciones, ejecutar en Bash:
+Para actualizar únicamente esas herramientas cuando cambie su código, usar `git -C /root/lauril-deploy-tools pull --ff-only origin main`. En los ejemplos, `SHA_APROBADO` es el SHA completo revisado y con CI aprobado. Cada operación del VPS tiene un solo comando:
 
 ```bash
-(
-  set -eu
-  cd /root/ecommerce-lauril
-  test -z "$(git status --porcelain --untracked-files=no)"
-  git fetch origin --tags
-  test "$(git rev-parse --verify 'refs/tags/pre-f15-final-prod-20260922^{commit}')" = \
-    "01438d58c0f8e77108f0e04fe7ac0d901439b4e7"
-  git switch main
-  test -z "$(git status --porcelain --untracked-files=no)"
-  git reset --hard refs/tags/pre-f15-final-prod-20260922
-  test "$(git rev-parse HEAD)" = "01438d58c0f8e77108f0e04fe7ac0d901439b4e7"
-  npm ci
-  npm run typecheck
-  npm run build
-  build_changes=$(git status --porcelain --untracked-files=no -- . ':(top,exclude)next-env.d.ts')
-  if [ -n "$build_changes" ]; then
-    printf '%s\n' 'Abortado: cambios tracked inesperados después del build.' "$build_changes" >&2
-    exit 1
-  fi
-  git restore -- next-env.d.ts
-  tracked_status=$(git status --porcelain --untracked-files=no)
-  test -z "$tracked_status"
-  npm run db:verify
-  pm2 restart lauril-ecommerce
-)
+# Código con el mismo esquema e índices que el release activo.
+bash /root/lauril-deploy-tools/scripts/deploy-lauril.sh code SHA_APROBADO
+
+# Esquema aditivo revisado. El segundo argumento es un archivo privado root:600.
+bash /root/lauril-deploy-tools/scripts/deploy-lauril.sh schema SHA_APROBADO /root/lauril-releases/ddl.env
+
+# Recuperar el código anterior, incluidos los cortes interrumpidos.
+bash /root/lauril-deploy-tools/scripts/deploy-lauril.sh rollback
 ```
 
-Esto deja `main` local temporalmente en el commit del tag. No hacer push forzado
-de `main` ni modificar la rama remota como parte del rollback. No ejecutar luego
-el deploy habitual hasta decidir qué versión debe volver a producción: actualizar
-desde `origin/main` volvería a incorporar el código retirado.
+El comando comprueba el SHA de main, detecta el release activo en PM2, compila en un directorio aislado y registra la versión de recuperación antes del corte. Al activar, actualiza sólo las definiciones de Lauril y verifica health, portada, catálogo, perímetro y timers. El Node efectivo, los archivos privados y el control de egreso se reutilizan. Un corte pendiente bloquea nuevos despliegues. Revisar el directorio privado que imprime el comando y usar rollback cuando corresponda. Si cambió el arranque del VPS durante la pausa, conservar el perímetro y comprobar el drenaje con el procedimiento operativo antes de recuperar.
+
+### A1 con cambio de esquema
+
+Antes de iniciar `schema`, el propietario confirma que el delta es aditivo y prepara su identidad temporal limitada a la misma base. `ddl.env` contiene `MONGODB_URI` y se guarda con permisos `0600` fuera del repositorio. Usar sólo los permisos de listado, creación de colecciones e índices requeridos y los permisos del marcador en `sequences`. El lanzador comprueba el destino, la separación de la identidad de runtime y el alcance de sus privilegios. El comando `code` no escribe el esquema.
+
+Cuando `schema` indique que emitió el ticket, ejecutar en **el equipo que ya tiene A1 configurado**:
+
+```text
+node scripts/backup-window.mjs root@vps RUTA_DE_VENTANA_IMPRESA
+```
+
+El helper usa OpenSSH y la configuración existente de A1, comprueba el origen y entrega el comprobante ligado al corte. No requiere PowerShell ni mover la credencial A1 al VPS. Volver a la sesión del VPS e ingresar `A1 VERIFICADO` únicamente cuando la copia cifrada haya sido verificada y el comprobante transferido. El comando aplica `npm run db:push` y comprueba el esquema con `npm run db:verify` desde ambos releases antes de activar. Después del éxito, retirar la identidad temporal y el archivo DDL privado. Ante un fallo de DDL, revisar el estado parcial antes de decidir cómo seguir.
+
+El rollback conserva el esquema y los datos, y verifica la compatibilidad del código previo. Una restauración de Atlas es una operación de incidente independiente. El acceso comercial y las operaciones financieras siguen sujetos a sus autorizaciones de lanzamiento.
+
 
 ## Verificación posterior al deploy o rollback
 
-Ejecutar después de cualquiera de los dos procedimientos:
+El comando verifica por loopback el servicio y el catálogo antes de publicar, y comprueba que el acceso externo siga restringido. Desde un navegador autorizado, verificar la página o el flujo afectado por el cambio. Cuando el despliegue incluya una pausa de A1, cotejar las entregas del webhook durante ese corte usando la operación habitual de sólo lectura. Confirmar que ambos timers muestran su próxima ejecución.
 
-```bash
-curl --fail --show-error --silent https://tecnoclean.shop/api/health
-curl --fail --show-error --silent --output /dev/null --write-out '%{http_code}\n' https://tecnoclean.shop/
-curl --fail --show-error --silent --output /dev/null --write-out '%{http_code}\n' https://tecnoclean.shop/productos
-pm2 status
-pm2 logs lauril-ecommerce --lines 100 --nostream
-systemctl is-active lauril-expire-orders.timer
-systemctl status lauril-expire-orders.timer
-systemctl list-timers --all | grep lauril-expire-orders
-journalctl -u lauril-expire-orders.service --since "30 minutes ago" --no-pager
-```
-
-Confirmar health satisfactorio y respuestas HTTP 200 en `/` y `/productos`.
-Abrir ambas páginas en el navegador para comprobar que home y catálogo rendericen
-correctamente. Verificar `lauril-ecommerce` en estado `online`, sin nuevos errores
-en los logs recientes. El timer debe continuar `active` y mostrar una próxima
-ejecución. Si fue pausado durante la intervención, reactivarlo siguiendo la
-sección de expiración programada y verificar su estado.
-Si alguna comprobación falla, no declarar exitoso el deploy o rollback.
 
 ## Registro operativo y cierre productivo
 
