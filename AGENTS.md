@@ -10,6 +10,19 @@ Priorizar cambios precisos y pequeños antes que exploración amplia del reposit
 
 ---
 
+## Metodología
+
+ChatGPT orienta la estrategia y la planificación. Codex desarrolla, verifica en local y realiza únicamente las operaciones de Git y GitHub autorizadas. El propietario administra la infraestructura, el VPS, Atlas, los respaldos y los despliegues.
+
+1. **Simple.** Textos, estilos, componentes, búsqueda, filtros y correcciones menores. Desarrollo directo y verificaciones pertinentes, sin staging, entornos adicionales ni auditorías.
+2. **Funcional.** Capacidades nuevas, administración, promociones, carrito, envíos y cambios aditivos de esquema. Pruebas específicas y revisión funcional. El propietario toma un respaldo si cambia el esquema productivo o hay riesgo real sobre los datos.
+3. **Crítico.** Finanzas, seguridad, autenticación, migraciones destructivas, infraestructura y cambios arquitectónicos importantes. Agregar controles o validaciones extensas sólo cuando el riesgo los justifique.
+
+Flujo habitual: desarrollar, verificar, revisar cuando corresponda, publicar e integrar con autorización, y entregar al propietario el despliegue manual. Agrupar las autorizaciones relacionadas. Evitar auditorías repetidas, documentación innecesaria, Goals persistentes, Plan Mode y Skills salvo necesidad concreta.
+
+---
+
+
 ## Mapa del repositorio
 
 - `src/app`: rutas, layouts y presentación con Next.js App Router.
@@ -166,7 +179,7 @@ Prisma es un detalle de infraestructura.
 Para cambios de esquema:
 
 - actualizar `prisma/schema.prisma`;
-- aplicar `npm run db:push` en el entorno correspondiente;
+- validar el cambio en local y dejar al propietario la aplicación mediante el procedimiento de despliegue;
 - conservar índices e invariantes existentes salvo razón explícita;
 - mantener idempotente `scripts/ensure-mongodb-indexes.ts` para índices parciales.
 
@@ -337,7 +350,7 @@ Durante el trabajo local:
 - máximo 10 tests dirigidos;
 - typecheck cuando corresponda;
 - lint solamente si es relevante;
-- Prisma/`db push` si fueron modificados.
+- Prisma y persistencia en local si fueron modificados.
 
 Después del push, GitHub CI valida:
 - lint;
@@ -403,51 +416,14 @@ Modificar únicamente las secciones necesarias.
 
 ---
 
-## Git
+## Git y producción
 
-No realizar automáticamente:
+Commit, push, merge, rebase y reset requieren autorización explícita. Preservar los cambios locales del usuario.
 
-- `git commit`;
-- `git push`;
-- merge;
-- rebase;
-- reset;
-- deploy.
-
-Realizarlos solamente cuando sean solicitados explícitamente, respetando la
-restricción de acceso al VPS indicada abajo.
-
-No revertir cambios del usuario.
+Codex no se conecta al VPS por ningún medio, no busca ni solicita claves remotas, no transfiere archivos al servidor ni ejecuta comandos allí. Las operaciones sobre infraestructura, MongoDB Atlas, respaldos productivos y despliegues son exclusivas del propietario, para todos los niveles. Codex puede preparar scripts y comandos versionados y probarlos en local. Para producción, usar el procedimiento manual de `docs/OPERATIONS.md` y conservar los controles comerciales y financieros hasta una autorización independiente.
 
 ---
 
-## Acceso y administración del VPS
-
-El acceso y la administración del VPS, tanto de producción como de staging,
-están reservados exclusivamente al propietario del proyecto.
-
-Codex no debe conectarse por SSH ni por ningún otro mecanismo remoto, buscar,
-utilizar o solicitar claves privadas SSH, recuperar o configurar acceso remoto
-ni eludir esta restricción mediante herramientas alternativas. No debe ejecutar
-comandos en el VPS, despliegues, cambios de variables, reinicios ni modificaciones
-de Nginx, PM2, systemd, cron u otras configuraciones del servidor.
-
-Codex puede desarrollar y probar localmente, revisar el repositorio, preparar
-scripts y procedimientos, realizar operaciones Git expresamente autorizadas y
-analizar resultados de comandos ejecutados manualmente por el propietario.
-
-Cuando una tarea requiera intervenir en el VPS, entregar al propietario:
-
-1. Objetivo del procedimiento.
-2. Comandos exactos y directorio de ejecución.
-3. Resultado esperado.
-4. Riesgos y condiciones para detenerse.
-5. Procedimiento de reversión, cuando corresponda.
-
-Separar claramente lectura de operaciones que modifican recursos. No interpretar
-una solicitud de análisis o preparación como autorización de cambios productivos.
-
----
 
 ## Finalización
 

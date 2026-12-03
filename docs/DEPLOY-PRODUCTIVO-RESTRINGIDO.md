@@ -1,5 +1,7 @@
 # Ventana de producción restringida
 
+Los bloques de este documento registran el corte histórico. Para nuevos releases usar el [comando reutilizable de operación](OPERATIONS.md#despliegue-productivo-restringido).
+
 Actualizado el 2 de diciembre de 2026. Release `e96929b84753880d737810330fa8b3e999ac1981`. Rollback `8caf0036732b8f698447f3b9086d159e07c24c9a`. Base `lauril_ecommerce`, clúster `Cluster-lauril`. Se conservan la aprobación de `lauril_prod_runtime_v2`, el cierre de A1–C2, el ensayo local de esquema y el rollback. Los comandos del VPS los ejecuta el propietario en la sesión root que administra PM2. A1 se ejecuta en Windows. Cada bloque que escriba requiere su autorización correspondiente.
 
 ## Cierre técnico del 2 de diciembre de 2026

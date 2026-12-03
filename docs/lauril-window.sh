@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
 set +x
 set -Eeuo pipefail
 umask 077
@@ -19,6 +20,7 @@ FENCE="$RUN/writers.fenced"
 PM2="$(dirname "$OLD_NODE")/pm2"
 WINDOW_MINUTES=${LAURIL_WINDOW_MINUTES:-90}
 MONGOSH=$(type -P mongosh)
+fi
 mark() { printf '%s\n' "$1" >"$RUN/window.state.new"; mv -T "$RUN/window.state.new" "$RUN/window.state"; }
 state() { if test -f "$RUN/window.state"; then cat "$RUN/window.state"; fi; }
 expect() { test "$(state)" = "$1"; }
@@ -660,7 +662,7 @@ install_cut_auth() {
 issue_a1_ticket() {
   assert_paused
   date -u +%FT%TZ >"$RUN/drained-at"
-  run_env "$RUN/runtime.env" "$REL" -e '
+  run_env "${RUNTIME_RUN:-$RUN}/runtime.env" "$REL" -e '
     const fs=require("node:fs"), {createHash,randomUUID}=require("node:crypto");
     const dir=process.argv[1], db="lauril_ecommerce";
     const uri=new URL(process.env.MONGODB_URI);
@@ -705,9 +707,7 @@ cut() {
   issue_a1_ticket
 }
 
-apply_db() {
-  expect drained
-  assert_paused
+verify_a1() {
   python3 - "$RUN/a1-window-result.json" "$RUN/a1-ticket.json" "$RUN/cut-boot-id" <<'A1'
 import json, re, sys
 from pathlib import Path
@@ -728,6 +728,12 @@ if not (matches and (r.get('stage'),r.get('result')) in {('integrity_verified','
     sys.exit('A1 no acredita la base, el origen y el corte de esta ventana.')
 print('A1 de la base y del corte vigentes, verificado.')
 A1
+}
+
+apply_db() {
+  expect drained
+  assert_paused
+  verify_a1
   indexes >"$RUN/indexes.before.json"
   compare before "$RUN/indexes-runbook-baseline.json" "$RUN/indexes.before.json"
   confirm 'AUTORIZO ESCRITURAS ATLAS'
@@ -782,7 +788,7 @@ recover_cut() {
 }
 
 verify_db() {
-  run_env "$RUN/runtime.env" "$1" "$NPM" run db:verify >"$RUN/$2-db-verify.log" 2>&1
+  run_env "${RUNTIME_RUN:-$RUN}/runtime.env" "$1" "$NPM" run db:verify >"$RUN/$2-db-verify.log" 2>&1
 }
 guarded_app_pid() {
   local port=$1 name=$2 dir=$3 listeners pid
@@ -801,7 +807,7 @@ guarded_app_pid() {
     { printf '%s\n' 'El listener no usa el directorio esperado.' >&2; return 1; }
   grep -Eq "/lauril-financial-$name-[a-f0-9]{12}\.scope$" "/proc/$pid/cgroup" ||
     { printf '%s\n' 'El listener no está en el scope financiero esperado.' >&2; return 1; }
-  grep -zFxq -- "DOTENV_CONFIG_PATH=$RUN/runtime.env" "/proc/$pid/environ" ||
+  grep -zFxq -- "DOTENV_CONFIG_PATH=${RUNTIME_RUN:-$RUN}/runtime.env" "/proc/$pid/environ" ||
     { printf '%s\n' 'El listener no usa el entorno privado esperado.' >&2; return 1; }
   printf '%s\n' "$pid"
 }
@@ -836,7 +842,7 @@ write_jobs() {
 [Service]
 WorkingDirectory=$dir
 ExecStart=
-ExecStart=/usr/bin/flock -n -E 75 /run/$job.lock /usr/bin/env -i HOME=/root PATH=$NODE_HOME/bin:/usr/local/bin:/usr/bin:/bin NODE_ENV=production DOTENV_CONFIG_QUIET=true DOTENV_CONFIG_PATH=$config /usr/bin/python3 $RUN/mp-scope.py $scope_name $RUN/mp-allow.txt -- $NODE --require $RUN/mp-read-only.cjs --require $dir/node_modules/dotenv/config.js --import tsx $entry
+ExecStart=/usr/bin/flock -n -E 75 /run/$job.lock /usr/bin/env -i HOME=/root PATH=$NODE_HOME/bin:/usr/local/bin:/usr/bin:/bin NODE_ENV=production DOTENV_CONFIG_QUIET=true DOTENV_CONFIG_PATH=$config /usr/bin/python3 ${RUNTIME_RUN:-$RUN}/mp-scope.py $scope_name ${RUNTIME_RUN:-$RUN}/mp-allow.txt -- $NODE --require ${RUNTIME_RUN:-$RUN}/mp-read-only.cjs --require $dir/node_modules/dotenv/config.js --import tsx $entry
 EOF
     chmod 644 "$stage" && mv -T "$stage" "$target/90-lauril-release.conf" || return 1
   done
@@ -852,8 +858,8 @@ start_app() {
   esac
   env -i HOME=/root PM2_HOME="$PMROOT" PATH="$NODE_HOME/bin:/usr/local/bin:/usr/bin:/bin" \
     NODE_ENV=production DOTENV_CONFIG_QUIET=true DOTENV_CONFIG_PATH="$config" \
-    "$PM2" start "$RUN/mp-scope.py" --name "$APP" --cwd "$dir" --interpreter /usr/bin/python3 --kill-timeout 15000 \
-      -- app "$RUN/mp-allow.txt" -- "$NODE" --require "$RUN/mp-read-only.cjs" \
+    "$PM2" start "${RUNTIME_RUN:-$RUN}/mp-scope.py" --name "$APP" --cwd "$dir" --interpreter /usr/bin/python3 --kill-timeout 15000 \
+      -- app "${RUNTIME_RUN:-$RUN}/mp-allow.txt" -- "$NODE" --require "${RUNTIME_RUN:-$RUN}/mp-read-only.cjs" \
       --require "$dir/node_modules/dotenv/config.js" "$dir/node_modules/next/dist/bin/next" \
       start --hostname 127.0.0.1 --port "$PORT" >"$RUN/pm2-start.log" 2>&1
 }
@@ -890,9 +896,9 @@ test -z "$(ss -Hln "sport = :$PROBE_PORT")"
 (
   cd "$OLD"
   exec env -i HOME=/root PATH="$NODE_HOME/bin:/usr/local/bin:/usr/bin:/bin" \
-    NODE_ENV=production DOTENV_CONFIG_QUIET=true DOTENV_CONFIG_PATH="$RUN/runtime.env" \
-    /usr/bin/python3 "$RUN/mp-scope.py" probe "$RUN/mp-allow.txt" -- \
-    "$NODE" --require "$RUN/mp-read-only.cjs" --require "$OLD/node_modules/dotenv/config.js" \
+    NODE_ENV=production DOTENV_CONFIG_QUIET=true DOTENV_CONFIG_PATH="${RUNTIME_RUN:-$RUN}/runtime.env" \
+    /usr/bin/python3 "${RUNTIME_RUN:-$RUN}/mp-scope.py" probe "${RUNTIME_RUN:-$RUN}/mp-allow.txt" -- \
+    "$NODE" --require "${RUNTIME_RUN:-$RUN}/mp-read-only.cjs" --require "$OLD/node_modules/dotenv/config.js" \
     "$OLD/node_modules/next/dist/bin/next" start --hostname 127.0.0.1 --port "$PROBE_PORT"
 ) >"$RUN/rollback-start.log" 2>&1 &
 probe=$!
@@ -958,7 +964,7 @@ for p, original, saved, edited in plans:
         sys.exit('Verificación del dump falló.')
 print('Arranque persistido verificado en dump principal y alternativo; otras entradas intactas.')
 PERSIST
-  pm_id jlist | python3 "$RUN/persist-pm2.py" "$RUN" "$PMROOT" "$NODE" "$dir" "$PORT"
+  pm_id jlist | python3 "$RUN/persist-pm2.py" "${RUNTIME_RUN:-$RUN}" "$PMROOT" "$NODE" "$dir" "$PORT"
   systemctl is-enabled --quiet pm2-root.service
 }
 check_jobs() {
@@ -972,7 +978,7 @@ check_jobs() {
     entry="$dir/scripts/$file"
     if test "$job" = "$REC"; then entry=$(realpath -e -- "$entry") || return 1; fi
     definition=$(systemctl show "$job.service" -p ExecStart --value)
-    [[ "$definition" == *"DOTENV_CONFIG_PATH=$RUN/runtime.env /usr/bin/python3 $RUN/mp-scope.py $scope $RUN/mp-allow.txt -- $NODE --require $RUN/mp-read-only.cjs --require $dir/node_modules/dotenv/config.js --import tsx $entry"* ]]
+    [[ "$definition" == *"DOTENV_CONFIG_PATH=${RUNTIME_RUN:-$RUN}/runtime.env /usr/bin/python3 ${RUNTIME_RUN:-$RUN}/mp-scope.py $scope ${RUNTIME_RUN:-$RUN}/mp-allow.txt -- $NODE --require ${RUNTIME_RUN:-$RUN}/mp-read-only.cjs --require $dir/node_modules/dotenv/config.js --import tsx $entry"* ]]
   done
 }
 job_cycle_evidence() {
@@ -1183,6 +1189,7 @@ rollback() {
   launch "$OLD"
   mark rollback-paused
 }
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
 case "$phase" in
   prepare) prepare ;;
   prepare-nginx) prepare_nginx ;;
@@ -1204,3 +1211,4 @@ case "$phase" in
     ;;
   *) printf '%s\n' 'Uso: prepare | prepare-nginx | cut | recover-cut | cases | provider-read | apply | activate | resume-jobs | publish | finish | rollback | status' >&2; exit 2 ;;
 esac
+fi
