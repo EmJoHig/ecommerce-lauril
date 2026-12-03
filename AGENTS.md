@@ -450,6 +450,13 @@ sobre:
 
 `explorar todo -> leer toda la documentación -> modificar -> ejecutar todo -> investigar todo`
 
+## Operación en VPS
+
+- Usar Lauril CLI para los despliegues y diagnósticos habituales (`lauril status`, `lauril doctor`, `lauril logs`, `lauril deploy` y `lauril rollback`). El propietario ejecuta las operaciones autorizadas según [OPERATIONS.md](docs/OPERATIONS.md).
+- Instalar y actualizar la herramienta solo desde artefactos versionados de un SHA aprobado. El checkout de herramientas y la instalación se mantienen separados del release activo.
+- Resolver cambios operativos en el código versionado de Lauril CLI. Evitar heredocs extensos, lanzadores temporales y reemplazos de texto de scripts en el VPS para despliegues o diagnósticos habituales.
+- Conservar la pausa y el registro de recuperación si una operación queda interrumpida. Verificar el estado antes de reanudar o autorizar un rollback.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 # This is NOT the Next.js you know

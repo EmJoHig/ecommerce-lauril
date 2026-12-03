@@ -1208,48 +1208,89 @@ conexión, nombres de usuario o secretos.
 
 ## Despliegue productivo restringido
 
-Sólo el propietario ejecuta los comandos del VPS en la sesión root de PM2. El mecanismo usa los releases separados, Nginx, PM2, los dos timers, el relay de solo lectura y el entorno privado ya instalados. Conserva las imágenes y la configuración persistente. El cambio de release tiene una pausa breve; con A1 la pausa dura hasta acreditar el respaldo.
+Lauril CLI reutiliza los releases separados, Nginx, PM2, los timers, el relay
+de solo lectura y el entorno privado instalado. El propietario ejecuta la CLI
+en la sesión root que administra PM2. Se conservan el perímetro comercial, el
+confinamiento financiero y el almacenamiento compartido de imágenes.
 
-Una vez que este mecanismo esté publicado en main, crear un checkout **de herramientas**, separado del release activo y del rollback histórico:
-
-```bash
-git clone --single-branch --branch main https://github.com/EmJoHig/ecommerce-lauril.git /root/lauril-deploy-tools
-```
-
-Para actualizar únicamente esas herramientas cuando cambie su código, usar `git -C /root/lauril-deploy-tools pull --ff-only origin main`. En los ejemplos, `SHA_APROBADO` es el SHA completo revisado y con CI aprobado. Cada operación del VPS tiene un solo comando:
+Instalación inicial desde un checkout dedicado, usando el SHA aprobado de main:
 
 ```bash
-# Código con el mismo esquema e índices que el release activo.
-bash /root/lauril-deploy-tools/scripts/deploy-lauril.sh code SHA_APROBADO
-
-# Esquema aditivo revisado. El segundo argumento es un archivo privado root:600.
-bash /root/lauril-deploy-tools/scripts/deploy-lauril.sh schema SHA_APROBADO /root/lauril-releases/ddl.env
-
-# Recuperar el código anterior, incluidos los cortes interrumpidos.
-bash /root/lauril-deploy-tools/scripts/deploy-lauril.sh rollback
+git clone --no-checkout --single-branch --branch main https://github.com/EmJoHig/ecommerce-lauril.git /root/lauril-deploy-tools &&
+  git -C /root/lauril-deploy-tools switch --detach SHA_APROBADO &&
+  bash /root/lauril-deploy-tools/scripts/install-lauril.sh SHA_APROBADO
 ```
 
-El comando comprueba el SHA de main, detecta el release activo en PM2, compila en un directorio aislado y registra la versión de recuperación antes del corte. Al activar, actualiza sólo las definiciones de Lauril y verifica health, portada, catálogo, perímetro y timers. El Node efectivo, los archivos privados y el control de egreso se reutilizan. Un corte pendiente bloquea nuevos despliegues. Revisar el directorio privado que imprime el comando y usar rollback cuando corresponda. Si cambió el arranque del VPS durante la pausa, conservar el perímetro y comprobar el drenaje con el procedimiento operativo antes de recuperar.
+Para actualizar, obtener main, seleccionar el nuevo SHA aprobado y volver a
+ejecutar el instalador de ese SHA:
 
-### A1 con cambio de esquema
+```bash
+git -C /root/lauril-deploy-tools fetch origin main &&
+  git -C /root/lauril-deploy-tools switch --detach NUEVO_SHA_APROBADO &&
+  bash /root/lauril-deploy-tools/scripts/install-lauril.sh NUEVO_SHA_APROBADO
+```
 
-Antes de iniciar `schema`, el propietario confirma que el delta es aditivo y prepara su identidad temporal limitada a la misma base. `ddl.env` contiene `MONGODB_URI` y se guarda con permisos `0600` fuera del repositorio. Usar sólo los permisos de listado, creación de colecciones e índices requeridos y los permisos del marcador en `sequences`. El lanzador comprueba el destino, la separación de la identidad de runtime y el alcance de sus privilegios. El comando `code` no escribe el esquema.
+El instalador extrae únicamente los artefactos versionados a
+`/root/lauril-cli/versions/<SHA>` y activa la copia mediante un enlace estable
+en `/usr/local/bin/lauril`. La CLI queda disponible si cambia el release del
+ecommerce o el checkout de herramientas. El instalador toma el bloqueo de
+despliegue y se detiene si hay una ventana pendiente.
 
-Cuando `schema` indique que emitió el ticket, ejecutar en **el equipo que ya tiene A1 configurado**:
+```bash
+lauril status
+lauril doctor
+lauril logs
+lauril deploy SHA_APROBADO
+lauril deploy SHA_APROBADO --schema
+lauril rollback
+```
+
+`status` informa el release, health, timers y ventana pendiente. `doctor`
+comprueba herramientas, runtime, confinamiento y esquema activo por lectura.
+`logs` muestra las últimas señales operativas filtradas de Lauril. Los detalles
+completos quedan en los archivos privados del VPS.
+
+El deploy requiere el SHA completo aprobado de main. Compila el release aislado
+antes de iniciar el corte. Con `--schema` acepta únicamente huellas de Prisma
+reconocidas por `scripts/lauril-schema.sh`; delega el DDL a
+`scripts/lauril-migrations.mongosh.js`. Las migraciones crean el índice de
+promociones si falta y crean y verifican el índice único de carrito de destino
+antes de retirar el anterior. No ejecutan `db:push` ni modifican documentos.
+Un delta nuevo de esquema necesita su migración y su huella revisadas.
+
+### Identidad de migración y A1
+
+Si el plan requiere DDL se usa `/root/lauril-releases/ddl.env`, privado
+`root:600`, con `MONGODB_URI` para una identidad temporal separada del runtime
+en la misma base. Los permisos se limitan a los requeridos por la transición.
+Para el cambio de carrito, `cart_items` requiere `listIndexes`, `find`,
+`createIndex` y `dropIndex`, y `products` requiere `find` para la guarda de
+combos. Para promociones, `promotions` requiere `listIndexes` y, si hay que
+crear el índice, `createIndex`. No usar un rol general de escritura para DDL.
+
+La CLI pausa y drena los escritores antes de emitir el ticket A1. Desde el
+equipo que ya tiene A1 configurado, usar la ruta de ventana que la CLI imprime:
 
 ```text
 node scripts/backup-window.mjs root@vps RUTA_DE_VENTANA_IMPRESA
 ```
 
-El helper usa OpenSSH y la configuración existente de A1, comprueba el origen y entrega el comprobante ligado al corte. No requiere PowerShell ni mover la credencial A1 al VPS. Volver a la sesión del VPS e ingresar `A1 VERIFICADO` únicamente cuando la copia cifrada haya sido verificada y el comprobante transferido. El comando aplica `npm run db:push` y comprueba el esquema con `npm run db:verify` desde ambos releases antes de activar. Después del éxito, retirar la identidad temporal y el archivo DDL privado. Ante un fallo de DDL, revisar el estado parcial antes de decidir cómo seguir.
+Confirmar `A1 VERIFICADO` en el VPS solo después de que el helper acredite la
+copia. La CLI vuelve a verificar el ticket y la pausa antes del DDL. Verifica
+el esquema de destino y, para combos, la lectura de una línea de carrito
+anterior si existe. Al activar conserva el acceso restringido y reactiva el
+webhook y los timers existentes. Cotejar por lectura las entregas del webhook
+durante el corte. El combo debe seguir sin publicar hasta su aprobación
+comercial.
 
-El rollback conserva el esquema y los datos, y verifica la compatibilidad del código previo. Una restauración de Atlas es una operación de incidente independiente. El acceso comercial y las operaciones financieras siguen sujetos a sus autorizaciones de lanzamiento.
-
-
-## Verificación posterior al deploy o rollback
-
-El comando verifica por loopback el servicio y el catálogo antes de publicar, y comprueba que el acceso externo siga restringido. Desde un navegador autorizado, verificar la página o el flujo afectado por el cambio. Cuando el despliegue incluya una pausa de A1, cotejar las entregas del webhook durante ese corte usando la operación habitual de sólo lectura. Confirmar que ambos timers muestran su próxima ejecución.
-
+Una ventana pendiente impide un nuevo deploy. `lauril rollback` usa el build
+anterior registrado y solicita confirmación. Si necesita revertir el índice,
+acredita A1 durante la pausa, verifica el índice anterior antes de retirar el
+nuevo y conserva promociones. Si ya hay un combo o líneas incompatibles con el
+código anterior, se detiene y conserva los datos. Si el VPS reinició durante una
+ventana pendiente, mantener la pausa y verificar el drenaje antes de recuperar.
+Retirar la identidad temporal después de cerrar la ventana y decidir si se
+necesita una recuperación.
 
 ## Registro operativo y cierre productivo
 
