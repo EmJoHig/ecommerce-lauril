@@ -33,7 +33,8 @@ async function main(): Promise<void> {
         id: true,
         status: true,
         publishedAt: true,
-        variants: { select: { isDefault: true, isActive: true } },
+        isPerfuminaDiffuserCombo: true,
+        variants: { select: { id: true, isDefault: true, isActive: true } },
       },
     }),
     prisma.category.findMany({ select: { id: true, parentId: true } }),
@@ -110,6 +111,8 @@ async function main(): Promise<void> {
 
   const variantIds = new Set(variants.map(({ id }) => id));
   const inventoryVariantIds = new Set(inventories.map(({ variantId }) => variantId));
+  const comboVariantIds = new Set(products.filter((product) => product.isPerfuminaDiffuserCombo)
+    .flatMap((product) => product.variants.map(({ id }) => id)));
   const latestMovementByInventory = new Map<string, number>();
   for (const movement of movements) {
     if (!latestMovementByInventory.has(movement.inventoryId)) {
@@ -118,7 +121,8 @@ async function main(): Promise<void> {
   }
 
   const failures = {
-    missingInventory: variants.filter(({ id }) => !inventoryVariantIds.has(id)).length,
+    missingInventory: variants.filter(({ id }) => !comboVariantIds.has(id) && !inventoryVariantIds.has(id)).length,
+    comboInventories: inventories.filter(({ variantId }) => comboVariantIds.has(variantId)).length,
     orphanInventories: inventories.filter(({ variantId }) => !variantIds.has(variantId)).length,
     invalidInventory: inventories.filter(
       ({ stockOnHand, stockReserved, minimumStock }) =>
