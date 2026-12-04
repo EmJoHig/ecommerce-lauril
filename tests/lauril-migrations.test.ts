@@ -15,7 +15,7 @@ const indexes = {
 
 function fixture({
   cart = [old, "other"], hasPromotion = false, hasCombo = false, hasComboLine = false,
-  failCreate = false, excessiveRole = false,
+  failCreate = false, excessiveRole = false, atlasError,
 }: {
   cart?: string[];
   hasPromotion?: boolean;
@@ -23,6 +23,7 @@ function fixture({
   hasComboLine?: boolean;
   failCreate?: boolean;
   excessiveRole?: boolean;
+  atlasError?: string;
 } = {}) {
   const operations: string[] = [];
   const rows = new Map<string, string[]>([["cart_items", [...cart]]]);
@@ -38,6 +39,7 @@ function fixture({
     runCommand: async (command: { listIndexes?: string; connectionStatus?: number;
       createIndexes?: string; indexes?: { name: string }[]; dropIndexes?: string; index?: string }) => {
       if (command.listIndexes) {
+        if (atlasError) throw Object.assign(new Error(atlasError), { code: 8000 });
         const names = rows.get(command.listIndexes);
         if (!names) throw Object.assign(new Error("Missing collection"), { code: 26 });
         return { cursor: { id: "0", firstBatch: names.map(name => ({ name, ...indexes[name as keyof typeof indexes] })) } };
@@ -84,6 +86,26 @@ function fixture({
 }
 
 describe("migraciones dirigidas de Lauril CLI", () => {
+  it("distingue la creación aditiva del retiro de la restricción de carrito", async () => {
+    const db = fixture();
+    expect(await db.run("plan", "base", "promotions")).toEqual({ ok: true, output: ["LAURIL DDL aditivo pendiente."] });
+    expect((await db.run("apply", "base", "promotions")).ok).toBe(true);
+    expect(db.operations).toEqual(["create " + promo]);
+  });
+
+  it("identifica el rechazo de Atlas durante la lectura DDL sin imprimir el error original", async () => {
+    const db = fixture({ atlasError: "bad auth: authentication failed mongodb+srv://usuario:secreto@ejemplo" });
+    const result = await db.run("authorize", "base", "combos");
+    expect(result.ok).toBe(false);
+    expect(result.output.join(" ")).toContain("identidad DDL (authorize). Código MongoDB: 8000. Atlas rechazó la autenticación.");
+    expect(result.output.join(" ")).not.toContain("secreto");
+  });
+
+  it("no atribuye un 8000 genérico a autenticación o permisos", async () => {
+    const db = fixture({ atlasError: "AtlasError: unknown" });
+    expect((await db.run("authorize", "base", "combos")).output.join(" ")).toContain("Atlas no distinguió la causa (8000)");
+  });
+
   it("planifica y autoriza el cambio sin ejecutar DDL", async () => {
     const db = fixture();
     expect(await db.run("plan", "base", "combos")).toEqual({ ok: true, output: ["LAURIL DDL pendiente."] });

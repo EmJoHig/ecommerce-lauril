@@ -64,17 +64,66 @@ publication_webhook() {
   return 1
 }
 
-publication_wait_origin() {
-  local pause_body=$1 attempt
-  for attempt in 1 2 3 4 5; do
-    if publication_webhook origin; then return 0; fi
-    if [[ "$HTTP" != 503 || "$BODY" = - || "$BODY" != "$pause_body" || "$attempt" = 5 ]]; then
-      publication_note 'HTTPS directo de Nginx no verificó el webhook. Si es 503, el fallo ya se reproduce en el origen local.'
+publication_retry() {
+  local attempts=$1 delay=$2 timeout=$3 rc
+  shift 3
+  while :; do
+    if "$@"; then return 0; else rc=$?; fi
+    if [[ "$rc" != 2 ]]; then return 1; fi
+    if (( --attempts == 0 )); then
+      publication_note "$timeout"
       return 1
     fi
-    publication_note 'El HTTPS directo todavía devuelve el mismo cuerpo 503 de la pausa. Esperando la recarga.'
-    sleep 1 || return 1
+    sleep "$delay" || return 1
   done
+}
+
+publication_origin_ready() {
+  local pause_body=$1
+  if publication_webhook origin; then return 0; fi
+  if [[ "$HTTP" != 503 || "$BODY" = - || "$BODY" != "$pause_body" ]]; then
+    publication_note "HTTPS directo de Nginx no verificó el webhook. Si es 503, el fallo ya se reproduce en el origen local."
+    return 1
+  fi
+  publication_note "El HTTPS directo todavía devuelve el mismo cuerpo 503 de la pausa. Esperando la recarga."
+  return 2
+}
+
+publication_wait_origin() {
+  publication_retry 5 1 "Se agotó la espera de publicación del webhook en el HTTPS directo de Nginx." publication_origin_ready "$1"
+}
+
+maintenance_response() {
+  local channel=$1 method=$2 route=$3
+  publication_probe "$channel" "$method" "$route" || return 1
+  if [[ "$HTTP" = 503 && "$EDGE_ERROR" = 0 && "$CURL_ERROR" = 0 ]]; then return 0; fi
+  return 2
+}
+
+maintenance_wait() {
+  local channel timeout
+  for channel in origin public; do
+    timeout="Se agotó la espera de mantenimiento en $channel. Se esperaba HTTP 503 de Lauril"
+    publication_retry 5 1 "$timeout para el webhook." maintenance_response "$channel" POST "$HOOK" || return 1
+    publication_retry 4 2 "$timeout para /productos." maintenance_response "$channel" GET /productos || return 1
+  done
+}
+
+pause_release() {
+  local fallback=$RESTRICTED
+  test ! -L "$FENCE"
+  arm_fence
+  if cmp -s "$PAUSE" "$VHOST"; then
+    # Una interrupción anterior puede haber dejado trabajadores de la configuración precedente.
+    fallback=$PAUSE
+  else
+    cmp -s "$RESTRICTED" "$VHOST" || fail "El perímetro activo cambió."
+  fi
+  drain_workers "$fallback" maintenance_wait ||
+    fail "No se acreditó la pausa de Nginx. La ventana sigue pendiente. Consultá lauril logs y usá lauril rollback para recuperar."
+  stop_timers
+  stop_lauril
+  assert_paused
 }
 
 publication_wait_public() {

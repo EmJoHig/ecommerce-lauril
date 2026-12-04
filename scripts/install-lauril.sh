@@ -21,6 +21,7 @@ install_cli() (
     scripts/lauril scripts/deploy-lauril.sh scripts/lauril-inspect.sh
     scripts/lauril-schema.sh scripts/lauril-migrate.mjs scripts/lauril-migrations.mongosh.js
     scripts/lauril-publication.sh scripts/lauril-https-probe.py docs/lauril-window.sh
+    scripts/backup-window.mjs scripts/backup-mongodb.mjs scripts/backup-check.mongosh.js
   )
 
   test "$(git -C "$repo" rev-parse HEAD)" = "$sha" || fail 'Seleccioná el SHA aprobado en el checkout de herramientas.'

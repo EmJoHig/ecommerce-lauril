@@ -455,7 +455,9 @@ sobre:
 - Usar Lauril CLI para los despliegues y diagnósticos habituales (`lauril status`, `lauril doctor`, `lauril logs`, `lauril deploy` y `lauril rollback`). El propietario ejecuta las operaciones autorizadas según [OPERATIONS.md](docs/OPERATIONS.md).
 - Instalar y actualizar la herramienta solo desde artefactos versionados de un SHA aprobado. El checkout de herramientas y la instalación se mantienen separados del release activo.
 - Resolver cambios operativos en el código versionado de Lauril CLI. Evitar heredocs extensos, lanzadores temporales y reemplazos de texto de scripts en el VPS para despliegues o diagnósticos habituales.
-- Conservar la pausa y el registro de recuperación si una operación queda interrumpida. Verificar el estado antes de reanudar o autorizar un rollback.
+- El despliegue habitual es lauril deploy, ejecutado manualmente por el propietario en el VPS. Despliega el HEAD de main con CI satisfactorio y aplica solo migraciones versionadas reconocidas.
+- Crear índices de forma aditiva puede hacerse sin respaldo de ventana. Sustituir un índice único requiere comprobar el reemplazo y un respaldo cifrado verificado desde el VPS. Mantener la identidad DDL separada del runtime.
+- Recuperar automáticamente el release anterior si su esquema sigue siendo compatible. Si hay una publicación pendiente o una recuperación requiere DDL, conservar el estado privado y usar Lauril CLI.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

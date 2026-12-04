@@ -1240,8 +1240,7 @@ despliegue y se detiene si hay una ventana pendiente.
 lauril status
 lauril doctor
 lauril logs
-lauril deploy SHA_APROBADO
-lauril deploy SHA_APROBADO --schema
+lauril deploy
 lauril resume
 lauril rollback
 ```
@@ -1251,36 +1250,31 @@ comprueba herramientas, runtime, confinamiento y esquema activo por lectura.
 `logs` muestra las últimas señales operativas filtradas de Lauril. Los detalles
 completos quedan en los archivos privados del VPS.
 
-El deploy requiere el SHA completo aprobado de main. Compila el release aislado
-antes de iniciar el corte. Con `--schema` acepta únicamente huellas de Prisma
-reconocidas por `scripts/lauril-schema.sh`; delega el DDL a
-`scripts/lauril-migrations.mongosh.js`. Las migraciones crean el índice de
-promociones si falta y crean y verifican el índice único de carrito de destino
-antes de retirar el anterior. No ejecutan `db:push` ni modifican documentos.
-Un delta nuevo de esquema necesita su migración y su huella revisadas.
+El propietario ejecuta lauril deploy desde el VPS. La CLI toma el HEAD de
+main cuando su CI de push terminó con éxito, compila de forma aislada y
+detecta cambios de esquema. Solo aplica migraciones versionadas. Un esquema
+desconocido se detiene antes de la pausa. La publicación conserva el acceso
+restringido y reactiva el webhook y los timers existentes.
 
-### Identidad de migración y A1
+Cuando hay DDL, conservar /root/lauril-releases/ddl.env como root:600 con
+MONGODB_URI de una identidad separada y limitada a la misma base. Revisar
+el diagnóstico de la fase y de la identidad si Atlas rechaza una operación.
+Un 8000 sin detalle exige comprobar el evento correspondiente en Atlas.
 
-Si el plan requiere DDL se usa `/root/lauril-releases/ddl.env`, privado
-`root:600`, con `MONGODB_URI` para una identidad temporal separada del runtime
-en la misma base. Los permisos se limitan a los requeridos por la transición.
-Para el cambio de carrito, `cart_items` requiere `listIndexes`, `find`,
-`createIndex` y `dropIndex`, y `products` requiere `find` para la guarda de
-combos. Para promociones, `promotions` requiere `listIndexes` y, si hay que
-crear el índice, `createIndex`. No usar un rol general de escritura para DDL.
+Crear el índice de promociones es aditivo. El reemplazo del índice único
+de carrito retira una restricción y requiere configurar una vez
+/root/lauril-releases/backup.env como root:600, con BACKUP_MONGODB_URI de
+una identidad dedicada de lectura para la misma base y RCLONE_CONFIG_PASS
+para el remoto cifrado lauril_crypt del usuario root. El VPS necesita
+mongodump y rclone además de mongosh. La CLI respalda con los escritores
+pausados, comprueba origen e integridad y recién entonces crea y verifica
+el nuevo índice antes de retirar el anterior. Windows queda fuera del despliegue.
 
-La CLI pausa y drena los escritores antes de emitir el ticket A1. Desde el
-equipo que ya tiene A1 configurado, usar la ruta de ventana que la CLI imprime:
-
-```text
-node scripts/backup-window.mjs root@vps RUTA_DE_VENTANA_IMPRESA
-```
-
-Confirmar `A1 VERIFICADO` en el VPS solo después de que el helper acredite la
-copia. La CLI vuelve a verificar el ticket y la pausa antes del DDL. Verifica
-el esquema de destino y, para combos, la lectura de una línea de carrito
-anterior si existe. Al activar conserva el acceso restringido y reactiva el
-webhook y los timers existentes. Cotejar por lectura las entregas del webhook
+Si falla la activación, se recupera automáticamente el release anterior
+cuando el esquema sigue siendo compatible y no hace falta revertir DDL.
+Para una activación con publicación pendiente usar lauril resume. Si se
+requiere revertir DDL, revisar lauril logs y usar lauril rollback. La CLI
+verifica la compatibilidad antes de tocar índices. Cotejar por lectura las entregas del webhook
 durante el corte. El combo debe seguir sin publicar hasta su aprobación
 comercial.
 

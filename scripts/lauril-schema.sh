@@ -27,10 +27,23 @@ run_migration() {
     "$MONGOSH" "$operation" "$FROM_SCHEMA" "$TO_SCHEMA" "$RUNTIME_RUN/runtime.env"
 }
 
+ddl_pending() { grep -Eq "^DDL (aditivo )?pendiente\.$" <<<"$1"; }
+cart_replacement() { grep -Fxq "DDL pendiente." <<<"$1"; }
+
+backup_preflight() {
+  local tool
+  private_file "$BASE/backup.env" || fail "El reemplazo de índice requiere $BASE/backup.env privado (root:600)."
+  for tool in mongodump rclone; do
+    PATH="$NODE_HOME/bin:/usr/local/bin:/usr/bin:/bin" type -P "$tool" >/dev/null ||
+      fail "El respaldo previo requiere $tool en la ruta de herramientas del VPS."
+  done
+  run_env "$BASE/backup.env" "$REL" "$ROOT/scripts/backup-window.mjs" --check "$RUNTIME_RUN/runtime.env" "$BASE/ddl.env"
+}
+
 backup_cut() {
-  issue_a1_ticket
-  printf 'En el equipo A1 ejecutá node scripts/backup-window.mjs root@TU_VPS %s\n' "$RUN"
-  confirm 'A1 VERIFICADO'
+  issue_a1_ticket local
+  printf "%s\n" "Verificando respaldo cifrado desde el VPS."
+  run_env "$BASE/backup.env" "$REL" "$ROOT/scripts/backup-window.mjs" --local "$RUN"
   verify_a1
 }
 

@@ -633,19 +633,27 @@ stop_timers() {
   done
 }
 drain_workers() {
-  local master pid ppid deadline=$((SECONDS + 180))
-  master=$(systemctl show nginx -p MainPID --value)
-  test "$master" -gt 1
-  mapfile -t old_workers < <(ps -eo pid=,ppid=,args= | awk -v m="$master" '$2==m && $3=="nginx:" && $4=="worker" {print $1}')
-  nginx_file "$PAUSE" "$1"
-  test "$(code -X POST "$SITE$HOOK")" = 503
-  test "$(code "$SITE/productos")" = 503
-  for pid in "${old_workers[@]}"; do
+  local fallback=$1 verify=${2:-} master pid ppid workers deadline=$((SECONDS + 180))
+  master=$(systemctl show nginx -p MainPID --value) || return 1
+  test "$master" -gt 1 || return 1
+  workers=$(ps -eo pid=,ppid=,args= | awk -v m="$master" '$2==m && $3=="nginx:" && $4=="worker" {print $1}') || return 1
+  nginx_file "$PAUSE" "$fallback" || return 1
+  if [[ -n "$verify" ]]; then
+    "$verify" || return 1
+  else
+    test "$(code -X POST "$SITE$HOOK")" = 503 || return 1
+    test "$(code "$SITE/productos")" = 503 || return 1
+  fi
+  while IFS= read -r pid; do
+    [[ -n "$pid" ]] || continue
     while ppid=$(ps -o ppid= -p "$pid") && test "${ppid// /}" = "$master"; do
-      test "$SECONDS" -lt "$deadline"
-      sleep 2
+      if [[ "$SECONDS" -ge "$deadline" ]]; then
+        printf "%s\n" "Se agotó la espera de drenaje de los trabajadores de Nginx." >&2
+        return 1
+      fi
+      sleep 2 || return 1
     done
-  done
+  done <<<"$workers"
 }
 
 install_cut_auth() {
@@ -676,7 +684,9 @@ issue_a1_ticket() {
     fs.renameSync(dir+"/a1-ticket.json.new",dir+"/a1-ticket.json");
   ' "$RUN"
   mark drained
-  printf '%s\n' 'Descargá a1-ticket.json y ejecutá el bloque A1 ligado a esta ventana.'
+  if [[ "${1:-}" != local ]]; then
+    printf '%s\n' 'Descargá a1-ticket.json y ejecutá el bloque A1 ligado a esta ventana.'
+  fi
 }
 
 cut() {

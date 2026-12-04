@@ -4,16 +4,13 @@ set -euo pipefail
 launcher=$(readlink -f -- "${BASH_SOURCE[0]}")
 deploy=$(dirname -- "$launcher")/deploy-lauril.sh
 usage() {
-  printf '%s\n' 'Uso: lauril status | deploy SHA [--schema] | resume [--window RUTA --release SHA] | rollback | doctor | logs'
+  printf '%s\n' 'Uso: lauril status | deploy | resume [--window RUTA --release SHA] | rollback | doctor | logs'
 }
 
 case "${1:-}:$#" in
   status:1|resume:1|rollback:1|doctor:1|logs:1) exec bash "$deploy" "$1" ;;
   resume:5) exec bash "$deploy" "$@" ;;
-  deploy:2) exec bash "$deploy" code "$2" ;;
-  deploy:3)
-    if [[ "$3" == --schema ]]; then exec bash "$deploy" schema "$2"; fi
-    ;;
+  deploy:1) exec bash "$deploy" deploy ;;
   --help:1|-h:1) usage; exit 0 ;;
 esac
 usage >&2

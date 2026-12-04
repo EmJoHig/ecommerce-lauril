@@ -73,6 +73,22 @@ async function createIndex(database, collection, definition, unique) {
   requireCondition(result.ok === 1 && !result.writeConcernError, "No se acreditó la creación de " + definition.name + ".");
 }
 
+function diagnostic(error) {
+  // El mensaje original puede contener datos de la conexión. Solo se usan patrones conocidos.
+  const message = String(error?.message ?? "").replace(/mongodb(?:\+srv)?:\/\/\S+/gi, "");
+  if (error?.code === 18 || /authentication failed|bad auth|auth failed/i.test(message))
+    return "Atlas rechazó la autenticación. Revisá usuario, contraseña y authSource de esta identidad.";
+  if (error?.code === 13 || /not authorized|unauthorized|not permitted/i.test(message))
+    return "Atlas rechazó la operación por permisos. Revisá el rol de esta identidad en la base indicada.";
+  if (/IP access list|IP allowlist|not whitelisted/i.test(message))
+    return "Atlas indica un bloqueo por lista de acceso IP.";
+  if (/ENOTFOUND|querySrv|EAI_AGAIN/i.test(message)) return "Falló la resolución DNS del destino Atlas.";
+  if (/TLS handshake|SSL handshake|certificate verify|certificate has expired/i.test(message)) return "Falló la negociación TLS con Atlas.";
+  if (/timed out|timeout|ECONNREFUSED/i.test(message)) return "La conexión con Atlas no respondió a tiempo o fue rechazada.";
+  if (error?.code === 8000) return "Atlas no distinguió la causa (8000). Revisá el evento de Atlas de este intento para esta identidad.";
+  return "";
+}
+
 async function migrate() {
   const operation = process.env.LAURIL_MIGRATION;
   const from = version.indexOf(process.env.LAURIL_SCHEMA_FROM);
@@ -82,9 +98,11 @@ async function migrate() {
 
   const desired = to === 2 ? composed : original;
   const retired = to === 2 ? original : composed;
-  let step = "leer índices de cart_items";
+  const identity = ["authorize", "apply"].includes(operation) ? "DDL" : "runtime";
+  let step = "conectar con Atlas";
   try {
     const database = new Mongo(process.env.MONGODB_URI).getDB(databaseName);
+    step = "leer índices de cart_items";
     const before = await listIndexes(database, "cart_items");
     const keep = findIndex(before, desired, true);
     const remove = findIndex(before, retired, true);
@@ -124,7 +142,7 @@ async function migrate() {
       await checkPrivileges(database, createPromotion, replaceCart);
     }
     if (operation !== "apply") {
-      print("LAURIL " + (createPromotion || replaceCart ? "DDL pendiente." : "Sin DDL pendiente."));
+      print("LAURIL " + (replaceCart ? "DDL pendiente." : createPromotion ? "DDL aditivo pendiente." : "Sin DDL pendiente."));
       return;
     }
 
@@ -161,7 +179,8 @@ async function migrate() {
     print("LAURIL Migraciones verificadas.");
   } catch (error) {
     const code = Number.isInteger(error.code) ? " Código MongoDB: " + error.code + "." : "";
-    print("LAURIL No se pudo " + step + "." + code);
+    const detail = diagnostic(error);
+    print("LAURIL No se pudo " + step + " con la identidad " + identity + " (" + operation + ")." + code + (detail ? " " + detail : ""));
     quit(1);
   }
 }
