@@ -11,11 +11,11 @@ source "$ROOT/scripts/lauril-publication.sh"
 
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 usage() {
-  printf '%s\n' 'Uso: lauril status | deploy SHA [--schema] | resume [--window RUTA --release SHA] | rollback | doctor | logs'
+  printf '%s\n' 'Uso: lauril status | deploy | resume [--window RUTA --release SHA] | rollback | doctor | logs'
 }
 mode=${1:-}
 case "$mode:$#" in
-  code:2|schema:2) [[ "$2" =~ ^[0-9a-f]{40}$ ]] || fail 'Indicá el SHA completo aprobado de main.' ;;
+  deploy:1) ;;
   resume:1|rollback:1|status:1|doctor:1|logs:1) ;;
   resume:5)
     [[ "$2" = --window && "$3" =~ ^/root/lauril-releases/deploy/run\.[A-Za-z0-9]+$ &&
@@ -108,6 +108,22 @@ runtime_checks() {
   systemctl is-active --quiet "$RELAY"
 }
 
+approved_main() {
+  local ref sha runs
+  ref=$(git ls-remote --exit-code "$REMOTE" refs/heads/main) || fail "No se pudo consultar main en GitHub."
+  read -r sha _ <<<"$ref"
+  [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || fail "GitHub no devolvió un SHA válido para main."
+  runs=$(curl --fail --silent --max-time 15 \
+    "https://api.github.com/repos/EmJoHig/ecommerce-lauril/actions/workflows/ci.yml/runs?branch=main&event=push&head_sha=$sha&per_page=1") ||
+    fail "No se pudo consultar CI en GitHub. El release activo sigue en servicio."
+  LAURIL_CI_SHA=$sha "$NODE" -e '
+    const { workflow_runs: [run] } = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+    process.exitCode = run?.head_sha === process.env.LAURIL_CI_SHA && run.head_branch === "main" &&
+      run.event === "push" && run.status === "completed" && run.conclusion === "success" ? 0 : 1;
+  ' <<<"$runs" 2>/dev/null || fail "CI de main aún no acredita un resultado satisfactorio para $sha."
+  printf "%s\n" "$sha"
+}
+
 prepare_release() {
   local approval=$1 state_dir=lauril-build-$1 log ready
   REL=/var/lib/$state_dir/release
@@ -126,7 +142,7 @@ prepare_release() {
       env -i "HOME=/var/lib/$state_dir" "PATH=$NODE_HOME/bin:/usr/bin:/bin" \
       MONGODB_URI='mongodb://127.0.0.1:1/lauril_build?serverSelectionTimeoutMS=500' \
       NEXT_TELEMETRY_DISABLED=1 bash -se -- "$REL" "$approval" "$NODE" "$NPM" "$REMOTE" \
-      >"$log" 2>&1 <<'BUILD'
+      >"$log" 2>&1 <<'BUILD' || fail "Falló la compilación aislada. Registro privado: $log"
 set -euo pipefail
 test "$(id -u)" != 0
 test ! -x /root && test ! -x /etc/nginx && test ! -x /etc/systemd/system
@@ -158,22 +174,9 @@ BUILD
   test "$(release_sha "$REL")" = "$approval"
 }
 
-pause_release() {
-  test ! -L "$FENCE"
-  arm_fence
-  if ! cmp -s "$PAUSE" "$VHOST"; then
-    cmp -s "$RESTRICTED" "$VHOST" || fail 'El perímetro activo cambió.'
-    drain_workers "$RESTRICTED"
-  fi
-  stop_timers
-  stop_lauril
-  assert_paused
-}
-
 activate_release() {
   assert_paused
   if test "$MIGRATIONS" = yes; then
-    run_migration verify
     if test "$TO_SCHEMA" = combos; then read_legacy_cart; fi
   fi
   verify_db "$REL" target
@@ -182,7 +185,7 @@ activate_release() {
   start_app "$REL" "$RUNTIME_RUN/runtime.env"
   wait_guarded_app "$PORT" app "$REL"
   for route in / /productos /carrito; do
-    test "$(code "http://127.0.0.1:$PORT$route")" = 200
+    test "$(code "http://127.0.0.1:$PORT$route")" = 200 || fail "El release no respondió HTTP 200 en $route."
   done
   persist_app "$REL"
   rm -- "$FENCE"
@@ -252,13 +255,15 @@ else
       MIGRATIONS=yes
     fi
   else
-    test "$2" != "$current" || fail 'El SHA aprobado ya está en servicio.'
-    prepare_release "$2"
-    if test "$mode" = code; then
-      cmp -s "$OLD/prisma/schema.prisma" "$REL/prisma/schema.prisma" &&
-        cmp -s "$OLD/scripts/ensure-mongodb-indexes.ts" "$REL/scripts/ensure-mongodb-indexes.ts" ||
-        fail 'Cambió el esquema. Usá lauril deploy SHA --schema.'
-    else
+    approval=$(approved_main)
+    if test "$approval" = "$current"; then
+      printf "Main ya está en servicio (%s).\n" "$current"
+      exit 0
+    fi
+    printf "SHA aprobado por CI: %s\n" "$approval"
+    prepare_release "$approval"
+    if ! cmp -s "$OLD/prisma/schema.prisma" "$REL/prisma/schema.prisma" ||
+       ! cmp -s "$OLD/scripts/ensure-mongodb-indexes.ts" "$REL/scripts/ensure-mongodb-indexes.ts"; then
       MIGRATIONS=yes
     fi
   fi
@@ -266,13 +271,16 @@ else
   if test "$MIGRATIONS" = yes; then
     FROM_SCHEMA=$(schema_version "$OLD")
     TO_SCHEMA=$(schema_version "$REL")
-    if [[ "$mode" = schema && "$FROM_SCHEMA" = combos && "$TO_SCHEMA" != combos ]] ||
-       [[ "$mode" = schema && "$FROM_SCHEMA" = promotions && "$TO_SCHEMA" = base ]]; then
+    if [[ "$mode" = deploy && "$FROM_SCHEMA" = combos && "$TO_SCHEMA" != combos ]] ||
+       [[ "$mode" = deploy && "$FROM_SCHEMA" = promotions && "$TO_SCHEMA" = base ]]; then
       fail 'El deploy no puede retroceder el esquema. Usá rollback con el release registrado.'
     fi
     plan=$(run_migration plan)
     printf '%s\n' "$plan"
-    if grep -qx 'DDL pendiente.' <<<"$plan"; then run_migration authorize; fi
+    if ddl_pending "$plan"; then
+      run_migration authorize
+      if cart_replacement "$plan"; then backup_preflight; fi
+    fi
   fi
   if test "$mode" = rollback; then confirm 'AUTORIZO ROLLBACK DE CODIGO'; fi
 
@@ -304,25 +312,56 @@ printf 'Ventana privada: %s\n' "$RUN"
 if test "$recovering" = yes; then confirm 'AUTORIZO ROLLBACK DE CODIGO'; fi
 pause_release
 
-if test "$MIGRATIONS" = yes; then
-  plan_operation=plan
-  if test "$recovering" = yes; then plan_operation=recover; fi
-  plan=$(run_migration "$plan_operation")
-  printf '%s\n' "$plan"
-  if grep -qx 'DDL pendiente.' <<<"$plan"; then
-    run_migration authorize
-    backup_cut
-    assert_paused
-    printf '%s\n' 'schema-applying' >"$RUN/progress"
-    run_migration apply 2>&1 | tee -a "$RUN/migrations.log"
+finish_cut() {
+  local plan_operation=plan plan
+  if test "$MIGRATIONS" = yes; then
+    if test "$recovering" = yes; then plan_operation=recover; fi
+    plan=$(run_migration "$plan_operation")
+    printf "%s\n" "$plan"
+    if ddl_pending "$plan"; then
+      run_migration authorize
+      if cart_replacement "$plan"; then
+        backup_preflight
+        backup_cut
+      fi
+      assert_paused
+      printf "%s\n" schema-applying >"$RUN/progress"
+      run_migration apply 2>&1 | tee -a "$RUN/migrations.log"
+    fi
+    run_migration verify
+    printf "%s\n" schema-applied >"$RUN/progress.new"
+    mv -T "$RUN/progress.new" "$RUN/progress"
+    sync -f "$RUN"
   fi
-  run_migration verify
-  printf '%s\n' schema-applied >"$RUN/progress.new"
-  mv -T "$RUN/progress.new" "$RUN/progress"
-  sync -f "$RUN"
-fi
+  activate_release
+  close_release "$target" "$mode"
+}
 
-activate_release
-if test "$mode" = rollback; then close_release "$target" rollback
-else close_release "$target" deploy
+recover_previous() {
+  REL=$RECOVERY_RELEASE
+  test "$(release_sha "$REL")" = "$RECOVERY_SHA" || fail "El release anterior no coincide con el punto de recuperación."
+  mode=rollback
+  if test "$MIGRATIONS" = yes; then
+    TO_SCHEMA=$(schema_version "$REL")
+    local plan
+    plan=$(run_migration recover)
+    grep -Fxq "Sin DDL pendiente." <<<"$plan" ||
+      fail "El release anterior necesita revertir DDL. Mantené la ventana y usá lauril logs."
+  fi
+  pause_release
+  activate_release
+  close_release "$RECOVERY_SHA" rollback
+}
+
+# El proceso separado conserva errexit en todas las fases, incluso cuando el padre comprueba su salida.
+finish_cut &
+if wait "$!"; then exit 0; fi
+if test "$mode" = deploy && private_file "$CONTROL/pending"; then
+  case "$(state)" in
+    active-paused*) fail "El release ya arrancó y quedó pendiente la publicación. Usá lauril resume." ;;
+  esac
+  printf "%s\n" "El despliegue falló. Intentando recuperar el release anterior compatible." >&2
+  recover_previous &
+  if wait "$!"; then fail "Despliegue fallido. Release anterior recuperado." ; fi
 fi
+fail "La ventana sigue pendiente. Consultá lauril status y lauril logs."

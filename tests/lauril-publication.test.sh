@@ -2,6 +2,7 @@
 set -Eeuo pipefail
 umask 077
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
+source "$ROOT/docs/lauril-window.sh"
 source "$ROOT/scripts/lauril-publication.sh"
 
 tmp=$(mktemp -d)
@@ -137,3 +138,61 @@ resume_publication >/dev/null 2>&1
 test ! -e "$CONTROL/pending"
 test "$(count_event enable)" = 0
 echo 'Publicación y recuperación: 7 escenarios pasaron.'
+
+# La CLI solo permite llegar a A1 y DDL después de acreditar todo el corte.
+case_log=$tmp/maintenance.log
+trace() { printf "%s\n" "$*" >>"$case_log"; }
+arm_fence() { touch "$FENCE"; trace fence; }
+nginx_file() { cp "$1" "$VHOST"; trace reload; }
+systemctl() { [[ "$*" = "show nginx -p MainPID --value" ]] && echo 11; }
+ps() {
+  case "$1" in
+    -eo) printf "%s\n" "22 11 nginx: worker process" ;;
+    -o) trace drain; if [[ "$maintenance_case" = worker_timeout ]]; then echo 11; else return 1; fi ;;
+  esac
+}
+sleep() { trace wait; if [[ "$maintenance_case" = worker_timeout ]]; then SECONDS=$((SECONDS + 180)); fi; }
+stop_timers() { trace timers_stopped; }
+stop_lauril() { trace app_stopped; }
+assert_paused() { cmp -s "$VHOST" "$PAUSE"; trace writers_verified; }
+publication_probe() {
+  local channel=$1 method=$2 route=$3
+  trace "$channel $method $route"
+  HTTP=503 EDGE_ERROR=0 CURL_ERROR=0
+  if [[ "$maintenance_case" = delayed && "$method" = POST ]] &&
+     [[ "$(grep -cF "$channel POST $HOOK" "$case_log")" = 1 ]]; then
+    HTTP=401
+  fi
+  if [[ "$maintenance_case" = public_timeout && "$channel" = public ]]; then
+    HTTP=503 EDGE_ERROR=1
+  fi
+  return 0
+}
+maintenance_case=delayed
+cp "$RESTRICTED" "$VHOST"
+pause_release
+trace "A1 y DDL habilitados"
+diff -u "$case_log" <(printf "%s\n" fence reload \
+  "origin POST $HOOK" wait "origin POST $HOOK" "origin GET /productos" \
+  "public POST $HOOK" wait "public POST $HOOK" "public GET /productos" \
+  drain timers_stopped app_stopped writers_verified "A1 y DDL habilitados")
+
+for maintenance_case in public_timeout worker_timeout; do
+  cp "$RESTRICTED" "$VHOST"
+  printf "%s\n" "$RUN" >"$CONTROL/pending"
+  : >"$case_log"
+  if (pause_release; trace "A1 y DDL habilitados") 2>"$tmp/maintenance.err"; then exit 1; fi
+  test "$(cat "$CONTROL/pending")" = "$RUN"
+  test -f "$FENCE"
+  cmp -s "$VHOST" "$PAUSE"
+  ! grep -Eq "timers_stopped|app_stopped|A1 y DDL habilitados" "$case_log"
+  if [[ "$maintenance_case" = public_timeout ]]; then
+    test "$(grep -cF "public POST $HOOK" "$case_log")" = 5
+    ! grep -qx drain "$case_log"
+    grep -Fq "Se agotó la espera de mantenimiento en public" "$tmp/maintenance.err"
+  else
+    grep -Fxq drain "$case_log"
+    grep -Fq "Se agotó la espera de drenaje" "$tmp/maintenance.err"
+  fi
+done
+echo "Entrada en mantenimiento: 3 escenarios pasaron."

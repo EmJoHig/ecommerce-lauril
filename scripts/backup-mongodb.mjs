@@ -6,7 +6,7 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 import { createInterface } from "node:readline/promises";
 import { pathToFileURL, fileURLToPath } from "node:url";
-import { config as loadDotenv } from "dotenv";
+import { createRequire } from "node:module";
 const remote = "lauril_crypt:";
 
 const database = "lauril_ecommerce";
@@ -105,8 +105,8 @@ async function runTool(name, args, extraEnv = {}, capture = false, interactive =
   });
 }
 
-async function checkTools() {
-  for (const tool of ["node", "mongodump", "mongorestore", "mongosh", "rclone"]) {
+async function checkTools(restore = true) {
+  for (const tool of ["node", "mongodump", "mongosh", "rclone", ...(restore ? ["mongorestore"] : [])]) {
     try { await runTool(tool, ["--version"]); }
     catch { throw Object.assign(new Error(`Falta ${tool}; instalar MongoDB Database Tools, mongosh o Rclone y agregarlo al PATH`),
       { backupOperation: tool }); }
@@ -237,7 +237,13 @@ async function runDump(configFile, archive) {
   ]);
 }
 
-async function manual() {
+async function cutStorage(args, capture = false) {
+  return runTool("rclone", ["--ask-password=false", ...args],
+    { RCLONE_CONFIG_PASS: required("RCLONE_CONFIG_PASS") }, capture);
+}
+
+async function manual(automatic = false) {
+  const storage = automatic ? cutStorage : rclone;
   process.umask(0o077);
   const root = path.join(process.env.LOCALAPPDATA || tmpdir(), "Lauril", "backup-runs");
   await mkdir(root, { recursive: true, mode: 0o700 });
@@ -260,6 +266,11 @@ async function manual() {
     catch { /* La salida del proceso ya está en curso. */ }
     try { rmSync(config, { force: true }); } catch { /* idem */ }
     try { rmSync(restoreConfig, { force: true }); } catch { /* idem */ }
+    if (automatic) {
+      for (const file of [archive, downloaded]) {
+        try { rmSync(file, { force: true }); } catch { /* idem */ }
+      }
+    }
   };
   process.once("exit", exitCleanup);
   try {
@@ -271,11 +282,15 @@ async function manual() {
       throw new Error("Se requiere BACKUP_CONSISTENCY_MODE=writes_paused");
     }
     failureCode = "TOOLS";
-    await checkTools();
+    await checkTools(!automatic);
     failureCode = "CONFIRMATION";
-    await confirmReal();
+    if (!automatic) await confirmReal();
     failureCode = "RCLONE";
-    await rclone(["lsjson", remote], true);
+    if (automatic) {
+      const remoteConfig = await storage(["config", "redacted", "lauril_crypt"], true);
+      if (!/^type\s*=\s*crypt\s*$/m.test(remoteConfig)) throw new Error("El remoto no es crypt");
+    }
+    await storage(["lsjson", remote], true);
     failureCode = "CONFIG";
     await createMongoConfig(config, uri);
     if (restoreUri) {
@@ -306,9 +321,9 @@ async function manual() {
     if (after.serverVersion !== before.serverVersion) throw new Error("La versión del origen cambió durante el respaldo");
     record.sourceStable = compareSnapshots(before, after);
     if (!record.sourceStable) throw new Error("El inventario de origen cambió o contiene relaciones inválidas");
-    const remoteInfo = await storeWithRclone(archive, key, rclone, () => { record.stage = "stored"; });
+    const remoteInfo = await storeWithRclone(archive, key, storage, () => { record.stage = "stored"; });
     if (Number(remoteInfo.Size) !== size) throw new Error("El tamaño remoto no coincide");
-    await downloadFromStorage(key, downloaded, { sha256: digest, bytes: size });
+    await downloadFromStorage(key, downloaded, { sha256: digest, bytes: size }, storage);
     record.stage = "integrity_verified";
     if (!restoreUri) return;
     await confirmRestore();
@@ -329,7 +344,9 @@ async function manual() {
     record.stage = "restore_verified";
     console.log(JSON.stringify({ status: record.stage, key, bytes: size, sha256: digest, record: path.join(directory, "result.json") }));
   } catch (error) {
-    Object.assign(record, diagnostic(error, failureCode));
+    const detail = diagnostic(error, failureCode);
+    Object.assign(record, detail);
+    if (automatic) console.error("Respaldo VPS falló en " + [detail.errorCode, detail.errorOperation].filter(Boolean).join(" / ") + ".");
     throw error;
   } finally {
     record.finishedAt = new Date().toISOString();
@@ -341,7 +358,7 @@ async function manual() {
     } finally {
       await rm(config, { force: true });
       await rm(restoreConfig, { force: true });
-      if (record.stage === "restore_verified") {
+      if (automatic || record.stage === "restore_verified") {
         await rm(archive, { force: true });
         await rm(downloaded, { force: true });
       }
@@ -369,10 +386,15 @@ async function list() {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   process.once("SIGINT", () => interruption.abort());
   process.once("SIGTERM", () => interruption.abort());
-  loadDotenv({ path: fileURLToPath(new URL("../.env.backup.local", import.meta.url)), quiet: true });
   const [command, key, output, digest] = process.argv.slice(2);
   try {
+    if (command !== "cut") {
+      const { config } = createRequire(import.meta.url)("dotenv");
+      config({ path: fileURLToPath(new URL("../.env.backup.local", import.meta.url)), quiet: true });
+    }
     if (command === "manual" && !key) await manual();
+    else if (command === "cut" && !key && process.platform === "linux" && process.getuid() === 0 &&
+        process.env.BACKUP_RESTORE_URI === "" && process.env.DOTENV_CONFIG_PATH === "/root/lauril-releases/backup.env") await manual(true);
     else if (command === "list" && !key) await list();
     else if (command === "download" && key && output && digest && !process.argv[6]) await download(key, output, digest);
     else throw new Error("Uso: node scripts/backup-mongodb.mjs manual | list | download <key> <ruta-absoluta> <sha256>");
