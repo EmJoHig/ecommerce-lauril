@@ -21,7 +21,7 @@ PM2="$(dirname "$OLD_NODE")/pm2"
 WINDOW_MINUTES=${LAURIL_WINDOW_MINUTES:-90}
 MONGOSH=$(type -P mongosh)
 fi
-mark() { printf '%s\n' "$1" >"$RUN/window.state.new"; mv -T "$RUN/window.state.new" "$RUN/window.state"; }
+mark() { printf '%s\n' "$1" >"$RUN/window.state.new" && mv -T "$RUN/window.state.new" "$RUN/window.state"; }
 state() { if test -f "$RUN/window.state"; then cat "$RUN/window.state"; fi; }
 expect() { test "$(state)" = "$1"; }
 boot_matches() {
@@ -622,14 +622,14 @@ prepare_nginx() {
 }
 stop_timers() {
   local job deadline=$((SECONDS + 1800))
-  systemctl disable --now "$EXP.timer" "$REC.timer"
+  systemctl disable --now "$EXP.timer" "$REC.timer" || return 1
   for job in "$EXP" "$REC"; do
     while test "$(systemctl show "$job.service" -p ActiveState --value)" != inactive; do
-      test "$(systemctl show "$job.service" -p ActiveState --value)" != failed
-      test "$SECONDS" -lt "$deadline"
-      sleep 3
+      test "$(systemctl show "$job.service" -p ActiveState --value)" != failed || return 1
+      test "$SECONDS" -lt "$deadline" || return 1
+      sleep 3 || return 1
     done
-    flock -n "/run/$job.lock" true
+    flock -n "/run/$job.lock" true || return 1
   done
 }
 drain_workers() {

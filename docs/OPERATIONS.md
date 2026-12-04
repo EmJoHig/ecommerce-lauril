@@ -1242,6 +1242,7 @@ lauril doctor
 lauril logs
 lauril deploy SHA_APROBADO
 lauril deploy SHA_APROBADO --schema
+lauril resume
 lauril rollback
 ```
 
@@ -1283,7 +1284,23 @@ webhook y los timers existentes. Cotejar por lectura las entregas del webhook
 durante el corte. El combo debe seguir sin publicar hasta su aprobación
 comercial.
 
-Una ventana pendiente impide un nuevo deploy. `lauril rollback` usa el build
+Una ventana pendiente impide un nuevo deploy. Si el release ya quedó activo y
+falta publicar o cerrar, ejecutar `lauril resume`. Comprueba el proceso y los
+jobs confinados, las plantillas de Nginx y las rutas, sin repetir build, DDL ni
+rollback. Usar `lauril resume --window RUTA --release SHA` para limitar la operación a una ventana y un release concretos bajo el mismo bloqueo. El HTTPS directo usa `--resolve` para conservar el nombre y SNI.
+La comparación con la ruta pública y, ante un 503 no atribuido, la correlación
+con el log de acceso permiten distinguir Nginx del borde cuando hay evidencia.
+Los diagnósticos se ven con `lauril logs`. Los reintentos quedan acotados a un
+503 que coincide con la pausa observada. Sin 401 del webhook y el perímetro
+comercial restringido en ambas rutas, se conserva la ventana y se intenta volver
+a pausa.
+
+El instalador sigue bloqueado durante una ventana pendiente. Si la copia
+instalada no reconoce `resume`, usar un checkout privado del SHA aprobado que
+sí lo incluye y ejecutar `bash /root/lauril-deploy-tools/scripts/lauril resume`
+desde ese checkout. La copia instalada permanece intacta hasta cerrar la ventana.
+
+`lauril rollback` usa el build
 anterior registrado y solicita confirmación. Si necesita revertir el índice,
 acredita A1 durante la pausa, verifica el índice anterior antes de retirar el
 nuevo y conserva promociones. Si ya hay un combo o líneas incompatibles con el
