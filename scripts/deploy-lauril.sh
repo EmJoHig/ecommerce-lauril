@@ -7,15 +7,19 @@ ROOT=$(cd -- "$(dirname -- "$0")/.." && pwd)
 source "$ROOT/docs/lauril-window.sh"
 source "$ROOT/scripts/lauril-schema.sh"
 source "$ROOT/scripts/lauril-inspect.sh"
+source "$ROOT/scripts/lauril-publication.sh"
 
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 usage() {
-  printf '%s\n' 'Uso: lauril status | deploy SHA [--schema] | rollback | doctor | logs'
+  printf '%s\n' 'Uso: lauril status | deploy SHA [--schema] | resume [--window RUTA --release SHA] | rollback | doctor | logs'
 }
 mode=${1:-}
 case "$mode:$#" in
   code:2|schema:2) [[ "$2" =~ ^[0-9a-f]{40}$ ]] || fail 'Indicá el SHA completo aprobado de main.' ;;
-  rollback:1|status:1|doctor:1|logs:1) ;;
+  resume:1|rollback:1|status:1|doctor:1|logs:1) ;;
+  resume:5)
+    [[ "$2" = --window && "$3" =~ ^/root/lauril-releases/deploy/run\.[A-Za-z0-9]+$ &&
+       "$4" = --release && "$5" =~ ^[0-9a-f]{40}$ ]] || { usage; exit 2; } ;;
   *) usage; exit 2 ;;
 esac
 test "$(id -u)" = 0 || fail 'Ejecutar en la sesión del propietario que administra PM2.'
@@ -183,8 +187,10 @@ activate_release() {
   persist_app "$REL"
   rm -- "$FENCE"
   sync -f "$(dirname "$FENCE")"
-  mark active-paused
-  publish
+  if test "$mode" = rollback; then mark rollback-paused
+  else mark active-paused
+  fi
+  publish_release
 }
 
 case "$mode" in
@@ -205,7 +211,7 @@ MIGRATIONS=no
 FROM_SCHEMA=
 TO_SCHEMA=
 if [[ -e "$CONTROL/pending" || -L "$CONTROL/pending" ]]; then
-  test "$mode" = rollback || fail 'Hay una ventana pendiente. Consultá lauril status y lauril logs.'
+  [[ "$mode" = rollback || "$mode" = resume ]] || fail 'Hay una ventana pendiente. Consultá lauril status y lauril logs.'
   private_file "$CONTROL/pending" || fail 'Archivo de ventana pendiente inválido.'
   read -r RUN <"$CONTROL/pending"
   [[ "$RUN" =~ ^/root/lauril-releases/deploy/run\.[A-Za-z0-9]+$ ]] || fail 'Ventana inválida.'
@@ -213,11 +219,13 @@ if [[ -e "$CONTROL/pending" || -L "$CONTROL/pending" ]]; then
   source "$RUN/context"
   test "${CONTEXT_VERSION:-}" = 1 || fail 'La ventana pertenece a una versión anterior del lanzador.'
   same_boot || fail 'Cambió el arranque del VPS. Mantener la pausa y revisar los escritores antes de recuperar.'
+  if test "$mode" = resume; then resume_publication "${3:-}" "${5:-}"; exit; fi
   recovering=yes
   REL=$RECOVERY_RELEASE
   test "$(release_sha "$REL")" = "$RECOVERY_SHA" || fail 'El punto de recuperación no coincide con el build registrado.'
   if test "$MIGRATIONS" = yes; then TO_SCHEMA=$(schema_version "$REL"); fi
 else
+  test "$mode" != resume || fail 'No hay una ventana pendiente.'
   discover
   runtime_checks
   RUN=$(mktemp -d "$CONTROL/run.XXXXXXXX")
@@ -309,15 +317,12 @@ if test "$MIGRATIONS" = yes; then
     run_migration apply 2>&1 | tee -a "$RUN/migrations.log"
   fi
   run_migration verify
+  printf '%s\n' schema-applied >"$RUN/progress.new"
+  mv -T "$RUN/progress.new" "$RUN/progress"
+  sync -f "$RUN"
 fi
 
 activate_release
-if test "$mode" != rollback; then
-  printf '%s\n' "$OLD" >"$CONTROL/previous.new"
-  mv -T "$CONTROL/previous.new" "$CONTROL/previous"
+if test "$mode" = rollback; then close_release "$target" rollback
+else close_release "$target" deploy
 fi
-printf '%s\n' "$RUN" >"$CONTROL/last.new"
-mv -T "$CONTROL/last.new" "$CONTROL/last"
-rm -- "$CONTROL/pending"
-sync -f "$CONTROL"
-printf 'Release activo: %s. Acceso comercial y confinamiento financiero conservados.\n' "$target"

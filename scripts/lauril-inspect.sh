@@ -38,6 +38,13 @@ lauril_status() {
   done
   if [[ -e "$CONTROL/pending" || -L "$CONTROL/pending" ]]; then
     printf '%s\n' 'Ventana pendiente. Consultá lauril logs antes de operar.'
+    run=$(lauril_window) || return 0
+    if test -f "$run/window.state"; then
+      case "$(cat "$run/window.state")" in
+        active-paused|rollback-paused) printf '%s\n' 'Activación registrada; publicación pendiente (lauril resume).' ;;
+        active-paused-published|rollback-paused-published) printf '%s\n' 'Publicación registrada; cierre pendiente (lauril resume).' ;;
+      esac
+    fi
     return
   fi
   run=$(lauril_window) || return 0
@@ -117,7 +124,11 @@ lauril_logs() {
     if test -r "$run/progress" && grep -qx 'schema-applying' "$run/progress"; then
       printf '%s\n' 'La ventana inició la aplicación del esquema.'
     fi
-    for file in build.log target-db-verify.log nginx-test.log pm2-stop.log migrations.log; do
+    if private_file "$run/publication.log"; then
+      printf '%s\n' '[publication.log]'
+      tail -n 45 -- "$run/publication.log"
+    fi
+    for file in publication-timers.log build.log target-db-verify.log nginx-test.log pm2-stop.log migrations.log; do
       if private_file "$run/$file"; then
         printf '[%s]\n' "$file"
         tail -n 30 "$run/$file" | lauril_log_filter

@@ -20,7 +20,7 @@ install_cli() (
   local -a artifacts=(
     scripts/lauril scripts/deploy-lauril.sh scripts/lauril-inspect.sh
     scripts/lauril-schema.sh scripts/lauril-migrate.mjs scripts/lauril-migrations.mongosh.js
-    docs/lauril-window.sh
+    scripts/lauril-publication.sh scripts/lauril-https-probe.py docs/lauril-window.sh
   )
 
   test "$(git -C "$repo" rev-parse HEAD)" = "$sha" || fail 'Seleccioná el SHA aprobado en el checkout de herramientas.'
@@ -62,7 +62,7 @@ install_cli() (
       fail "Falta un artefacto versionado: $file"
   done
   test -x "$stage/release/scripts/lauril" || fail 'El comando versionado no es ejecutable.'
-  for file in scripts/lauril scripts/deploy-lauril.sh scripts/lauril-inspect.sh scripts/lauril-schema.sh docs/lauril-window.sh; do
+  for file in scripts/lauril scripts/deploy-lauril.sh scripts/lauril-inspect.sh scripts/lauril-schema.sh scripts/lauril-publication.sh docs/lauril-window.sh; do
     bash -n "$stage/release/$file"
   done
   bash "$stage/release/scripts/lauril" --help >/dev/null
