@@ -2116,9 +2116,12 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-title) !important; }
 .admin-shell input[type="checkbox"] { width: 1.15rem; height: 1.15rem; accent-color: var(--admin-accent); }
 .admin-table details { margin-top: .45rem; }
 .admin-table summary { cursor: pointer; }
-.admin-price-preview { max-height: 22rem; margin-block: .85rem 1rem; }
+:is(.admin-price-preview, .admin-stock-preview) { max-height: 22rem; margin-block: .85rem 1rem; }
 .admin-shell .admin-table--stock { min-width: 1080px; }
-.admin-price-preview th { position: sticky; top: 0; }
+:is(.admin-price-preview, .admin-stock-preview) th { position: sticky; top: 0; }
+.admin-stock-preview__target { background: #f1f5f9; color: var(--admin-ink); }
+.admin-stock-preview__increase { background: #dcfce7; color: #166534; }
+.admin-stock-preview__decrease { background: #fee2e2; color: #991b1b; }
 .admin-shell .admin-mobile-nav a.is-active { background: var(--admin-nav); color: #fff; }
 @media (max-width: 560px) {
   .admin-heading > .form-actions { justify-content: flex-start; }

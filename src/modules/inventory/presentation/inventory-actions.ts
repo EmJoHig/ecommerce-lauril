@@ -6,6 +6,7 @@ import { DomainError } from "@/shared/domain/errors";
 import { requireAdmin } from "@/modules/auth/presentation/session";
 import { getInventoryAdminService } from "../infrastructure/inventory-admin-composition";
 import { getInventoryMovementRecorder } from "../infrastructure/inventory-composition";
+import type { InventoryStockPreview } from "../application/inventory-admin-service";
 import type { InventoryActionState } from "./inventory-action-state";
 
 export async function adjustInventoryAction(
@@ -52,10 +53,24 @@ export async function getStockCategorySelection(categoryId: string): Promise<str
   return getInventoryAdminService().inventoryIdsInCategory(categoryId);
 }
 
+const stockValueSchema = z.string().trim().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(0).max(2147483647));
+const invalidStock = { status: "error", message: "Ingresá una cantidad entera entre 0 y 2.147.483.647." } as const;
+
+export async function previewStockAction(ids: string[], value: string): Promise<{ rows: InventoryStockPreview[]; target: number } | { status: "error"; message: string }> {
+  await requireAdmin("inventory.write");
+  const parsed = stockValueSchema.safeParse(value);
+  if (!parsed.success) return invalidStock;
+  try {
+    return { rows: await getInventoryAdminService().previewStock(ids, parsed.data), target: parsed.data };
+  } catch (error) {
+    return { status: "error", message: error instanceof DomainError ? error.message : "No se pudo revisar el stock. Revisá la selección e intentá nuevamente." };
+  }
+}
+
 export async function setStockAction(ids: string[], value: string): Promise<InventoryActionState> {
   const user = await requireAdmin("inventory.write");
-  const parsed = z.string().trim().regex(/^\d+$/).transform(Number).pipe(z.number().int().min(0).max(2147483647)).safeParse(value);
-  if (!parsed.success) return { status: "error", message: "Ingresá una cantidad entera entre 0 y 2.147.483.647." };
+  const parsed = stockValueSchema.safeParse(value);
+  if (!parsed.success) return invalidStock;
   try {
     await getInventoryMovementRecorder().setStock(ids, parsed.data, user.id);
     revalidatePath("/admin");

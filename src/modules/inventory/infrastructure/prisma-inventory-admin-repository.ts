@@ -3,7 +3,7 @@ import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { calculateAvailableStock, isLowStock } from "../domain/inventory";
 import type {
   AdminPage, InventoryAdminQuery, InventoryAdminRepository, InventoryAdminRow,
-  InventoryMovementQuery, InventoryMovementRow, InventorySort,
+  InventoryMovementQuery, InventoryMovementRow, InventorySort, InventoryStockRow,
 } from "../application/inventory-admin-repository";
 
 const inventoryInclude = {
@@ -13,6 +13,18 @@ type InventoryRow = Prisma.InventoryGetPayload<{ include: typeof inventoryInclud
 
 export class PrismaInventoryAdminRepository implements InventoryAdminRepository {
   constructor(private readonly prisma: PrismaClient) {}
+
+  async findStockByIds(ids: string[]): Promise<InventoryStockRow[]> {
+    const rows = await this.prisma.inventory.findMany({
+      where: { ...inventoryWhere({}), id: { in: ids } },
+      orderBy: [{ variant: { product: { name: "asc" } } }, { variant: { name: "asc" } }, { id: "asc" }],
+      select: {
+        id: true, stockOnHand: true, stockReserved: true,
+        variant: { select: { name: true, sku: true, product: { select: { name: true } } } },
+      },
+    });
+    return rows.map(({ variant, ...row }) => ({ ...row, productName: variant.product.name, variantName: variant.name, sku: variant.sku }));
+  }
 
   async inventoryIdsInCategory(categoryId: string) {
     const rows = await this.prisma.inventory.findMany({ where: inventoryWhere({ categoryId }), select: { id: true } });
