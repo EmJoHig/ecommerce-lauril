@@ -25,7 +25,11 @@ export type InventoryMovementRow = Readonly<{
 
 export type AdminPage<T> = Readonly<{ items: ReadonlyArray<T>; total: number; page: number; pageSize: number; pageCount: number }>;
 
+export type InventoryStockRow = Pick<InventoryAdminRow,
+  "id" | "productName" | "variantName" | "sku" | "stockOnHand" | "stockReserved">;
+
 export interface InventoryAdminRepository {
+  findStockByIds(ids: string[]): Promise<InventoryStockRow[]>;
   inventoryIdsInCategory?(categoryId: string): Promise<string[]>;
   listInventory(query: InventoryAdminQuery): Promise<AdminPage<InventoryAdminRow>>;
   listMovements(query: InventoryMovementQuery): Promise<AdminPage<InventoryMovementRow>>;
