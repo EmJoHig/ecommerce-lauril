@@ -5,15 +5,18 @@ import { getCatalogService } from "@/modules/catalog/infrastructure/catalog-comp
 import { getPublicStoreSettings } from "@/modules/store-settings/infrastructure/store-settings-composition";
 import { isLocalUploadUrl } from "@/shared/presentation/image-url";
 
+import { ComboPromotion, WholesaleSection } from "./home-sales";
+
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const catalog = getCatalogService();
-  const [featuredProducts, products, categories, settings] = await Promise.all([
+  const [featuredProducts, products, categories, settings, [combo]] = await Promise.all([
     catalog.listProducts({ featured: true, limit: 5 }),
     catalog.listProducts({ limit: 12 }),
     catalog.listCategories(),
     getPublicStoreSettings(),
+    catalog.listProducts({ perfuminaDiffuserCombo: true, sort: "newest", limit: 1 }),
   ]);
   const featured = featuredProducts.length > 0 ? featuredProducts : products.slice(0, 5);
 
@@ -38,6 +41,8 @@ export default async function HomePage() {
           <div className="hero__visual-copy"><span>PERFUMINAS - DIFUSORES - DESODORANTES</span><Link href="/productos">Elegí tu favorito →</Link></div>
         </div>
       </section>
+
+      {combo ? <ComboPromotion product={combo} pickupAddress={settings.businessAddress} /> : null}
 
       <section className="section home-categories" id="colecciones">
         <div className="section-heading">
@@ -78,6 +83,8 @@ export default async function HomePage() {
         </div>
         {featured.length === 0 ? <div className="empty-state"><h2>La selección estará disponible pronto</h2><p>Mientras tanto, podés recorrer el catálogo completo.</p></div> : null}
       </section>
+
+      <WholesaleSection whatsapp={settings.whatsapp} />
 
       <section className="home-promo" id="historia">
         <div><p className="eyebrow">El universo {settings.storeName}</p><h2>Transformá tus espacios</h2><p>{settings.publicDescription ?? "Una selección que suma calidez, identidad y bienestar a cada momento."}</p><Link className="button button--primary" href="/productos">Descubrir la colección →</Link></div>

@@ -1,3 +1,4 @@
+import { WhatsAppIcon } from "@/shared/presentation/whatsapp-icon";
 import Image from "next/image";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -7,6 +8,7 @@ import { getCurrentCustomer } from "@/modules/customers/presentation/customer-se
 import { logoutCustomerAction } from "@/modules/customers/presentation/customer-actions";
 import { getPublicStoreSettings } from "@/modules/store-settings/infrastructure/store-settings-composition";
 import { consumerComplaintUrl } from "@/modules/store-settings/infrastructure/commercial-identity";
+import { storeWhatsAppHref } from "@/modules/store-settings/presentation/whatsapp-link";
 import { ContactModal } from "./contact-modal";
 import { NavigationLoading } from "./navigation-loading";
 
@@ -15,6 +17,8 @@ export default async function StoreLayout({ children }: Readonly<{ children: Rea
     getCurrentCustomer(),
     getPublicStoreSettings(),
   ]);
+  const whatsappHref = storeWhatsAppHref(settings.whatsapp);
+
   return (
     <div className="store-shell">
       <Suspense fallback={null}><NavigationLoading /></Suspense>
@@ -62,14 +66,14 @@ export default async function StoreLayout({ children }: Readonly<{ children: Rea
           <a href={consumerComplaintUrl}>Ventanilla Federal Única de Reclamos de Defensa del Consumidor</a>
           <a href={`mailto:${settings.publicEmail}`}>{settings.publicEmail}</a>
           {settings.phone ? <a href={`tel:${settings.phone}`}>{settings.phone}</a> : null}
-          {settings.whatsapp ? <a href={`https://wa.me/${settings.whatsapp.replace(/\D/g, "")}`}>WhatsApp</a> : null}
+          {whatsappHref ? <a href={whatsappHref}>WhatsApp</a> : null}
           {settings.facebookUrl ? <a href={settings.facebookUrl} rel="noreferrer" target="_blank">Facebook</a> : null}
 
         </div>
         {settings.instagramUrl ? <a aria-label={`${settings.storeName} en Instagram`} className="footer-instagram" href={settings.instagramUrl} rel="noreferrer" target="_blank"><InstagramIcon /><span>Instagram</span></a> : null}
       </footer>
-      <div className="store-copyright"><span>© {new Date().getFullYear()} {settings.storeName}. Todos los derechos reservados.</span><span>Hecho con <HeartIcon /> en Argentina</span></div>
-      {settings.whatsapp ? <a aria-label={`Contactar a ${settings.storeName} por WhatsApp`} className="whatsapp-float" href={`https://wa.me/${settings.whatsapp.replace(/\D/g, "")}`} rel="noreferrer" target="_blank"><WhatsAppIcon /></a> : null}
+      <div className="store-copyright"><span>© {new Date().getFullYear()} {settings.storeName}. Todos los derechos reservados.</span><span>Hecho por <a href="https://www.linkedin.com/in/emanuel-higuera-8639ab176/" rel="noopener noreferrer" target="_blank">Emanuel Higuera</a></span></div>
+      {whatsappHref ? <a aria-label={`Contactar a ${settings.storeName} por WhatsApp`} className="whatsapp-float" href={whatsappHref} rel="noreferrer" target="_blank"><WhatsAppIcon /></a> : null}
     </div>
   );
 }
@@ -81,4 +85,3 @@ function HeartIcon() { return <svg aria-hidden="true" fill="none" viewBox="0 0 2
 function CardIcon() { return <svg aria-hidden="true" fill="none" viewBox="0 0 24 24"><rect height="15" rx="2" stroke="currentColor" strokeWidth="1.7" width="20" x="2" y="5"/><path d="M2 10h20M6 15h4" stroke="currentColor" strokeWidth="1.7"/></svg>; }
 function ShieldIcon() { return <svg aria-hidden="true" fill="none" viewBox="0 0 24 24"><path d="M12 2.5c2.5 2 5.2 2.7 8 3v6.2c0 4.5-2.7 7.8-8 9.8-5.3-2-8-5.3-8-9.8V5.5c2.8-.3 5.5-1 8-3Z" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.7"/><path d="m8.5 12 2.2 2.2 4.8-5" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.7"/></svg>; }
 function InstagramIcon() { return <svg aria-hidden="true" fill="none" viewBox="0 0 24 24"><rect height="18" rx="5" stroke="currentColor" strokeWidth="1.8" width="18" x="3" y="3"/><circle cx="12" cy="12" r="4" stroke="currentColor" strokeWidth="1.8"/><circle cx="17.5" cy="6.5" fill="currentColor" r="1"/></svg>; }
-function WhatsAppIcon() { return <svg aria-hidden="true" fill="none" viewBox="0 0 24 24"><path d="M20.5 11.7a8.5 8.5 0 0 1-12.6 7.5L3 20.5l1.3-4.7a8.5 8.5 0 1 1 16.2-4.1Z" stroke="currentColor" strokeLinejoin="round" strokeWidth="1.8"/><path d="M8.3 7.8c.3-.5.6-.5.9-.5h.4c.2 0 .4.1.5.4l.8 1.9c.1.3.1.5-.1.7l-.7.8c-.2.2-.1.4 0 .6.6 1.2 1.6 2.1 2.8 2.7.2.1.4.1.6-.1l.8-1c.2-.2.4-.3.7-.2l1.9.9c.3.1.4.3.4.5 0 .4-.2 1.4-.8 1.9-.6.6-1.5.9-2.5.6-1-.2-3.2-1.1-5.1-2.8-1.5-1.4-2.5-3-2.8-4-.3-.9.1-1.8.5-2.4Z" fill="currentColor"/></svg>; }

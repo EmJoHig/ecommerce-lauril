@@ -26,12 +26,9 @@ export class CatalogService {
     });
   }
 
-  listFilteredProductPage(input: Omit<ListCatalogProductsInput, "fragranceKey"> & { fragrance?: string }) {
+  listFilteredProductPage(input: Omit<ListCatalogProductsInput, "fragranceKeys"> & { fragrance?: string | readonly string[] }) {
     const { fragrance, ...query } = input;
-    return this.listProductPage({
-      ...query,
-      ...(fragrance?.trim() ? { fragranceKey: fragranceKey(fragrance).slice(0, 160) } : {}),
-    });
+    return this.listProductPage({ ...query, fragranceKeys: catalogFragranceKeys(fragrance) });
   }
 
   getProduct(slug: string): Promise<CatalogProduct | null> {
@@ -49,4 +46,9 @@ export class CatalogService {
   listFragrances() {
     return this.products.listFragrances();
   }
+}
+
+export function catalogFragranceKeys(fragrance?: string | readonly string[]): string[] {
+  const selections = typeof fragrance === "string" ? [fragrance] : fragrance ?? [];
+  return [...new Set(selections.map((value) => fragranceKey(value).slice(0, 160)).filter(Boolean))];
 }

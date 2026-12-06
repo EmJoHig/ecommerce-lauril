@@ -73,7 +73,7 @@ describe("catálogo público B2", () => {
   it("no crea enlaces navegables a páginas fuera de rango", () => {
     const html = renderToStaticMarkup(createElement(PublicCatalog, {
       page: { items: [], total: 24, page: 1, pageSize: 12, pageCount: 2 },
-      categories: [], fragrances: [], search: "", sort: "featured", storeName: "Lauril",
+      categories: [], fragrances: [], currentFragrances: [], search: "", sort: "featured", storeName: "Lauril",
     }));
     expect(html).toContain('aria-disabled="true">← Anterior</span>');
     expect(html).toContain("Siguiente →</a>");
@@ -83,19 +83,20 @@ describe("catálogo público B2", () => {
     const html = renderToStaticMarkup(createElement(PublicCatalog, {
       page: { items: [product], total: 24, page: 2, pageSize: 12, pageCount: 2 },
       categories: [], fragrances: [], search: "perfume té", sort: "name-desc",
-      currentCategory: "textiles", currentFragrance: "coco vainilla", storeName: "Lauril",
+      currentCategory: "textiles", currentFragrances: ["coco vainilla", "bebe"], storeName: "Lauril",
     }));
     const href = /href="(\/producto\/perfume-para-textiles\?[^"]+)"/.exec(html)?.[1]?.replaceAll("&amp;", "&");
     expect(href).toBeDefined();
-    const query = Object.fromEntries(new URL(href!, "https://lauril.test").searchParams);
+    const params = new URL(href!, "https://lauril.test").searchParams;
+    const query = { ...Object.fromEntries(params), fragancia: params.getAll("fragancia") };
     expect(catalogReturnHref({ ...query, returnTo: "//otro.test" }))
-      .toBe("/productos?buscar=perfume+t%C3%A9&orden=name-desc&categoria=textiles&fragancia=coco+vainilla&pagina=2");
+      .toBe("/productos?buscar=perfume+t%C3%A9&orden=name-desc&categoria=textiles&fragancia=coco+vainilla&fragancia=bebe&pagina=2");
   });
 
   it("ofrece limpiar los filtros junto al estado sin resultados", () => {
     const html = renderToStaticMarkup(createElement(PublicCatalog, {
       page: { items: [], total: 0, page: 1, pageSize: 12, pageCount: 0 },
-      categories: [], fragrances: [], search: "sin coincidencias", sort: "featured", storeName: "Lauril",
+      categories: [], fragrances: [], currentFragrances: [], search: "sin coincidencias", sort: "featured", storeName: "Lauril",
     }));
     expect(html).toMatch(/No encontramos productos<\/h2>.*href="\/productos">Limpiar filtros<\/a>/);
     expect(html.indexOf("Limpiar filtros")).toBeLessThan(html.indexOf("catalog-filters-mobile"));

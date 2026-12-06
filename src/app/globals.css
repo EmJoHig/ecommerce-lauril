@@ -1059,7 +1059,6 @@ button { color: inherit; }
 .store-shell .public-filters .button { min-height: 43px; }
 .store-shell .catalog-sidebar__sort { display: none !important; }
 .store-shell .catalog-sidebar__categories { border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: .1rem; margin-top: 1rem; padding-top: 1rem; }
-.store-shell .catalog-sidebar__categories > strong { font-size: .75rem; margin-bottom: .4rem; }
 .store-shell .catalog-sidebar__categories a { align-items: center; border-radius: 7px; color: #666; display: flex; font-size: .72rem; justify-content: space-between; padding: .55rem; }
 .store-shell .catalog-sidebar__categories a:hover, .store-shell .catalog-sidebar__categories a.is-active { background: #fff1f2; color: var(--brand-red); }
 .store-shell .catalog-toolbar { align-items: center; display: flex; justify-content: space-between; margin-bottom: .7rem; min-height: 44px; }
@@ -1475,10 +1474,7 @@ button { color: inherit; }
 .store-shell .catalog-content { padding-block: clamp(2rem, 3.5vw, 3.5rem); }
 .store-shell .catalog-layout { gap: clamp(1.25rem, 2.5vw, 2.5rem); grid-template-columns: 245px minmax(0, 1fr); }
 .store-shell .catalog-sidebar { border-radius: 16px; padding: 1.15rem; top: 92px; }
-.store-shell .catalog-filter-panel { display: flex; flex-direction: column; gap: 1rem; }
-.store-shell .catalog-filter-panel__title { color: var(--ink); font-size: .9rem; }
 .store-shell .catalog-sidebar__categories { border-bottom: 1px solid var(--line); border-top: 0; margin: 0; padding: 0 0 1rem; }
-.store-shell .catalog-sidebar__categories > strong { color: var(--ink); font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; }
 .store-shell .catalog-sidebar__categories a { font-size: .7rem; min-height: 36px; padding: .5rem .6rem; }
 .store-shell .catalog-sidebar__categories a span { opacity: 0; transform: translateX(-4px); transition: opacity 160ms ease, transform 160ms ease; }
 .store-shell .catalog-sidebar__categories a:hover span, .store-shell .catalog-sidebar__categories a.is-active span { opacity: 1; transform: translateX(0); }
@@ -1905,10 +1901,6 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-title) !important; }
 .store-shell .public-filters .fragrance-filter input { appearance: none; background: #fff; border: 1.5px solid #302929; border-radius: 6px; flex: 0 0 21px; height: 21px; min-height: 21px; padding: 0; width: 21px; }
 .store-shell .public-filters .fragrance-filter input:checked { background: var(--brand-red); box-shadow: inset 0 0 0 4px #fff; }
 .store-shell .public-filters .fragrance-filter input:focus-visible { box-shadow: 0 0 0 3px rgb(181 18 27 / 16%), inset 0 0 0 4px #fff; outline: 0; }
-.store-shell .fragrance-filter__selected { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: .45rem; }
-.store-shell .fragrance-filter__selected a { align-items: center; background: #fff; border: 1px solid #2f2929; border-radius: 7px; color: var(--ink); display: inline-flex; font-size: .72rem; gap: .35rem; padding: .35rem .5rem; }
-.store-shell .fragrance-filter__selected a:hover { border-color: var(--brand-red); color: var(--brand-red); }
-.store-shell .fragrance-filter__selected span { font-size: 1rem; line-height: .8; }
 
 .store-shell .store-nav .contact-trigger { align-items: center; background: transparent; border: 0; border-radius: 10px; color: #fff; display: inline-flex; font-size: .78rem; font-weight: 700; min-height: 42px; padding: .55rem .8rem; transition: background 180ms ease, transform 180ms ease; }
 .store-shell .store-nav .contact-trigger:hover { background: rgb(255 255 255 / 16%); transform: translateY(-1px); }
@@ -2128,4 +2120,27 @@ h1, h2, h3, h4, h5, h6 { font-family: var(--font-title) !important; }
   .admin-topbar > div:first-child { display: none; }
   .admin-user { justify-content: space-between; width: 100%; }
   .admin-filters > :is(input, select) { flex-basis: 100%; }
+}
+
+.store-shell .combo-fragrance-picker { align-items: end; display: grid; gap: .8rem; grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.store-shell .combo-fragrance-picker .form-field { min-width: 0; }
+.store-shell .combo-fragrance-picker select { font-size: .9rem; min-width: 0; padding: .65rem .45rem; }
+.store-shell .store-copyright a { color: inherit; text-decoration: underline; text-underline-offset: .2em; }
+
+.store-shell .catalog-sidebar { background: none; border: 0; box-shadow: none; padding: 0; position: static; }
+.store-shell .public-filters { align-items: stretch; gap: 1rem; }
+.store-shell .catalog-filter-card { background: #fff; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 8px 24px rgb(74 25 28 / 6%); min-width: 0; padding: 1.15rem; }
+.store-shell .catalog-filter-card .catalog-filter-title { color: var(--ink); font-size: 1.2rem; font-weight: 800; letter-spacing: -.02em; line-height: 1.2; margin: 0 0 .65rem; }
+.store-shell .catalog-sidebar__categories .catalog-filter-title, .store-shell .fragrance-filter .catalog-filter-title { border-bottom: 3px solid var(--brand-red); padding-bottom: .6rem; width: 100%; }
+.store-shell .catalog-sidebar__categories a { color: var(--ink); font-size: .95rem; gap: .45rem; line-height: 1.35; min-height: 42px; }
+.store-shell .catalog-sidebar__categories a.is-active { font-weight: 700; }
+.store-shell .catalog-sidebar__categories a:focus-visible, .store-shell .catalog-filters-mobile summary:focus-visible { outline: 2px solid var(--brand-red); outline-offset: 2px; }
+.store-shell .fragrance-filter { gap: .2rem; min-width: 0; }
+.store-shell .fragrance-filter label { color: var(--ink); font-size: .95rem; font-weight: 400; letter-spacing: 0; line-height: 1.32; min-height: 31px; }
+.store-shell .public-filters .fragrance-filter input { accent-color: var(--brand-red); appearance: auto; box-shadow: none; cursor: pointer; margin: 0; }
+.store-shell .public-filters .fragrance-filter input:focus-visible { outline: 2px solid var(--brand-red); outline-offset: 2px; }
+
+@media (max-width: 620px) {
+  .store-shell .combo-fragrance-picker { grid-template-columns: minmax(0, 1fr); }
+  .store-shell .combo-fragrance-picker select { font-size: 1rem; }
 }

@@ -85,7 +85,7 @@ describe("catalog Excel import", () => {
       listCategories: async () => [],
       listFragrances: async () => [],
     };
-    await new CatalogService(repository).listFilteredProductPage({ categorySlug: "perfuminas", fragrance: "LÁVANDA", search: "BAT", sort: "name-asc" });
-    expect(received).toMatchObject({ categorySlug: "perfuminas", fragranceKey: "lavanda", search: "BAT", sort: "name-asc" });
+    await new CatalogService(repository).listFilteredProductPage({ categorySlug: "perfuminas", fragrance: ["LÁVANDA", "lavanda", "Bebé"], search: "BAT", sort: "name-asc" });
+    expect(received).toMatchObject({ categorySlug: "perfuminas", fragranceKeys: ["lavanda", "bebe"], search: "BAT", sort: "name-asc" });
   });
 });

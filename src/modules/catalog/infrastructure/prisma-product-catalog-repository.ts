@@ -6,6 +6,7 @@ import type {
   ListCatalogProductsInput,
   ProductCatalogRepository,
 } from "../application/product-catalog-repository";
+import { normalizeFragrance } from "../application/catalog-import";
 import { matchesProductSearch, searchWords } from "../domain/product-search";
 import { comboAvailability, loadComboOptions } from "./perfumina-diffuser-combo";
 import type { CatalogProduct } from "../domain/product";
@@ -21,8 +22,10 @@ export class PrismaProductCatalogRepository
     input: ListCatalogProductsInput = {},
   ): Promise<CatalogProduct[]> {
     const rows = await this.queryProducts(input);
-    const pricing = await loadPromotionPricing(this.prisma);
+    if (!rows.length) return [];
     const stock = await this.comboStock(rows);
+    if (input.perfuminaDiffuserCombo && stock <= 0) return [];
+    const pricing = await loadPromotionPricing(this.prisma);
     return rows.map((row) => mapProduct(row, pricing, stock));
   }
 
@@ -85,22 +88,33 @@ export class PrismaProductCatalogRepository
   }
 
   async listFragrances() {
-    const variants = await this.prisma.productVariant.findMany({
-      where: { isActive: true, isDefault: true, product: { status: "ACTIVE" } },
-      select: { attributes: true },
-    });
     const fragrances = new Map<string, string>();
-    for (const variant of variants) {
-      const attributes = toStringRecord(variant.attributes);
-      const key = attributes.fraganciaKey;
-      const name = attributes.fragancia;
-      if (key && name && !fragrances.has(key)) fragrances.set(key, name);
+    for (const { key, name } of await this.publicFragrances()) {
+      const existing = fragrances.get(key);
+      if (!existing || (hasDiacritics(name) && !hasDiacritics(existing))) fragrances.set(key, name);
     }
     return [...fragrances].map(([key, name]) => ({ key, name })).sort((left, right) => left.name.localeCompare(right.name, "es"));
   }
 
+  private async publicFragrances(input: ListCatalogProductsInput = {}) {
+    const variants = await this.prisma.productVariant.findMany({
+      where: { isActive: true, product: publicProductWhere(input) },
+      orderBy: [{ isDefault: "desc" }, { id: "asc" }],
+      select: { productId: true, attributes: true },
+    });
+    return variants.flatMap(({ productId, attributes }) => {
+      const fragrance = normalizeFragrance(toStringRecord(attributes).fragancia ?? "");
+      return fragrance ? [{ productId, name: fragrance.name, key: fragrance.key.slice(0, 160) }] : [];
+    });
+  }
+
   private async searchWhere(input: ListCatalogProductsInput): Promise<Prisma.ProductWhereInput> {
     const where = publicProductWhere(input);
+    if (input.fragranceKeys?.length) {
+      const keys = new Set(input.fragranceKeys);
+      const ids = (await this.publicFragrances(input)).filter(({ key }) => keys.has(key)).map(({ productId }) => productId);
+      where.id = { in: [...new Set(ids)] };
+    }
     const words = searchWords(input.search ?? "");
     if (!words.length) return where;
     const candidates = await this.prisma.product.findMany({
@@ -180,15 +194,11 @@ function mapProduct(row: ProductRow, pricing: Awaited<ReturnType<typeof loadProm
 function publicProductWhere(input: ListCatalogProductsInput): Prisma.ProductWhereInput {
   return {
     status: "ACTIVE",
-    variants: {
-      some: {
-        isActive: true,
-        isDefault: true,
-        ...(input.fragranceKey
-          ? { fragranceKey: input.fragranceKey }
-          : {}),
-      },
-    },
+    variants: { some: { isActive: true, isDefault: true } },
+    ...(input.perfuminaDiffuserCombo ? {
+      isPerfuminaDiffuserCombo: true,
+      publishedAt: { lte: new Date() },
+    } : {}),
     ...(input.featured === undefined ? {} : { featured: input.featured }),
     ...(input.categorySlug
       ? {
@@ -207,6 +217,10 @@ function publicProductOrder(
   if (sort === "name-desc") return [{ name: "desc" }, { id: "asc" }];
   if (sort === "newest") return [{ publishedAt: "desc" }, { name: "asc" }, { id: "asc" }];
   return [{ featured: "desc" }, { publishedAt: "desc" }, { name: "asc" }, { id: "asc" }];
+}
+
+function hasDiacritics(value: string): boolean {
+  return /\p{M}/u.test(value.normalize("NFD"));
 }
 
 function toStringRecord(value: unknown): Readonly<Record<string, string>> {
