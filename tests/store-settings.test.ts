@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { StoreSettingsService } from "@/modules/store-settings/application/store-settings-service";
 import type { StoreSettingsRepository } from "@/modules/store-settings/application/store-settings-repository";
 import type { StoreSettings } from "@/modules/store-settings/domain/store-settings";
+import { storeWhatsAppHref } from "@/modules/store-settings/presentation/whatsapp-link";
 
 const actorUserId = "00000000-0000-4000-8000-000000000001";
 
@@ -87,4 +88,14 @@ describe("StoreSettingsService", () => {
     expect(() => service.update({ ...base, fiscalDataUrl: "http://example.com" }, actorUserId)).toThrow("HTTPS");
     expect(() => service.update({ ...base, fiscalDataUrl: "https://example.com" }, actorUserId)).toThrow("ARCA");
   });
+});
+
+it("usa el WhatsApp comercial configurado y conserva el mensaje precargado", () => {
+  const whatsapp = "+54 9 221 690-1425";
+  const message = "¡Hola! Me gustaría recibir información sobre los precios mayoristas de Lauril.";
+  expect(storeWhatsAppHref(whatsapp)).toBe("https://wa.me/5492216901425");
+  const link = new URL(storeWhatsAppHref(whatsapp, message)!);
+  expect(link.pathname).toBe("/5492216901425");
+  expect(link.searchParams.get("text")).toBe(message);
+  expect(storeWhatsAppHref(null, message)).toBeNull();
 });

@@ -66,7 +66,7 @@ export function ProductDetail({ name, description, images, variants, slug, combo
     <div className="variant-picker">
       {variants.length > 1 ? <fieldset><legend>Elegí una variante</legend>{variants.map((item) => <button aria-pressed={item.id === variant.id} className={item.id === variant.id ? "variant-option is-active" : "variant-option"} key={item.id} onClick={() => { setVariantId(item.id); setQuantity(1); }} type="button"><span>{item.name}{item.netContent ? ` · ${item.netContent}` : ""}</span>{item.regularPrice ? <del>{item.regularPrice}</del> : null}<strong>{item.price}</strong><DiscountBadge percent={item.discountPercent} />{item.measurePrice ? <small className="measure-price">{item.measurePrice}</small> : null}<small>SKU {item.sku} · {item.availableStock > 0 ? `${item.availableStock} disponibles` : "Sin stock"}</small></button>)}</fieldset> : null}
       <form action={action} className="add-cart-form">
-        {comboOptions?.map((options, index) => <label className="form-field" key={comboLabels[index]}>
+        {comboOptions ? <div className="combo-fragrance-picker">{comboOptions.map((options, index) => <label className="form-field" key={comboLabels[index]}>
           Fragancia {index === 0 ? "de la perfumina" : "del difusor"}
           <select required value={selections[index]} onChange={(event) => {
             setSelections((current) => current.map((item, position) => position === index ? event.target.value : item));
@@ -74,10 +74,10 @@ export function ProductDetail({ name, description, images, variants, slug, combo
           }}>
             <option value="">Elegí una fragancia</option>
             {options.filter((option) => option.variantId !== selections[1 - index]).map((option) =>
-              <option key={option.variantId} value={option.variantId}>{option.fragrance} · {option.productName}</option>
+              <option key={option.variantId} value={option.variantId}>{option.fragrance}</option>
             )}
           </select>
-        </label>)}
+        </label>)}</div> : null}
         <input name="variantId" type="hidden" value={comboReady ? [variant.id, ...selections].join(":") : variant.id} />
         <div className="product-quantity"><span>Cantidad</span><div><button aria-label="Disminuir cantidad" disabled={pending || quantity <= 1} onClick={() => setQuantity((current) => Math.max(1, current - 1))} type="button">−</button><input aria-label="Cantidad" disabled={pending || maxQuantity < 1} max={Math.max(maxQuantity, 1)} min={1} name="quantity" onChange={(event) => setQuantity(Number(event.target.value))} type="number" value={quantity} /><button aria-label="Aumentar cantidad" disabled={pending || quantity >= maxQuantity} onClick={() => setQuantity((current) => Math.min(maxQuantity, current + 1))} type="button">+</button></div></div>
         <button className="button button--primary button--wide" disabled={pending || maxQuantity < 1} type="submit">

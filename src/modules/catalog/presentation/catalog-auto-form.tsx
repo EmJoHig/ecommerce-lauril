@@ -6,7 +6,11 @@ import { flushSync } from "react-dom";
 
 const catalogNavigationStart = "lauril:catalog-navigation-start";
 
-export function CatalogAutoForm({ children, className }: Readonly<{ children: ReactNode; className?: string }>) {
+export function CatalogAutoForm({ children, className, fragranceSelection }: Readonly<{
+  children: ReactNode;
+  className?: string;
+  fragranceSelection?: readonly string[];
+}>) {
   const pathname = usePathname();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -34,9 +38,13 @@ export function CatalogAutoForm({ children, className }: Readonly<{ children: Re
     if (search instanceof HTMLInputElement && search.type === "search" && document.activeElement !== search) {
       search.value = searchParams.get("buscar") ?? "";
     }
+    const fragrances = new Set(fragranceSelection);
+    form?.querySelectorAll<HTMLInputElement>('input[type="checkbox"][name="fragancia"]').forEach((input) => {
+      input.checked = fragrances.has(input.value);
+    });
     const sort = form?.elements.namedItem("orden");
     if (sort instanceof HTMLSelectElement) sort.value = searchParams.get("orden") ?? "featured";
-  }, [searchParams]);
+  }, [fragranceSelection, searchParams]);
 
   function navigateTo(destination: string) {
     const url = new URL(destination, window.location.origin);
@@ -58,7 +66,7 @@ export function CatalogAutoForm({ children, className }: Readonly<{ children: Re
   function navigate(form: HTMLFormElement) {
     const query = new URLSearchParams();
     new FormData(form).forEach((value, key) => {
-      if (typeof value === "string" && value) query.set(key, value);
+      if (typeof value === "string" && value) query.append(key, value);
     });
     query.delete("pagina");
     navigateTo(query.size ? `${pathname}?${query}` : pathname);
@@ -82,7 +90,7 @@ export function CatalogAutoForm({ children, className }: Readonly<{ children: Re
 
   function handleClick(event: MouseEvent<HTMLFormElement>) {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-    const filterLink = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>(".catalog-sidebar__categories a[href], .fragrance-filter__selected a[href]") : null;
+    const filterLink = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>(".catalog-sidebar__categories a[href]") : null;
     if (!filterLink || filterLink.href === window.location.href) return;
     event.preventDefault();
     const destination = new URL(filterLink.href);

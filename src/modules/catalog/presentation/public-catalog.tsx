@@ -4,18 +4,18 @@ import { CatalogAutoForm, CatalogProductArea } from "./catalog-auto-form";
 import { catalogHref } from "./catalog-links";
 import { ProductCard } from "./product-card";
 
-export function PublicCatalog({ page, categories, fragrances, currentCategory, currentFragrance, search, sort, storeName, heading = "Todos los productos" }: Readonly<{
+export function PublicCatalog({ page, categories, fragrances, currentCategory, currentFragrances, search, sort, storeName, heading = "Todos los productos" }: Readonly<{
   page: CatalogProductPage;
   categories: CatalogCategory[];
   fragrances: CatalogFragrance[];
   currentCategory?: string | undefined;
-  currentFragrance?: string | undefined;
+  currentFragrances: readonly string[];
   search: string;
   sort: string;
   storeName: string;
   heading?: string;
 }>) {
-  const location = { search, sort, category: currentCategory, fragrance: currentFragrance };
+  const location = { search, sort, category: currentCategory, fragrance: currentFragrances };
   const productQuery = catalogHref({ ...location, page: page.page }).slice("/productos".length);
   const hasFilters = catalogHref(location) !== "/productos";
   const hasProducts = page.items.length > 0;
@@ -24,13 +24,13 @@ export function PublicCatalog({ page, categories, fragrances, currentCategory, c
     <div className="catalog-content section">
       <div className="catalog-layout">
         <aside className="catalog-sidebar">
-          <FilterPanel categories={categories} currentCategory={currentCategory} currentFragrance={currentFragrance} fragrances={fragrances} search={search} sort={sort} />
+          <FilterPanel categories={categories} currentCategory={currentCategory} currentFragrances={currentFragrances} fragrances={fragrances} search={search} sort={sort} />
         </aside>
         <div className="catalog-results">
           <div className={hasProducts ? "catalog-toolbar" : "sr-only"}>
             <p role="status">{hasProducts ? `Mostrando ${page.items.length} de ${page.total} productos` : "No encontramos productos"}</p>
             {hasProducts && hasFilters ? <Link className="catalog-clear-link" href="/productos">Limpiar filtros</Link> : null}
-            {hasProducts ? <CatalogAutoForm><input name="buscar" type="hidden" value={search} />{currentCategory ? <input name="categoria" type="hidden" value={currentCategory} /> : null}{currentFragrance ? <input name="fragancia" type="hidden" value={currentFragrance} /> : null}<label>Ordenar por <select defaultValue={sort || "featured"} name="orden"><option value="featured">Más relevantes</option><option value="newest">Más recientes</option><option value="name-asc">Nombre A–Z</option><option value="name-desc">Nombre Z–A</option></select></label></CatalogAutoForm> : null}
+            {hasProducts ? <CatalogAutoForm><input name="buscar" type="hidden" value={search} />{currentCategory ? <input name="categoria" type="hidden" value={currentCategory} /> : null}{currentFragrances.map((key) => <input key={key} name="fragancia" type="hidden" value={key} />)}<label>Ordenar por <select defaultValue={sort || "featured"} name="orden"><option value="featured">Más relevantes</option><option value="newest">Más recientes</option><option value="name-asc">Nombre A–Z</option><option value="name-desc">Nombre Z–A</option></select></label></CatalogAutoForm> : null}
           </div>
           {!hasProducts ? <div className="empty-state catalog-empty">
             <h2>No encontramos productos</h2>
@@ -39,7 +39,7 @@ export function PublicCatalog({ page, categories, fragrances, currentCategory, c
           </div> : null}
           <details className="catalog-filters-mobile">
             <summary><FilterIcon /> Filtros <span aria-hidden="true">+</span></summary>
-            <div><FilterPanel categories={categories} currentCategory={currentCategory} currentFragrance={currentFragrance} fragrances={fragrances} search={search} sort={sort} /></div>
+            <div><FilterPanel categories={categories} currentCategory={currentCategory} currentFragrances={currentFragrances} fragrances={fragrances} search={search} sort={sort} /></div>
           </details>
           <CatalogProductArea>
             {hasProducts ? <div className="product-grid">{page.items.map((product) => <ProductCard catalogQuery={productQuery} key={product.id} product={product} storeName={storeName} />)}</div> : null}
@@ -51,26 +51,32 @@ export function PublicCatalog({ page, categories, fragrances, currentCategory, c
   </section>;
 }
 
-function FilterPanel({ categories, fragrances, currentCategory, currentFragrance, search, sort }: Readonly<{
+function FilterPanel({ categories, fragrances, currentCategory, currentFragrances, search, sort }: Readonly<{
   categories: CatalogCategory[];
   fragrances: CatalogFragrance[];
   currentCategory?: string | undefined;
-  currentFragrance?: string | undefined;
+  currentFragrances: readonly string[];
   search: string;
   sort: string;
 }>) {
-  const selectedFragrance = fragrances.find((item) => item.key === currentFragrance);
-  return <div className="catalog-filter-panel">
-    <strong className="catalog-filter-panel__title">Filtrar productos</strong>
-    <CatalogAutoForm className="public-filters">
-      <label>Buscar<input aria-label="Buscar productos o SKU" defaultValue={search} name="buscar" placeholder="Producto" type="search" /></label>
-      {currentCategory ? <input name="categoria" type="hidden" value={currentCategory} /> : null}
-      {currentFragrance ? <input name="fragancia" type="hidden" value={currentFragrance} /> : null}
-      <nav aria-label="Categorías" className="catalog-sidebar__categories"><strong>Categorías</strong><Link aria-current={!currentCategory ? "page" : undefined} className={!currentCategory ? "is-active" : ""} href={catalogHref({ fragrance: currentFragrance, search, sort })}>Todas <span>→</span></Link>{categories.map((category) => <Link aria-current={currentCategory === category.slug ? "page" : undefined} className={currentCategory === category.slug ? "is-active" : ""} href={catalogHref({ category: category.slug, fragrance: currentFragrance, search, sort })} key={category.id}>{category.name}<span>→</span></Link>)}</nav>
-      <fieldset className="fragrance-filter"><legend>Fragancias</legend>{currentFragrance ? <div className="fragrance-filter__selected"><Link aria-label={`Quitar ${selectedFragrance?.name ?? currentFragrance}`} href={catalogHref({ category: currentCategory, search, sort })}>{selectedFragrance?.name ?? currentFragrance}<span aria-hidden="true">×</span></Link></div> : fragrances.map((fragrance) => <label key={fragrance.key}><input name="fragancia" type="radio" value={fragrance.key} />{fragrance.name}</label>)}</fieldset>
-      <label className="catalog-sidebar__sort">Ordenar<select defaultValue={sort || "featured"} name="orden"><option value="featured">Más relevantes</option><option value="newest">Más recientes</option><option value="name-asc">Nombre A–Z</option><option value="name-desc">Nombre Z–A</option></select></label>
-    </CatalogAutoForm>
-  </div>;
+  return <CatalogAutoForm className="public-filters" fragranceSelection={currentFragrances}>
+    <div className="catalog-filter-card">
+      <label><span className="catalog-filter-title">Buscar</span><input defaultValue={search} name="buscar" placeholder="Producto o SKU" type="search" /></label>
+    </div>
+    {currentCategory ? <input name="categoria" type="hidden" value={currentCategory} /> : null}
+    <nav aria-label="Categorías" className="catalog-filter-card catalog-sidebar__categories">
+      <h2 className="catalog-filter-title">Categorías</h2>
+      <Link aria-current={!currentCategory ? "page" : undefined} className={!currentCategory ? "is-active" : ""} href={catalogHref({ fragrance: currentFragrances, search, sort })}>Todas <span aria-hidden="true">→</span></Link>
+      {categories.map((category) => <Link aria-current={currentCategory === category.slug ? "page" : undefined} className={currentCategory === category.slug ? "is-active" : ""} href={catalogHref({ category: category.slug, fragrance: currentFragrances, search, sort })} key={category.id}>{category.name}<span aria-hidden="true">→</span></Link>)}
+    </nav>
+    {fragrances.length ? <div className="catalog-filter-card">
+      <fieldset className="fragrance-filter">
+        <legend className="catalog-filter-title">Fragancias</legend>
+        {fragrances.map((fragrance) => <label key={fragrance.key}><input defaultChecked={currentFragrances.includes(fragrance.key)} name="fragancia" type="checkbox" value={fragrance.key} />{fragrance.name}</label>)}
+      </fieldset>
+    </div> : null}
+    <label className="catalog-sidebar__sort">Ordenar<select defaultValue={sort || "featured"} name="orden"><option value="featured">Más relevantes</option><option value="newest">Más recientes</option><option value="name-asc">Nombre A–Z</option><option value="name-desc">Nombre Z–A</option></select></label>
+  </CatalogAutoForm>;
 }
 
 function FilterIcon() {
