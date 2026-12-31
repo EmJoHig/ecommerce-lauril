@@ -69,6 +69,11 @@ jobs:
       - name: Test
         run: npm test
 
+      - name: Test financial transition
+        run: |
+          bash tests/lauril-financial.test.sh
+          bash tests/lauril-financial-persist.test.sh
+
       - name: Build
         env:
           MONGODB_URI: mongodb://127.0.0.1:1/lauril_ci?serverSelectionTimeoutMS=500
