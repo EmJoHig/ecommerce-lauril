@@ -72,7 +72,7 @@ export default async function StoreLayout({ children }: Readonly<{ children: Rea
         </div>
         {settings.instagramUrl ? <a aria-label={`${settings.storeName} en Instagram`} className="footer-instagram" href={settings.instagramUrl} rel="noreferrer" target="_blank"><InstagramIcon /><span>Instagram</span></a> : null}
       </footer>
-      <div className="store-copyright"><span>© {new Date().getFullYear()} {settings.storeName}. Todos los derechos reservados.</span><span>Hecho por <a href="https://www.linkedin.com/in/emanuel-higuera-8639ab176/" rel="noopener noreferrer" target="_blank">Emanuel Higuera</a></span></div>
+      <div className="store-copyright"><span>© {new Date().getFullYear()} {settings.storeName}. Todos los derechos reservados.</span><span>Hecho con <HeartIcon /> en Argentina</span></div>
       {whatsappHref ? <a aria-label={`Contactar a ${settings.storeName} por WhatsApp`} className="whatsapp-float" href={whatsappHref} rel="noreferrer" target="_blank"><WhatsAppIcon /></a> : null}
     </div>
   );
