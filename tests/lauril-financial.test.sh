@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+source "$(dirname "$0")/../scripts/lauril-publication.sh"
+tmp=$(mktemp -d)
+trap 'rm -r -- "$tmp"' EXIT
+RUN=$tmp/run RUNTIME_RUN=$tmp/runtime CONTROL=$tmp/control FENCE=$tmp/fence
+mkdir "$RUN" "$RUNTIME_RUN" "$CONTROL"
+touch "$RUNTIME_RUN/mp-proof.sha256"
+OLD=release RECOVERY_SHA=sha REL=release RELAY=relay
+trace() { printf '%s\n' "$*" >>"$tmp/trace"; }
+step() { trace "$1"; [[ "${failure:-}" != "$1" ]]; }
+pause_release() { trace pause; touch "$FENCE"; }
+payment_read() { step 'pending-check'; }
+confirm() { step 'confirm'; }
+assert_paused() { test -f "$FENCE"; }
+release_sha() { printf '%s\n' "$RECOVERY_SHA"; }
+write_jobs() { step "jobs-$FINANCIAL_MODE"; }
+check_jobs() { step "check-jobs-$FINANCIAL_MODE"; }
+check_financial_network() { step 'network-check'; }
+start_app() { step "app-$FINANCIAL_MODE"; }
+wait_guarded_app() { step "check-app-$FINANCIAL_MODE"; }
+persist_app() { step "persist-$FINANCIAL_MODE"; }
+systemctl() {
+  step "systemctl-$1" || return 1
+  case "$1" in
+    disable) touch "$tmp/relay-off" ;;
+    enable) rm -f "$tmp/relay-off" ;;
+    is-active) test ! -f "$tmp/relay-off" ;;
+  esac
+}
+sha256sum() { return 0; }
+ss() { return 0; }
+code() { printf 401; }
+sync() { return 0; }
+mark() { trace "mark-$1"; }
+publish_release() { step "publish-$FINANCIAL_MODE"; }
+close_release() { trace "close-$2"; }
+PORT=3001
+
+failure=
+financial_activate
+grep -qx 'publish-normal' "$tmp/trace"
+grep -qx 'close-finance' "$tmp/trace"
+
+for failure in pending-check jobs-normal network-check app-normal persist-normal publish-normal; do
+  : >"$tmp/trace"
+  FINANCIAL_MODE=restricted
+  financial_activate &
+  pid=$!
+  if wait "$pid"; then exit 1; fi
+  failure=
+  financial_recover
+  grep -qx 'jobs-restricted' "$tmp/trace"
+  grep -qx 'app-restricted' "$tmp/trace"
+  grep -qx 'persist-restricted' "$tmp/trace"
+  grep -qx 'publish-restricted' "$tmp/trace"
+  grep -qx 'close-rollback' "$tmp/trace"
+done
+
+# La detección usada por deploy debe conservar ambos modos tras reiniciar la CLI.
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+eval "$(sed -n '/^discover() {/,/^}/p' "$ROOT/scripts/deploy-lauril.sh")"
+OLD_NODE=$(command -v node)
+EXP=expire REC=reconcile
+pm_id() { cat "$tmp/live.json"; }
+sed() { printf '%s\n' /root/lauril-releases/synthetic/writers.fenced; }
+cmp() { return 0; }
+check_jobs() { test "$FINANCIAL_MODE" = "$expected_mode"; }
+guarded_app_pid() { test "$FINANCIAL_MODE" = "$expected_mode"; }
+for expected_mode in restricted normal; do
+  if [[ "$expected_mode" = restricted ]]; then
+    executable=/root/lauril-releases/synthetic/mp-scope.py interpreter=/usr/bin/python3
+    args='["app","/root/lauril-releases/synthetic/mp-allow.txt","--","/var/lib/lauril-node-v22.23.5/bin/node","--require","/root/lauril-releases/synthetic/mp-read-only.cjs",'
+  else
+    executable=/var/lib/lauril-node-v22.23.5/bin/node interpreter=none args='['
+  fi
+  printf '%s\n' '[{"name":"lauril-ecommerce","pm2_env":{"status":"online","exec_mode":"fork_mode","exec_interpreter":"'"$interpreter"'","pm_exec_path":"'"$executable"'","pm_cwd":"/var/lib/lauril-build-abcd/release","env":{"DOTENV_CONFIG_PATH":"/root/lauril-releases/synthetic/runtime.env"},"args":'"$args"'"--require","/var/lib/lauril-build-abcd/release/node_modules/dotenv/config.js","/var/lib/lauril-build-abcd/release/node_modules/next/dist/bin/next","start","--hostname","127.0.0.1","--port","3001"]}}]' >"$tmp/live.json"
+  discover
+  test "$FINANCIAL_MODE" = "$expected_mode"
+done
+# Rechaza un bloqueo IP heredado sin cambiar la configuración de systemd.
+eval "$(command sed -n '/^check_financial_network() {/,/^}/p' "$ROOT/docs/lauril-window.sh")"
+systemctl() { if [[ "${ip_block:-no}" = yes && "$*" = *pm2-root.service* ]]; then printf '%s\n' any; fi; return 0; }
+ip_block=no
+check_financial_network
+ip_block=yes
+if check_financial_network 2>/dev/null; then exit 1; fi
+printf '%s\n' 'Transición y recuperación financieras simuladas.'

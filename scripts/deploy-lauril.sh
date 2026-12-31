@@ -11,13 +11,13 @@ source "$ROOT/scripts/lauril-publication.sh"
 
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 usage() {
-  printf '%s\n' 'Uso: lauril status | deploy [--no-ddl] | resume [--window RUTA --release SHA] | rollback | doctor | logs'
+  printf '%s\n' 'Uso: lauril status | deploy [--no-ddl] | habilitar-pagos | resume [--window RUTA --release SHA] | rollback | doctor | logs'
 }
 mode=${1:-}
 case "$mode:$#" in
   deploy:1) ;;
   deploy:2) [[ "$2" = --no-ddl ]] || { usage; exit 2; } ;;
-  resume:1|rollback:1|status:1|doctor:1|logs:1) ;;
+  resume:1|rollback:1|status:1|doctor:1|logs:1|habilitar-pagos:1) ;;
   resume:5)
     [[ "$2" = --window && "$3" =~ ^/root/lauril-releases/deploy/run\.[A-Za-z0-9]+$ &&
        "$4" = --release && "$5" =~ ^[0-9a-f]{40}$ ]] || { usage; exit 2; } ;;
@@ -71,25 +71,29 @@ discover() {
     if (rows.length !== 1) process.exit(1);
     const e = rows[0].pm2_env;
     const runtime = e.env?.DOTENV_CONFIG_PATH ?? "";
-    if (e.status !== "online" || e.exec_mode !== "fork_mode" || e.exec_interpreter !== "/usr/bin/python3" ||
+    if (["MONGODB_URI", "MERCADO_PAGO_ENABLED", "MERCADO_PAGO_ACCESS_TOKEN", "MERCADO_PAGO_WEBHOOK_SECRET", "NODE_OPTIONS"]
+      .some(key => key in e || key in (e.env ?? {}))) process.exit(1);
+    if (e.status !== "online" || e.exec_mode !== "fork_mode" ||
         !/^\/root\/lauril-releases\/[A-Za-z0-9._/-]+\/runtime\.env$/.test(runtime)) process.exit(1);
     const dir = runtime.slice(0, -"/runtime.env".length);
     const cwd = e.pm_cwd;
-    const node = e.args?.[3];
+    const normal = e.exec_interpreter === "none";
+    const node = normal ? e.pm_exec_path : e.args?.[3];
     if (!/^\/var\/lib\/lauril-build-[0-9a-f]+\/release$/.test(cwd) ||
-        !/^\/var\/lib\/lauril-node-v[0-9.]+\/bin\/node$/.test(node) ||
-        e.pm_exec_path !== dir + "/mp-scope.py") process.exit(1);
-    const expected = ["app", dir + "/mp-allow.txt", "--", node, "--require", dir + "/mp-read-only.cjs",
+        !/^\/var\/lib\/lauril-node-v[0-9.]+\/bin\/node$/.test(node)) process.exit(1);
+    if (!normal && (e.exec_interpreter !== "/usr/bin/python3" || e.pm_exec_path !== dir + "/mp-scope.py")) process.exit(1);
+    const expected = [...(normal ? [] : ["app", dir + "/mp-allow.txt", "--", node, "--require", dir + "/mp-read-only.cjs"]),
       "--require", cwd + "/node_modules/dotenv/config.js", cwd + "/node_modules/next/dist/bin/next",
       "start", "--hostname", "127.0.0.1", "--port", "3001"];
     if (JSON.stringify(e.args) !== JSON.stringify(expected)) process.exit(1);
-    console.log([cwd, dir, node].join("\n"));
+    console.log([cwd, dir, node, normal ? "normal" : "restricted"].join("\n"));
   ')
   mapfile -t live <<< "$definition"
-  test "${#live[@]}" = 3
+  test "${#live[@]}" = 4
   OLD=${live[0]}
   RUNTIME_RUN=${live[1]}
   NODE=${live[2]}
+  FINANCIAL_MODE=${live[3]}
   NODE_HOME=$(dirname "$(dirname "$NODE")")
   NPM=$NODE_HOME/lib/node_modules/npm/bin/npm-cli.js
   config="/etc/systemd/system/$EXP.service.d/85-lauril-fence.conf"
@@ -105,8 +109,14 @@ discover() {
 runtime_checks() {
   private_file "$RUNTIME_RUN/runtime.env"
   test -x "$NODE" && test -f "$NPM"
-  (cd "$RUNTIME_RUN"; sha256sum --status -c mp-proof.sha256)
-  systemctl is-active --quiet "$RELAY"
+  if [[ "${FINANCIAL_MODE:-restricted}" = restricted ]]; then
+    (cd "$RUNTIME_RUN"; sha256sum --status -c mp-proof.sha256)
+    systemctl is-active --quiet "$RELAY"
+  elif [[ "$FINANCIAL_MODE" = normal ]]; then
+    check_financial_network
+  else
+    return 1
+  fi
 }
 
 approved_main() {
@@ -211,6 +221,7 @@ exec 9>"$CONTROL/lock"
 flock -n 9 || fail 'Ya hay un despliegue en curso.'
 
 recovering=no
+OPERATION=deploy
 NO_DDL=no
 if [[ "$mode" = deploy && "${2:-}" = --no-ddl ]]; then NO_DDL=yes; fi
 MIGRATIONS=no
@@ -225,6 +236,14 @@ if [[ -e "$CONTROL/pending" || -L "$CONTROL/pending" ]]; then
   source "$RUN/context"
   test "${CONTEXT_VERSION:-}" = 1 || fail 'La ventana pertenece a una versión anterior del lanzador.'
   same_boot || fail 'Cambió el arranque del VPS. Mantener la pausa y revisar los escritores antes de recuperar.'
+  if [[ "${OPERATION:-deploy}" = finance ]]; then
+    [[ "$mode" = rollback || ( "$mode" = resume && $# = 1 ) ]] || fail 'Esta ventana financiera solo admite recuperación sin parámetros.'
+    PAUSE=$RUN/nginx-pause
+    RESTRICTED=$RUN/nginx-restricted
+    confirm 'RECUPERO CONTROL FINANCIERO RESTRINGIDO'
+    financial_recover
+    exit
+  fi
   if test "$mode" = resume; then resume_publication "${3:-}" "${5:-}"; exit; fi
   recovering=yes
   REL=$RECOVERY_RELEASE
@@ -237,6 +256,36 @@ else
   RUN=$(mktemp -d "$CONTROL/run.XXXXXXXX")
   current=$(release_sha "$OLD")
   RECOVERY_RELEASE=$OLD
+  if [[ "$mode" = habilitar-pagos ]]; then
+    [[ "$FINANCIAL_MODE" = restricted ]] || fail 'La aplicación no está bajo el control financiero restringido.'
+    [[ "$(approved_main)" = "$current" ]] || fail 'Primero desplegá el main aprobado por CI.'
+    OPERATION=finance
+    REL=$OLD
+    RECOVERY_SHA=$current
+    install -m 600 "$RUNTIME_RUN/nginx-pause" "$RUN/nginx-pause"
+    install -m 600 "$RUNTIME_RUN/nginx-restricted" "$RUN/nginx-restricted"
+    cmp -s "$RUN/nginx-restricted" "$VHOST" || fail 'El perímetro comercial no coincide con la plantilla restringida.'
+    for timer in "$EXP.timer" "$REC.timer"; do
+      systemctl is-enabled --quiet "$timer" && systemctl is-active --quiet "$timer" || fail 'Los timers no están activos.'
+    done
+    write_helpers
+    payment_read close history
+    CONTEXT_VERSION=1
+    cat /proc/sys/kernel/random/boot_id >"$RUN/cut-boot-id"
+    declare -p CONTEXT_VERSION OPERATION OLD REL NODE NODE_HOME NPM FENCE RUNTIME_RUN \
+      MIGRATIONS FROM_SCHEMA TO_SCHEMA NO_DDL FINANCIAL_MODE RECOVERY_RELEASE RECOVERY_SHA >"$RUN/context"
+    printf '%s\n' "$RUN" >"$CONTROL/pending.new"
+    mv -T "$CONTROL/pending.new" "$CONTROL/pending"
+    sync -f "$CONTROL"
+    PAUSE=$RUN/nginx-pause
+    RESTRICTED=$RUN/nginx-restricted
+    financial_activate &
+    if wait "$!"; then exit 0; fi
+    printf '%s\n' 'La transición falló. Intentando restablecer el control financiero restringido.' >&2
+    financial_recover &
+    if wait "$!"; then fail 'Transición fallida; control restringido restablecido.'; fi
+    fail 'La ventana financiera sigue pendiente. Mantener la pausa y usar lauril rollback.'
+  fi
   if test "$mode" = rollback; then
     if private_file "$CONTROL/previous"; then
       read -r REL <"$CONTROL/previous"
@@ -302,7 +351,7 @@ else
   RECOVERY_SHA=$(release_sha "$RECOVERY_RELEASE")
   cat /proc/sys/kernel/random/boot_id >"$RUN/cut-boot-id"
   declare -p CONTEXT_VERSION OLD REL NODE NODE_HOME NPM FENCE RUNTIME_RUN \
-    MIGRATIONS FROM_SCHEMA TO_SCHEMA NO_DDL RECOVERY_RELEASE RECOVERY_SHA >"$RUN/context"
+    MIGRATIONS FROM_SCHEMA TO_SCHEMA NO_DDL FINANCIAL_MODE RECOVERY_RELEASE RECOVERY_SHA >"$RUN/context"
   printf '%s\n' "$RUN" >"$CONTROL/pending.new"
   mv -T "$CONTROL/pending.new" "$CONTROL/pending"
   sync -f "$CONTROL"

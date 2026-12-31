@@ -86,7 +86,7 @@ lauril_doctor() {
       missing=1
     fi
   done
-  printf '%s\n' 'Runtime y confinamiento financiero: verificados.'
+  printf 'Runtime financiero: %s.\n' "$FINANCIAL_MODE"
   REL=$OLD
   FROM_SCHEMA=$(schema_version "$REL")
   TO_SCHEMA=$FROM_SCHEMA

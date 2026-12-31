@@ -43,8 +43,10 @@ publication_templates() {
     return 1
   fi
   publication_vhost_loaded || return 1
-  systemctl is-active --quiet "$RELAY" ||
-    { publication_note 'El relay financiero no está activo.'; return 1; }
+  if [[ "${FINANCIAL_MODE:-restricted}" = restricted ]]; then
+    systemctl is-active --quiet "$RELAY" ||
+      { publication_note 'El relay financiero no está activo.'; return 1; }
+  fi
 }
 
 publication_commercial() {
@@ -277,6 +279,57 @@ close_release() {
   rm -- "$CONTROL/pending"
   sync -f "$CONTROL"
   printf 'Release activo: %s. Ventana cerrada con acceso restringido.\n' "$target"
+}
+
+# La transición usa la misma ventana, barrera de escritores y recuperación del deploy.
+financial_activate() {
+  local relay_listeners
+  pause_release
+  payment_read close history
+  printf 'Cotejá %s/payment-cases.json en privado con el panel: intentos anteriores, entregas del corte y devoluciones pendientes.\n' "$RUN"
+  printf '%s\n' 'Las notificaciones de pagos tardíos pueden iniciar reembolsos automáticos. Continuá solo si aprobaste el tratamiento de todos los casos revisados.'
+  confirm 'AUTORIZO OPERACION Y REEMBOLSOS DE CASOS REVISADOS'
+  payment_read close history
+  assert_paused
+  test "$(release_sha "$OLD")" = "$RECOVERY_SHA"
+  FINANCIAL_MODE=normal
+  write_jobs "$OLD" "$RUNTIME_RUN/runtime.env"
+  check_jobs "$OLD"
+  check_financial_network
+  start_app "$OLD" "$RUNTIME_RUN/runtime.env"
+  wait_guarded_app "$PORT" app "$OLD"
+  persist_app "$OLD"
+  systemctl disable --now "$RELAY"
+  if systemctl is-active --quiet "$RELAY"; then return 1; fi
+  relay_listeners=$(ss -Hln 'sport = :43101') || return 1
+  test -z "$relay_listeners" || return 1
+  rm -- "$FENCE"
+  sync -f "$(dirname "$FENCE")"
+  mark active-paused
+  publish_release
+  close_release "$RECOVERY_SHA" finance
+}
+
+financial_recover() {
+  # Aun tras una interrupción a mitad del cambio, no reabrir hasta verificar
+  # los tres consumidores con el control previo y persistir ambos dumps.
+  pause_release
+  test "$(release_sha "$OLD")" = "$RECOVERY_SHA"
+  (cd "$RUNTIME_RUN"; sha256sum --status -c mp-proof.sha256)
+  systemctl enable --now "$RELAY"
+  systemctl is-active --quiet "$RELAY"
+  test "$(code 'http://127.0.0.1:43101/v1/orders/SYNTH_PROBE')" = 401
+  FINANCIAL_MODE=restricted
+  write_jobs "$OLD" "$RUNTIME_RUN/runtime.env"
+  check_jobs "$OLD"
+  start_app "$OLD" "$RUNTIME_RUN/runtime.env"
+  wait_guarded_app "$PORT" app "$OLD"
+  persist_app "$OLD"
+  rm -- "$FENCE"
+  sync -f "$(dirname "$FENCE")"
+  mark rollback-paused
+  publish_release
+  close_release "$RECOVERY_SHA" rollback
 }
 
 resume_publication() {

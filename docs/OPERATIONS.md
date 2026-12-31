@@ -1242,6 +1242,7 @@ lauril doctor
 lauril logs
 lauril deploy
 lauril deploy --no-ddl
+lauril habilitar-pagos
 lauril resume
 lauril rollback
 ```
@@ -1260,6 +1261,21 @@ Con `--no-ddl`, cualquier diferencia de índices detiene el despliegue antes de
 aplicar DDL. También se detiene ante diferencias cuando las versiones operativas
 de esquema de origen y destino son iguales. El plan informa la discrepancia para
 su revisión; no ejecuta `db:push`.
+
+Para habilitar pagos, actualizar primero la CLI al SHA aprobado, ejecutar
+`lauril doctor` y `lauril deploy --no-ddl`, y luego `lauril habilitar-pagos`.
+La última orden conserva Basic Auth, pausa el webhook y los escritores, comprueba
+los casos locales abiertos y pide al propietario cotejar el panel de Mercado Pago,
+incluidos intentos anteriores aún cobrables y notificaciones pendientes, antes de
+autorizar la operación financiera. Si hay casos locales abiertos, se detiene; no
+reembolsar ni reenviar casos pendientes sin su autorización correspondiente.
+La orden cambia los tres consumidores juntos y restaura el control de solo lectura
+si falla. Si queda una ventana pendiente, mantener la pausa y ejecutar `lauril
+rollback` para recuperar el control anterior. Tras la transición, `lauril doctor`
+verifica el modo financiero; el siguiente deploy conserva ese modo. La respuesta
+401 sin firma y sin desafío Basic comprueba la ruta del webhook, no la autenticidad
+de una notificación ni la validez del token. Las pruebas reales y la apertura de
+la tienda requieren las decisiones posteriores del propietario.
 
 Cuando hay DDL, conservar /root/lauril-releases/ddl.env como root:600 con
 MONGODB_URI de una identidad separada y limitada a la misma base. Revisar

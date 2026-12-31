@@ -71,7 +71,7 @@ indexes() { run_env "$RUN/maintenance.env" "$REL" "$RUN/indexes.cjs" "$MONGOSH" 
 atlas_read() { run_env "${1:-$RUN/maintenance.env}" "$REL" "$RUN/indexes.cjs" "$MONGOSH" "$RUN/check-atlas.js"; }
 payment_read() {
   local config="$RUN/maintenance.env"
-  if test ! -f "$config"; then config="$RUN/runtime.env"; fi
+  if test ! -f "$config"; then config="${RUNTIME_RUN:-$RUN}/runtime.env"; fi
   run_env "$config" "$REL" --import tsx "$RUN/payment-cut.cjs" "$WINDOW_MINUTES" "$RUN" "$@"
 }
 provider_read() {
@@ -192,6 +192,7 @@ const client = new PrismaClient();
 const minutes = Number(process.argv[2]);
 const run = process.argv[3];
 const close = process.argv[4] === 'close';
+const includeHistory = process.argv[5] === 'history';
 const now = new Date();
 const end = new Date(now.getTime() + minutes * 60000);
 const mp = { provider: 'MERCADO_PAGO' };
@@ -209,6 +210,10 @@ const pendingOrder = { status: 'PENDING_PAYMENT' };
     client.paymentEvent.findMany({where:{...mp, processingStatus:{in:['RECEIVED','FAILED']}},
       select:{id:true, providerEventId:true, providerResourceId:true, paymentAttemptId:true, action:true, processingStatus:true, receivedAt:true}}),
   ]);
+  const historicalAttempts = includeHistory ? await client.paymentAttempt.findMany({
+    where:{...mp, status:{in:['REJECTED','CANCELLED']}, providerResourceId:{not:null}},
+    select:{id:true, orderId:true, status:true, providerResourceId:true, providerStatus:true, providerStatusDetail:true, updatedAt:true},
+  }) : [];
   const linked = [...new Set([...refunds,...events].map(x=>x.paymentAttemptId).filter(Boolean))];
   const references = [...new Set(events.map(x=>x.providerResourceId).filter(Boolean))];
   const filters = [];
@@ -216,18 +221,19 @@ const pendingOrder = { status: 'PENDING_PAYMENT' };
   if (references.length) filters.push({providerResourceId:{in:references}});
   const related = filters.length ? await client.paymentAttempt.findMany({where:{...mp, OR:filters},
     select:{id:true, orderId:true, status:true, providerResourceId:true}}) : [];
-  const orderIds = [...new Set([...attempts,...related].map(x=>x.orderId))];
+  const orderIds = [...new Set([...attempts,...related,...historicalAttempts].map(x=>x.orderId))];
   const relatedOrders = orderIds.length ? await client.order.findMany({where:{id:{in:orderIds}},
     select:{id:true, number:true, status:true, reservationReleasedAt:true, paymentExpiresAt:true}}) : [];
   const safeOrders = orders.map(({customerId,...entry}) => ({...entry,guest:!customerId}));
-  const report = {at:now, end, orders:safeOrders, attempts, refunds, events, related, relatedOrders};
+  const report = {at:now, end, orders:safeOrders, attempts, refunds, events, related, relatedOrders, historicalAttempts};
   const file = path.join(run,'payment-cases.json');
   fs.writeFileSync(file+'.new', JSON.stringify(report,(_,v)=>typeof v==='bigint'?String(v):v,2)+'\n',{mode:0o600});
   fs.renameSync(file+'.new',file);
   console.log(JSON.stringify({at:now, end, pendingOrders:orders.length,
     activeGuests:safeOrders.filter(x=>x.guest && x.paymentExpiresAt>now).length,
     expiringOrders:orders.filter(x=>x.paymentExpiresAt<=end).length,
-    activeAttempts:attempts.length, openRefunds:refunds.length, openEvents:events.length}));
+    activeAttempts:attempts.length, openRefunds:refunds.length, openEvents:events.length,
+    historicalAttempts:historicalAttempts.length}));
   if (close && (orders.length || attempts.length || refunds.length || events.length)) {
     console.error('Cierre bloqueado por casos pendientes. Consultá payment-cases.json en privado.');
     process.exitCode = 2;
@@ -800,6 +806,16 @@ recover_cut() {
 verify_db() {
   run_env "${RUNTIME_RUN:-$RUN}/runtime.env" "$1" "$NPM" run db:verify >"$RUN/$2-db-verify.log" 2>&1
 }
+check_financial_network() {
+  local unit denied
+  for unit in pm2-root.service "$EXP.service" "$REC.service" system.slice -.slice; do
+    denied=$(systemctl show -p IPAddressDeny --value -- "$unit") || return 1
+    if [[ -n "$denied" ]]; then
+      printf 'Hay una restricción IP adicional en %s; revisar antes de habilitar pagos.\n' "$unit" >&2
+      return 1
+    fi
+  done
+}
 guarded_app_pid() {
   local port=$1 name=$2 dir=$3 listeners pid
   listeners=$(ss -Hlnpt "sport = :$port") || return 1
@@ -815,8 +831,15 @@ guarded_app_pid() {
     { printf '%s\n' 'El listener no usa el Node esperado.' >&2; return 1; }
   test "$(readlink -f "/proc/$pid/cwd")" = "$(readlink -f "$dir")" ||
     { printf '%s\n' 'El listener no usa el directorio esperado.' >&2; return 1; }
-  grep -Eq "/lauril-financial-$name-[a-f0-9]{12}\.scope$" "/proc/$pid/cgroup" ||
-    { printf '%s\n' 'El listener no está en el scope financiero esperado.' >&2; return 1; }
+  if [[ "${FINANCIAL_MODE:-restricted}" = restricted ]]; then
+    grep -Eq "/lauril-financial-$name-[a-f0-9]{12}\.scope$" "/proc/$pid/cgroup" ||
+      { printf '%s\n' 'El listener no está en el scope financiero esperado.' >&2; return 1; }
+  else
+    ! grep -Eq '/lauril-financial-(app|probe|expire|reconcile)-[a-f0-9]{12}\.scope$' "/proc/$pid/cgroup" ||
+      { printf '%s\n' 'El listener aún está bajo el scope financiero.' >&2; return 1; }
+    grep -Eq '^[0-9]+:[^:]*:/system\.slice/pm2-root\.service$' "/proc/$pid/cgroup" ||
+      { printf '%s\n' 'El listener no pertenece al servicio PM2 esperado.' >&2; return 1; }
+  fi
   grep -zFxq -- "DOTENV_CONFIG_PATH=${RUNTIME_RUN:-$RUN}/runtime.env" "/proc/$pid/environ" ||
     { printf '%s\n' 'El listener no usa el entorno privado esperado.' >&2; return 1; }
   printf '%s\n' "$pid"
@@ -848,11 +871,17 @@ write_jobs() {
     target="/etc/systemd/system/$job.service.d"
     install -d -m 755 "$target" || return 1
     stage=$(mktemp "$target/.lauril.XXXXXXXX") || return 1
+    local command
+    if [[ "${FINANCIAL_MODE:-restricted}" = restricted ]]; then
+      command="/usr/bin/python3 ${RUNTIME_RUN:-$RUN}/mp-scope.py $scope_name ${RUNTIME_RUN:-$RUN}/mp-allow.txt -- $NODE --require ${RUNTIME_RUN:-$RUN}/mp-read-only.cjs"
+    else
+      command="$NODE"
+    fi
     cat > "$stage" <<EOF || return 1
 [Service]
 WorkingDirectory=$dir
 ExecStart=
-ExecStart=/usr/bin/flock -n -E 75 /run/$job.lock /usr/bin/env -i HOME=/root PATH=$NODE_HOME/bin:/usr/local/bin:/usr/bin:/bin NODE_ENV=production DOTENV_CONFIG_QUIET=true DOTENV_CONFIG_PATH=$config /usr/bin/python3 ${RUNTIME_RUN:-$RUN}/mp-scope.py $scope_name ${RUNTIME_RUN:-$RUN}/mp-allow.txt -- $NODE --require ${RUNTIME_RUN:-$RUN}/mp-read-only.cjs --require $dir/node_modules/dotenv/config.js --import tsx $entry
+ExecStart=/usr/bin/flock -n -E 75 /run/$job.lock /usr/bin/env -i HOME=/root PATH=$NODE_HOME/bin:/usr/local/bin:/usr/bin:/bin NODE_ENV=production DOTENV_CONFIG_QUIET=true DOTENV_CONFIG_PATH=$config $command --require $dir/node_modules/dotenv/config.js --import tsx $entry
 EOF
     chmod 644 "$stage" && mv -T "$stage" "$target/90-lauril-release.conf" || return 1
   done
@@ -866,6 +895,14 @@ start_app() {
     1) pm_id delete "$APP" >"$RUN/pm2-delete.log" 2>&1 || return 1 ;;
     *) return 1 ;;
   esac
+  if [[ "${FINANCIAL_MODE:-restricted}" = normal ]]; then
+    env -i HOME=/root PM2_HOME="$PMROOT" PATH="$NODE_HOME/bin:/usr/local/bin:/usr/bin:/bin" \
+      NODE_ENV=production DOTENV_CONFIG_QUIET=true DOTENV_CONFIG_PATH="$config" \
+      "$PM2" start "$NODE" --name "$APP" --cwd "$dir" --interpreter none --kill-timeout 15000 \
+        -- --require "$dir/node_modules/dotenv/config.js" "$dir/node_modules/next/dist/bin/next" \
+        start --hostname 127.0.0.1 --port "$PORT" >"$RUN/pm2-start.log" 2>&1
+    return
+  fi
   env -i HOME=/root PM2_HOME="$PMROOT" PATH="$NODE_HOME/bin:/usr/local/bin:/usr/bin:/bin" \
     NODE_ENV=production DOTENV_CONFIG_QUIET=true DOTENV_CONFIG_PATH="$config" \
     "$PM2" start "${RUNTIME_RUN:-$RUN}/mp-scope.py" --name "$APP" --cwd "$dir" --interpreter /usr/bin/python3 --kill-timeout 15000 \
@@ -927,7 +964,7 @@ persist_app() {
   cat >"$RUN/persist-pm2.py" <<'PERSIST'
 import json, os, stat, sys, tempfile
 from pathlib import Path
-run, pm, node, cwd, port = sys.argv[1:]
+run, pm, node, cwd, port, financial_mode = sys.argv[1:]
 app = 'lauril-ecommerce'
 data = json.load(sys.stdin)
 rows = [r for r in data if r.get('name') == app]
@@ -938,10 +975,17 @@ args = [*live.get('args', [])]
 expected = ['app',run+'/mp-allow.txt','--',node,'--require',run+'/mp-read-only.cjs',
             '--require',cwd+'/node_modules/dotenv/config.js',cwd+'/node_modules/next/dist/bin/next',
             'start','--hostname','127.0.0.1','--port',port]
-if (args != expected or live.get('status')!='online' or live.get('pmx_module') or
+executable, interpreter = run+'/mp-scope.py', '/usr/bin/python3'
+if financial_mode == 'normal':
+    expected = ['--require',cwd+'/node_modules/dotenv/config.js',cwd+'/node_modules/next/dist/bin/next',
+                'start','--hostname','127.0.0.1','--port',port]
+    executable, interpreter = node, 'none'
+elif financial_mode != 'restricted': sys.exit('Modo financiero inválido.')
+if (live.get('name')!=app or args != expected or live.get('status')!='online' or live.get('pmx_module') or
     live.get('pm_cwd')!=cwd or live.get('exec_mode')!='fork_mode' or
-    live.get('pm_exec_path')!=run+'/mp-scope.py' or live.get('exec_interpreter')!='/usr/bin/python3' or
-    env.get('DOTENV_CONFIG_PATH')!=run+'/runtime.env' or 'MONGODB_URI' in env or 'MONGODB_URI' in live):
+    live.get('pm_exec_path')!=executable or live.get('exec_interpreter')!=interpreter or
+    env.get('DOTENV_CONFIG_PATH')!=run+'/runtime.env' or any(k in env or k in live for k in
+      ('MONGODB_URI','MERCADO_PAGO_ENABLED','MERCADO_PAGO_ACCESS_TOKEN','MERCADO_PAGO_WEBHOOK_SECRET','NODE_OPTIONS'))):
     sys.exit('Definición persistible de Lauril no conforme.')
 for k in ('instances','pm_id','prev_restart_delay','_tree_pids'):
     live.pop(k,None)
@@ -974,7 +1018,7 @@ for p, original, saved, edited in plans:
         sys.exit('Verificación del dump falló.')
 print('Arranque persistido verificado en dump principal y alternativo; otras entradas intactas.')
 PERSIST
-  pm_id jlist | python3 "$RUN/persist-pm2.py" "${RUNTIME_RUN:-$RUN}" "$PMROOT" "$NODE" "$dir" "$PORT"
+  pm_id jlist | python3 "$RUN/persist-pm2.py" "${RUNTIME_RUN:-$RUN}" "$PMROOT" "$NODE" "$dir" "$PORT" "${FINANCIAL_MODE:-restricted}"
   systemctl is-enabled --quiet pm2-root.service
 }
 check_jobs() {
@@ -988,7 +1032,12 @@ check_jobs() {
     entry="$dir/scripts/$file"
     if test "$job" = "$REC"; then entry=$(realpath -e -- "$entry") || return 1; fi
     definition=$(systemctl show "$job.service" -p ExecStart --value)
-    [[ "$definition" == *"DOTENV_CONFIG_PATH=${RUNTIME_RUN:-$RUN}/runtime.env /usr/bin/python3 ${RUNTIME_RUN:-$RUN}/mp-scope.py $scope ${RUNTIME_RUN:-$RUN}/mp-allow.txt -- $NODE --require ${RUNTIME_RUN:-$RUN}/mp-read-only.cjs --require $dir/node_modules/dotenv/config.js --import tsx $entry"* ]]
+    if [[ "${FINANCIAL_MODE:-restricted}" = restricted ]]; then
+      [[ "$definition" == *"DOTENV_CONFIG_PATH=${RUNTIME_RUN:-$RUN}/runtime.env /usr/bin/python3 ${RUNTIME_RUN:-$RUN}/mp-scope.py $scope ${RUNTIME_RUN:-$RUN}/mp-allow.txt -- $NODE --require ${RUNTIME_RUN:-$RUN}/mp-read-only.cjs --require $dir/node_modules/dotenv/config.js --import tsx $entry"* ]] || return 1
+    else
+      [[ "$definition" == *"DOTENV_CONFIG_PATH=${RUNTIME_RUN:-$RUN}/runtime.env $NODE --require $dir/node_modules/dotenv/config.js --import tsx $entry"* ]] || return 1
+      [[ "$definition" != *mp-scope.py* && "$definition" != *mp-read-only.cjs* ]] || return 1
+    fi
   done
 }
 job_cycle_evidence() {
