@@ -12,6 +12,19 @@ const notReleasedFilter = {
 };
 
 describe("reservas de pedidos con campos opcionales MongoDB", () => {
+  it("persiste la autorización dentro de la transacción y no modifica consentimientos sin aceptación", async () => {
+    const customer = { update: vi.fn().mockResolvedValue({}) };
+    const order = { create: vi.fn().mockImplementation(({ data }) => Promise.resolve({ ...data, id: "order-id", createdAt: new Date(), items: [], statusHistory: [] })) };
+    const transaction = { customer, order, sequence: { upsert: vi.fn().mockResolvedValue({ value: 10001n }) } };
+    const prisma = { $transaction: vi.fn((callback: (tx: typeof transaction) => Promise<unknown>) => callback(transaction)) } as unknown as PrismaClient;
+    const repository = new PrismaOrderRepository(prisma);
+    const acceptedAt = new Date("2026-09-13T12:00:00Z");
+    await repository.run((tx) => tx.createOrder({ ...createOrderInput(), customerId: "customer-id", promotionalEmailConsent: { acceptedAt, version: "lauril-email-1" } }));
+    expect(customer.update).toHaveBeenCalledWith({ where: { id: "customer-id" }, data: { promotionalEmailAcceptedAt: acceptedAt, promotionalEmailVersion: "lauril-email-1", promotionalEmailRevokedAt: null } });
+    customer.update.mockClear();
+    await repository.run((tx) => tx.createOrder({ ...createOrderInput(), customerId: "customer-id" }));
+    expect(customer.update).not.toHaveBeenCalled();
+  });
   it("crea pedidos nuevos con reservationReleasedAt null explícito", async () => {
     const order = {
       create: vi.fn().mockImplementation(({ data }) => Promise.resolve({

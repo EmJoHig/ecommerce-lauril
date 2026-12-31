@@ -57,13 +57,13 @@ export default async function StoreLayout({ children }: Readonly<{ children: Rea
         </div>
         <div>
           <strong>Información</strong>
-          <Link href="/envios-y-entregas">Envíos y entregas</Link>
-          <Link href="/cambios-y-devoluciones">Cambios y devoluciones</Link>
           <Link href="/terminos-y-condiciones">Términos y condiciones</Link>
           <Link href="/politica-de-privacidad">Política de privacidad</Link>
+          <Link href="/cambios-y-devoluciones">Cambios y devoluciones</Link>
+          <a href={consumerComplaintUrl}>Defensa del consumidor</a>
+          <Link href="/envios-y-entregas">Envíos y entregas</Link>
           <Link className="withdrawal-link" href="/arrepentimiento">BOTÓN DE ARREPENTIMIENTO</Link>
           <Link href="/informacion-comercial#atencion">Atención al cliente</Link>
-          <a href={consumerComplaintUrl}>Ventanilla Federal Única de Reclamos de Defensa del Consumidor</a>
           <a href={`mailto:${settings.publicEmail}`}>{settings.publicEmail}</a>
           {settings.phone ? <a href={`tel:${settings.phone}`}>{settings.phone}</a> : null}
           {whatsappHref ? <a href={whatsappHref}>WhatsApp</a> : null}
@@ -72,7 +72,7 @@ export default async function StoreLayout({ children }: Readonly<{ children: Rea
         </div>
         {settings.instagramUrl ? <a aria-label={`${settings.storeName} en Instagram`} className="footer-instagram" href={settings.instagramUrl} rel="noreferrer" target="_blank"><InstagramIcon /><span>Instagram</span></a> : null}
       </footer>
-      <div className="store-copyright"><span>© {new Date().getFullYear()} {settings.storeName}. Todos los derechos reservados.</span><span>Hecho por <a href="https://www.linkedin.com/in/emanuel-higuera-8639ab176/" rel="noopener noreferrer" target="_blank">Emanuel Higuera</a></span></div>
+      <div className="store-copyright"><span>© {new Date().getFullYear()} {settings.storeName}. Todos los derechos reservados.</span><span>Hecho con <HeartIcon /> en Argentina</span></div>
       {whatsappHref ? <a aria-label={`Contactar a ${settings.storeName} por WhatsApp`} className="whatsapp-float" href={whatsappHref} rel="noreferrer" target="_blank"><WhatsAppIcon /></a> : null}
     </div>
   );

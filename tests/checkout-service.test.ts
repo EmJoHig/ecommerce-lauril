@@ -164,9 +164,23 @@ describe("checkout", () => {
       ...transaction,
       createOrder: (input) => { create(input); return transaction.createOrder(input); },
     })));
-    const result = await checkout.confirm({ ...customerInput(), acceptedTermsVersion: "lauril-1" }, now);
+    const result = await checkout.confirm({ ...customerInput(), acceptedTermsVersion: "lauril-2" }, now);
     expect(result.order.totalInCents).toBe(1120000n);
-    expect(create).toHaveBeenCalledWith(expect.objectContaining({ termsAcceptedAt: now, termsVersion: "lauril-1" }));
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ termsAcceptedAt: now, termsVersion: "lauril-2" }));
+  });
+
+  it("registra el consentimiento promocional solo cuando se autoriza", async () => {
+    for (const consent of [false, true]) {
+      const { checkout, repository } = service();
+      const run = repository.run.bind(repository);
+      const create = vi.fn();
+      vi.spyOn(repository, "run").mockImplementation((work) => run((transaction) => work({
+        ...transaction, createOrder: (input) => { create(input); return transaction.createOrder(input); },
+      })));
+      await checkout.confirm({ ...customerInput(), promotionalEmailConsent: consent }, now);
+      if (consent) expect(create).toHaveBeenCalledWith(expect.objectContaining({ promotionalEmailConsent: { acceptedAt: now, version: "lauril-email-1" } }));
+      else expect(create.mock.calls[0]?.[0]).not.toHaveProperty("promotionalEmailConsent");
+    }
   });
 
   it("rechaza destinos incompatibles y fuera de cobertura sin pedidos ni reservas", async () => {

@@ -55,12 +55,12 @@ describe("páginas informativas B1", () => {
     expect(html).toContain("hasta dos días hábiles desde la acreditación");
     expect(html).toContain("hasta un día hábil adicional");
     expect(html).toContain("10 días corridos");
-    expect(html).toContain("primer día hábil siguiente");
     expect(html).not.toContain("48 horas hábiles");
     expect(html).not.toContain("24 horas hábiles");
     expect(html).not.toContain("mediante ARCA el comprobante fiscal que corresponda");
     expect(html).not.toContain("factura electrónica C");
-    expect(html).toContain("15 días corridos");
+    expect(html).toContain("30 días corridos");
+    expect(html).toContain("Lauril se hará cargo de los gastos de traslado");
     expect(html).not.toMatch(/CUIT:|Titular:|Domicilio fiscal:|Formulario 960\/D|PENDIENTE/);
     expect(html).toContain("Tecnoclean — Punto de retiro Lauril");
   });

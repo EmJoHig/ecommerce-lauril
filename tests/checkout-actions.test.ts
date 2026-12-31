@@ -39,6 +39,14 @@ describe("confirmCheckoutAction", () => {
     mocks.redirect.mockImplementation(() => { throw new Error("NEXT_REDIRECT"); });
   });
 
+  it("transmite la aceptación voluntaria del correo promocional", async () => {
+    mocks.getCurrentCustomer.mockResolvedValue({ id: "10000000-0000-4000-8000-000000000002" });
+    mocks.headers.mockResolvedValue(new Headers());
+    mocks.confirm.mockResolvedValue({ order: { number: 10001n }, reused: false });
+    await expect(confirmCheckoutAction(initialCheckoutActionState, form({ promotionalEmailConsent: "yes" }))).rejects.toThrow("NEXT_REDIRECT");
+    expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({ promotionalEmailConsent: true }));
+  });
+
   it("devuelve el error de entrega y todos los valores para corregir la dirección", async () => {
     mocks.getCurrentCustomer.mockResolvedValue({ id: "10000000-0000-4000-8000-000000000002" });
     mocks.headers.mockResolvedValue(new Headers());
@@ -105,7 +113,8 @@ describe("confirmCheckoutAction", () => {
       checkoutKey,
       shippingMethodId,
       reviewKey: "B".repeat(43),
-      acceptedTermsVersion: "lauril-1",
+      acceptedTermsVersion: "lauril-2",
+      promotionalEmailConsent: false,
     });
     expect(mocks.confirm.mock.calls[0]?.[0]).not.toHaveProperty("guestBuyer");
     expect(mocks.assertRateLimit).toHaveBeenNthCalledWith(1, {
@@ -126,7 +135,7 @@ describe("confirmCheckoutAction", () => {
 function form(overrides: Record<string, string> = {}) {
   const values = {
     checkoutKey,
-    confirmTermsVersion: "lauril-1",
+    confirmTermsVersion: "lauril-2",
     reviewKey: "B".repeat(43),
     shippingMethodId,
     firstName: "Ana",

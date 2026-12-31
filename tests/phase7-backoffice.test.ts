@@ -18,6 +18,7 @@ function customerRepository(): CustomerAdminRepository {
   return {
     list: vi.fn(async (query) => ({ items: [], total: 0, page: query.page, pageSize: query.pageSize, pageCount: 1 })),
     find: vi.fn(async () => null),
+    revokePromotionalEmail: vi.fn(async () => null),
     updateProfile: vi.fn(async () => null),
     setStatus: vi.fn(async () => null),
     addNote: vi.fn(async () => null),

@@ -53,6 +53,7 @@ export function CheckoutForm({
 }>) {
   const [state, action, confirming] = useActionState(confirmCheckoutAction, initialCheckoutActionState);
   const [stableCheckoutKey] = useState(checkoutKey);
+  const [promotionalEmailConsent, setPromotionalEmailConsent] = useState(false);
   const [methodId, setMethodId] = useState(quotes[0]?.methodId ?? "");
   const [addressMode, setAddressMode] = useState(addresses.length > 0 ? "saved" : "new");
   const quote = useMemo(() => quotes.find((item) => !item.pricePending && item.methodId === methodId)
@@ -141,6 +142,7 @@ export function CheckoutForm({
         <div><span>Entrega</span><strong>{quote?.amount ?? "—"}</strong></div>
         <div className="cart-summary__total"><span>Total</span><strong>{total}</strong></div>
         <section aria-label="Condiciones de compra" className="checkout-legal" key={quote?.reviewKey}>
+          <label><input checked={promotionalEmailConsent} name="promotionalEmailConsent" onChange={(event) => setPromotionalEmailConsent(event.target.checked)} type="checkbox" value="yes" /> Quiero recibir ofertas y novedades por e-mail</label>
           <p>Al confirmar tu pedido, aceptás los <Link href="/terminos-y-condiciones" target="_blank" rel="noopener">términos y condiciones</Link> de compra. Consultá nuestra <Link href="/politica-de-privacidad" target="_blank" rel="noopener">política de privacidad</Link>.</p>
           <p><strong>Podés arrepentirte de tu compra dentro de los 10 días corridos desde la contratación o la entrega, lo que ocurra último. Si el plazo vence en un día inhábil, se extiende al siguiente día hábil.</strong> <Link href="/arrepentimiento" target="_blank" rel="noopener">Más información y botón de arrepentimiento</Link>.</p>
         </section>

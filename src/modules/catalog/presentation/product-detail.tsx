@@ -60,7 +60,7 @@ export function ProductDetail({ name, description, images, variants, slug, combo
         <span className={variant.availableStock > 0 ? "stock stock--ok" : "stock stock--out"}>{variant.availableStock > 0 ? "Disponible" : "Sin stock"}</span>
       </div>
       {variant.netContent ? <p>Contenido neto: {variant.netContent}</p> : null}
-      {description ? <p>{description}</p> : null}
+      {description ? <p style={{ whiteSpace: "pre-line" }}>{description}</p> : null}
     </div>
     <div className="product-detail__gallery"><div className="product-detail__image"><ProductImage alt={image?.altText ?? name} priority sizes="(max-width: 800px) 100vw, 56vw" src={image?.url ?? null} /></div>{images.length > 1 ? <div className="product-thumbnails">{images.map((item) => <button aria-label={`Ver ${item.altText}`} aria-pressed={item.id === image?.id} className={item.id === image?.id ? "is-active" : ""} key={item.id} onClick={() => setImageId(item.id)} type="button"><ProductImage alt="" sizes="72px" src={item.url} /></button>)}</div> : null}</div>
     <div className="variant-picker">

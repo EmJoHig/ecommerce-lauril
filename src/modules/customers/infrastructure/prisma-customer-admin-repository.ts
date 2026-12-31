@@ -51,6 +51,19 @@ export class PrismaCustomerAdminRepository implements CustomerAdminRepository {
     return row ? mapDetail(row) : null;
   }
 
+  async revokePromotionalEmail(input: Parameters<CustomerAdminRepository["revokePromotionalEmail"]>[0]) {
+    const exists = await this.prisma.$transaction(async (tx) => {
+      const customer = await tx.customer.findUnique({ where: { id: input.customerId }, select: { promotionalEmailAcceptedAt: true, promotionalEmailRevokedAt: true } });
+      if (!customer) return false;
+      if (customer.promotionalEmailAcceptedAt && !customer.promotionalEmailRevokedAt) {
+        await tx.customer.update({ where: { id: input.customerId }, data: { promotionalEmailRevokedAt: input.occurredAt } });
+        await tx.auditLog.create({ data: { actorUserId: input.actorUserId, action: "customer.promotional_email_revoke", entityType: "Customer", entityId: input.customerId, createdAt: input.occurredAt } });
+      }
+      return true;
+    });
+    return exists ? this.find(input.customerId) : null;
+  }
+
   async updateProfile(input: Parameters<CustomerAdminRepository["updateProfile"]>[0]) {
     const exists = await this.prisma.$transaction(async (tx) => {
       const customer = await tx.customer.findUnique({ where: { id: input.customerId }, select: { userId: true } });
@@ -146,6 +159,7 @@ function mapDetail(row: DetailRow): AdminCustomerDetail {
   return {
     id: row.id, userId: row.userId, firstName: row.user.firstName, lastName: row.user.lastName,
     email: row.user.email, phone: row.phone, document: row.document, status: row.status,
+    promotionalEmailAcceptedAt: row.promotionalEmailAcceptedAt, promotionalEmailVersion: row.promotionalEmailVersion, promotionalEmailRevokedAt: row.promotionalEmailRevokedAt,
     createdAt: row.createdAt, updatedAt: row.updatedAt, addresses: row.addresses,
     orders: row.orders,
     notes: row.notes.map((note) => ({

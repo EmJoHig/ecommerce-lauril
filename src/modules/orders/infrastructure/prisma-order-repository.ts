@@ -215,6 +215,13 @@ function createTransaction(tx: Transaction): CheckoutTransaction {
       return updated.count === 1;
     },
     createOrder: async (input) => {
+      if (input.promotionalEmailConsent && input.customerId) {
+        await tx.customer.update({ where: { id: input.customerId }, data: {
+          promotionalEmailAcceptedAt: input.promotionalEmailConsent.acceptedAt,
+          promotionalEmailVersion: input.promotionalEmailConsent.version,
+          promotionalEmailRevokedAt: null,
+        } });
+      }
       const number = await nextOrderNumber(tx);
       const row = await tx.order.create({
         data: {

@@ -30,6 +30,9 @@ comparten la tabla normalizada, pero cada lector valida además el perfil requer
 
 - `Customer`: perfil comercial 1:1 con `User`; teléfono, documento opcional,
   estado y timestamps. Nombre y email viven en `User` para no duplicarlos.
+  El consentimiento opcional para correos promocionales conserva fecha y versión
+  de aceptación y fecha de revocación; la ausencia de aceptación en una compra
+  posterior no modifica la autorización anterior.
 - `CustomerAddress`: destinatario y dirección argentina estructurada. Todas las
   consultas y mutaciones se restringen por `customerId`.
 - `CustomerNote`: nota administrativa privada con cliente, autor y fecha; no se

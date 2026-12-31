@@ -66,6 +66,7 @@ export async function confirmCheckoutAction(
       shippingMethodId: data.shippingMethodId,
       reviewKey: data.reviewKey,
       acceptedTermsVersion,
+      promotionalEmailConsent: formData.get("promotionalEmailConsent") === "yes",
       deliveryPostalCode: data.deliveryPostalCode,
       savedAddressId: data.addressMode === "saved" && data.savedAddressId ? data.savedAddressId : null,
       newAddress: data.addressMode === "new" ? {

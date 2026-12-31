@@ -27,7 +27,9 @@ it("asocia el error al campo de dirección y reutiliza el total de la cotizació
   expect(html).toContain('role="alert" tabindex="-1">Revisá los campos indicados.');
   expect(html).toContain("Total</span><strong>$ 11.500,00</strong>");
   expect(html).not.toContain('name="acceptTerms"');
-  expect(html).toMatch(/<button(?=[^>]*name="confirmTermsVersion")(?=[^>]*value="lauril-1")/);
+  expect(html).toMatch(/<button(?=[^>]*name="confirmTermsVersion")(?=[^>]*value="lauril-2")/);
+  expect(html).toContain("Quiero recibir ofertas y novedades por e-mail");
+  expect(html).toMatch(/<input(?=[^>]*name="promotionalEmailConsent")(?![^>]*checked)/);
   expect(html).toContain('href="/terminos-y-condiciones"');
   expect(html).toContain('href="/politica-de-privacidad"');
   expect(html).toContain('href="/arrepentimiento"');

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/modules/auth/presentation/session";
 import { getCustomerAdminService } from "@/modules/customers/infrastructure/customer-admin-composition";
-import { CustomerAdminProfileForm, CustomerNoteForm, CustomerStatusForm } from "@/modules/customers/presentation/customer-admin-forms";
+import { CustomerAdminProfileForm, CustomerNoteForm, CustomerStatusForm, RevokePromotionalEmailForm } from "@/modules/customers/presentation/customer-admin-forms";
 import { orderStatusClass, orderStatusLabel } from "@/modules/orders/presentation/order-presenter";
 import { NotFoundError } from "@/shared/domain/errors";
 import { formatMoney } from "@/shared/domain/money";
@@ -23,6 +23,8 @@ export default async function AdminCustomerDetailPage({ params }: { params: Prom
         <dl className="detail-list"><dt>Email</dt><dd>{customer.email}</dd><dt>Registro</dt><dd>{customer.createdAt.toLocaleString("es-AR")}</dd><dt>Última actualización</dt><dd>{customer.updatedAt.toLocaleString("es-AR")}</dd></dl>
         <CustomerAdminProfileForm customerId={customer.id} document={customer.document} firstName={customer.firstName} lastName={customer.lastName} phone={customer.phone} />
         <CustomerStatusForm customerId={customer.id} status={customer.status} />
+        <h3>Ofertas por correo electrónico</h3>
+        {customer.promotionalEmailAcceptedAt ? <><p>{customer.promotionalEmailRevokedAt ? "Autorización revocada" : "Autorización vigente"} · {customer.promotionalEmailAcceptedAt.toLocaleString("es-AR")} · versión {customer.promotionalEmailVersion}</p>{customer.promotionalEmailRevokedAt ? <p>Revocada: {customer.promotionalEmailRevokedAt.toLocaleString("es-AR")}</p> : <RevokePromotionalEmailForm customerId={customer.id} />}</> : <p>Sin autorización registrada.</p>}
       </section>
       <section className="admin-panel"><div className="panel-heading"><div><p className="eyebrow">Direcciones</p><h2>{customer.addresses.length} guardadas</h2></div></div>{customer.addresses.length ? <div className="address-admin-list">{customer.addresses.map((address) => <article key={address.id}><div><strong>{address.label}</strong>{address.isDefault ? <span className="status-badge status-badge--active">Predeterminada</span> : null}</div><p>{address.recipientFirstName} {address.recipientLastName} · {address.phone}</p><p>{address.street} {address.streetNumber}{address.floorApartment ? `, ${address.floorApartment}` : ""}</p><p>{address.city}, {address.province} ({address.postalCode})</p>{address.references ? <small>{address.references}</small> : null}</article>)}</div> : <div className="empty-state empty-state--small"><p>El cliente no guardó direcciones.</p></div>}</section>
     </div>

@@ -32,6 +32,12 @@ export class CustomerAdminService {
     return customer;
   }
 
+  async revokePromotionalEmail(input: { customerId: string; actorUserId: string }, now = new Date()) {
+    const customer = await this.repository.revokePromotionalEmail({ customerId: z.uuid().parse(input.customerId), actorUserId: z.uuid().parse(input.actorUserId), occurredAt: now });
+    if (!customer) throw new NotFoundError("No se encontró el cliente.");
+    return customer;
+  }
+
   async updateProfile(input: CustomerProfileInput & { customerId: string; actorUserId: string }, now = new Date()) {
     const profile = normalizeCustomerProfile(input);
     const customer = await this.repository.updateProfile({

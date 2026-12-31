@@ -8,6 +8,15 @@ const actorUserId = "70000000-0000-4000-8000-000000000003";
 const occurredAt = new Date("2026-09-15T12:00:00.000Z");
 
 describe("PrismaCustomerAdminRepository customer status", () => {
+  it("revoca la autorización vigente con auditoría y conserva su fecha y versión", async () => {
+    const transaction = transactionFor("ACTIVE");
+    transaction.customer.findUnique.mockResolvedValue({ promotionalEmailAcceptedAt: occurredAt, promotionalEmailRevokedAt: null } as never);
+    const repository = new PrismaCustomerAdminRepository(prismaFor(transaction));
+    vi.spyOn(repository, "find").mockResolvedValue({ id: customerId } as never);
+    await repository.revokePromotionalEmail({ customerId, actorUserId, occurredAt });
+    expect(transaction.customer.update).toHaveBeenCalledWith({ where: { id: customerId }, data: { promotionalEmailRevokedAt: occurredAt } });
+    expect(transaction.auditLog.create).toHaveBeenCalledWith({ data: { actorUserId, action: "customer.promotional_email_revoke", entityType: "Customer", entityId: customerId, createdAt: occurredAt } });
+  });
   it("revoca solo las sesiones activas del usuario al cambiar de ACTIVE a DISABLED dentro de la transacción", async () => {
     const transaction = transactionFor("ACTIVE");
     const prisma = prismaFor(transaction);
