@@ -13,6 +13,7 @@ pause_release() { trace pause; touch "$FENCE"; }
 payment_read() { step 'pending-check'; }
 confirm() { step 'confirm'; }
 assert_paused() { test -f "$FENCE"; }
+release_sha() { printf '%s\n' "$RECOVERY_SHA"; }
 write_jobs() { step "jobs-$FINANCIAL_MODE"; }
 check_jobs() { step "check-jobs-$FINANCIAL_MODE"; }
 check_financial_network() { step 'network-check'; }

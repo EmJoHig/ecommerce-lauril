@@ -291,6 +291,7 @@ financial_activate() {
   confirm 'AUTORIZO OPERACION Y REEMBOLSOS DE CASOS REVISADOS'
   payment_read close history
   assert_paused
+  test "$(release_sha "$OLD")" = "$RECOVERY_SHA"
   FINANCIAL_MODE=normal
   write_jobs "$OLD" "$RUNTIME_RUN/runtime.env"
   check_jobs "$OLD"
@@ -313,6 +314,7 @@ financial_recover() {
   # Aun tras una interrupción a mitad del cambio, no reabrir hasta verificar
   # los tres consumidores con el control previo y persistir ambos dumps.
   pause_release
+  test "$(release_sha "$OLD")" = "$RECOVERY_SHA"
   (cd "$RUNTIME_RUN"; sha256sum --status -c mp-proof.sha256)
   systemctl enable --now "$RELAY"
   systemctl is-active --quiet "$RELAY"
