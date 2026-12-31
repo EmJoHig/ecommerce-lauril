@@ -11,11 +11,12 @@ source "$ROOT/scripts/lauril-publication.sh"
 
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 usage() {
-  printf '%s\n' 'Uso: lauril status | deploy | resume [--window RUTA --release SHA] | rollback | doctor | logs'
+  printf '%s\n' 'Uso: lauril status | deploy [--no-ddl] | resume [--window RUTA --release SHA] | rollback | doctor | logs'
 }
 mode=${1:-}
 case "$mode:$#" in
   deploy:1) ;;
+  deploy:2) [[ "$2" = --no-ddl ]] || { usage; exit 2; } ;;
   resume:1|rollback:1|status:1|doctor:1|logs:1) ;;
   resume:5)
     [[ "$2" = --window && "$3" =~ ^/root/lauril-releases/deploy/run\.[A-Za-z0-9]+$ &&
@@ -210,6 +211,8 @@ exec 9>"$CONTROL/lock"
 flock -n 9 || fail 'Ya hay un despliegue en curso.'
 
 recovering=no
+NO_DDL=no
+if [[ "$mode" = deploy && "${2:-}" = --no-ddl ]]; then NO_DDL=yes; fi
 MIGRATIONS=no
 FROM_SCHEMA=
 TO_SCHEMA=
@@ -277,6 +280,7 @@ else
     fi
     plan=$(run_migration plan)
     printf '%s\n' "$plan"
+    guard_same_schema_plan "$plan"
     if ddl_pending "$plan"; then
       run_migration authorize
       if cart_replacement "$plan"; then backup_preflight; fi
@@ -298,7 +302,7 @@ else
   RECOVERY_SHA=$(release_sha "$RECOVERY_RELEASE")
   cat /proc/sys/kernel/random/boot_id >"$RUN/cut-boot-id"
   declare -p CONTEXT_VERSION OLD REL NODE NODE_HOME NPM FENCE RUNTIME_RUN \
-    MIGRATIONS FROM_SCHEMA TO_SCHEMA RECOVERY_RELEASE RECOVERY_SHA >"$RUN/context"
+    MIGRATIONS FROM_SCHEMA TO_SCHEMA NO_DDL RECOVERY_RELEASE RECOVERY_SHA >"$RUN/context"
   printf '%s\n' "$RUN" >"$CONTROL/pending.new"
   mv -T "$CONTROL/pending.new" "$CONTROL/pending"
   sync -f "$CONTROL"
@@ -318,6 +322,7 @@ finish_cut() {
     if test "$recovering" = yes; then plan_operation=recover; fi
     plan=$(run_migration "$plan_operation")
     printf "%s\n" "$plan"
+    guard_same_schema_plan "$plan"
     if ddl_pending "$plan"; then
       run_migration authorize
       if cart_replacement "$plan"; then

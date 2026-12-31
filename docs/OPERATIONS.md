@@ -1241,6 +1241,7 @@ lauril status
 lauril doctor
 lauril logs
 lauril deploy
+lauril deploy --no-ddl
 lauril resume
 lauril rollback
 ```
@@ -1255,6 +1256,10 @@ main cuando su CI de push terminó con éxito, compila de forma aislada y
 detecta cambios de esquema. Solo aplica migraciones versionadas. Un esquema
 desconocido se detiene antes de la pausa. La publicación conserva el acceso
 restringido y reactiva el webhook y los timers existentes.
+Con `--no-ddl`, cualquier diferencia de índices detiene el despliegue antes de
+aplicar DDL. También se detiene ante diferencias cuando las versiones operativas
+de esquema de origen y destino son iguales. El plan informa la discrepancia para
+su revisión; no ejecuta `db:push`.
 
 Cuando hay DDL, conservar /root/lauril-releases/ddl.env como root:600 con
 MONGODB_URI de una identidad separada y limitada a la misma base. Revisar

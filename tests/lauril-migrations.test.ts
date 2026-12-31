@@ -86,6 +86,14 @@ function fixture({
 }
 
 describe("migraciones dirigidas de Lauril CLI", () => {
+  it("no modifica índices con el mismo esquema operativo aunque falte uno", async () => {
+    const db = fixture({ cart: [next] });
+    expect(await db.run("plan", "combos", "combos")).toEqual({ ok: true, output: ["LAURIL DDL aditivo pendiente."] });
+    const result = await db.run("apply", "combos", "combos");
+    expect(result.ok).toBe(false);
+    expect(result.output.join(" ")).toContain("No se aplicará DDL");
+    expect(db.operations).toEqual([]);
+  });
   it("distingue la creación aditiva del retiro de la restricción de carrito", async () => {
     const db = fixture();
     expect(await db.run("plan", "base", "promotions")).toEqual({ ok: true, output: ["LAURIL DDL aditivo pendiente."] });
