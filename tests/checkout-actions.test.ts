@@ -113,7 +113,7 @@ describe("confirmCheckoutAction", () => {
       checkoutKey,
       shippingMethodId,
       reviewKey: "B".repeat(43),
-      acceptedTermsVersion: "lauril-2",
+      acceptedTermsVersion: "lauril-3",
       promotionalEmailConsent: false,
     });
     expect(mocks.confirm.mock.calls[0]?.[0]).not.toHaveProperty("guestBuyer");
@@ -135,7 +135,7 @@ describe("confirmCheckoutAction", () => {
 function form(overrides: Record<string, string> = {}) {
   const values = {
     checkoutKey,
-    confirmTermsVersion: "lauril-2",
+    confirmTermsVersion: "lauril-3",
     reviewKey: "B".repeat(43),
     shippingMethodId,
     firstName: "Ana",

@@ -28,7 +28,7 @@ export default async function ShippingInformationPage() {
       </section>
       <section>
         <h2>Preparación y coordinación</h2>
-        <p>Con Mercado Pago, la preparación puede llevar hasta dos días hábiles desde la acreditación. Una vez listo el pedido, la entrega a domicilio o la disponibilidad para el retiro puede llevar hasta un día hábil adicional. Para coordinar una entrega o avisar de una demora, contactá a <Link href="/informacion-comercial#atencion">Atención al Cliente</Link>.</p>
+        <p>Con Mercado Pago, la preparación lleva habitualmente hasta dos días hábiles desde la acreditación y, excepcionalmente, hasta cinco días hábiles. Una vez listo el pedido, la entrega a domicilio o la disponibilidad para el retiro puede llevar hasta un día hábil adicional. Para coordinar una entrega o avisar de una demora, contactá a <Link href="/informacion-comercial#atencion">Atención al Cliente</Link>.</p>
         {pickupAvailable && settings.businessAddress ? <p>Punto de retiro: {settings.businessAddress}. Coordiná el retiro antes de acercarte.</p> : null}
       </section>
     </article>
