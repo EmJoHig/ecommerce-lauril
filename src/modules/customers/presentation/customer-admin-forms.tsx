@@ -3,7 +3,12 @@
 import { useActionState, type FormEvent } from "react";
 import { useFormStatus } from "react-dom";
 import { initialAdminActionState } from "@/shared/presentation/admin-action-state";
-import { addCustomerNoteAction, setCustomerStatusAction, updateCustomerAdminAction } from "./customer-admin-actions";
+import { addCustomerNoteAction, revokePromotionalEmailAction, setCustomerStatusAction, updateCustomerAdminAction } from "./customer-admin-actions";
+
+export function RevokePromotionalEmailForm({ customerId }: Readonly<{ customerId: string }>) {
+  const [state, action] = useActionState(revokePromotionalEmailAction, initialAdminActionState);
+  return <form action={action}><input name="customerId" type="hidden" value={customerId} /><SubmitButton>Revocar autorización</SubmitButton><Feedback state={state} /></form>;
+}
 
 export function CustomerAdminProfileForm(props: Readonly<{
   customerId: string; firstName: string; lastName: string; phone: string; document: string | null;

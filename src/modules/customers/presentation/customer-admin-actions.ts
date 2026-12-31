@@ -7,6 +7,19 @@ import { DomainError } from "@/shared/domain/errors";
 import type { AdminActionState } from "@/shared/presentation/admin-action-state";
 import { getCustomerAdminService } from "../infrastructure/customer-admin-composition";
 
+export async function revokePromotionalEmailAction(_state: AdminActionState, formData: FormData): Promise<AdminActionState> {
+  const admin = await requireAdmin("customers.write");
+  const parsed = z.uuid().safeParse(formData.get("customerId"));
+  if (!parsed.success) return { status: "error", message: "El cliente no es válido." };
+  try {
+    await getCustomerAdminService().revokePromotionalEmail({ customerId: parsed.data, actorUserId: admin.id });
+    revalidatePath(`/admin/clientes/${parsed.data}`);
+    return { status: "success", message: "Autorización revocada." };
+  } catch (error) {
+    return { status: "error", message: error instanceof DomainError ? error.message : "No se pudo revocar la autorización." };
+  }
+}
+
 export async function updateCustomerAdminAction(_state: AdminActionState, formData: FormData): Promise<AdminActionState> {
   const admin = await requireAdmin("customers.write");
   const parsed = z.object({

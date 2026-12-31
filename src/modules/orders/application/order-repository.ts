@@ -165,6 +165,7 @@ export type CreateOrderRecordInput = Readonly<{
   checkoutKeyHash: string;
   termsAcceptedAt?: Date;
   termsVersion?: string;
+  promotionalEmailConsent?: Readonly<{ acceptedAt: Date; version: string }>;
   guestAccessTokenHash: string | null;
   buyer: Readonly<{ firstName: string; lastName: string; email: string; phone: string }>;
   shipping: Readonly<{

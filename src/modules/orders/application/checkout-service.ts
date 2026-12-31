@@ -26,6 +26,7 @@ export type ConfirmCheckoutInput = Readonly<{
   shippingMethodId: string;
   reviewKey?: string;
   acceptedTermsVersion?: string;
+  promotionalEmailConsent?: boolean;
   deliveryPostalCode?: string;
   savedAddressId?: string | null;
   newAddress?: CustomerAddressInput | null;
@@ -143,6 +144,7 @@ export class CheckoutService {
             shippingMethodId: quote.methodId,
             checkoutKeyHash,
             ...(input.acceptedTermsVersion ? { termsVersion: purchaseTermsVersion, termsAcceptedAt: now } : {}),
+            ...(input.promotionalEmailConsent ? { promotionalEmailConsent: { acceptedAt: now, version: "lauril-email-1" } } : {}),
             guestAccessTokenHash: null,
             buyer,
             shipping: {

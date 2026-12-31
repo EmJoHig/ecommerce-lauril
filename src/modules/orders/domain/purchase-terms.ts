@@ -1,1 +1,1 @@
-export const purchaseTermsVersion = "lauril-1";
+export const purchaseTermsVersion = "lauril-2";

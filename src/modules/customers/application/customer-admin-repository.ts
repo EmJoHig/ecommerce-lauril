@@ -46,6 +46,9 @@ export type AdminCustomerDetail = Readonly<{
   phone: string;
   document: string | null;
   status: CustomerStatusValue;
+  promotionalEmailAcceptedAt: Date | null;
+  promotionalEmailVersion: string | null;
+  promotionalEmailRevokedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
   addresses: ReadonlyArray<CustomerAddressRecord>;
@@ -68,6 +71,7 @@ export type AdminCustomerDetail = Readonly<{
 }>;
 
 export interface CustomerAdminRepository {
+  revokePromotionalEmail(input: Readonly<{ customerId: string; actorUserId: string; occurredAt: Date }>): Promise<AdminCustomerDetail | null>;
   list(query: AdminCustomerListQuery): Promise<AdminCustomerPage>;
   find(id: string): Promise<AdminCustomerDetail | null>;
   updateProfile(input: Readonly<{

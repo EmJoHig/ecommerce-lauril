@@ -10,6 +10,7 @@ schema_version() {
     2314121fc3b879a7fd5d25c7210ef3f009418323) printf '%s\n' base ;;
     5f324a2625c6e0f9f1d1c321f81981194fcf9ebc) printf '%s\n' promotions ;;
     f948b79c7cd9ae3fbcf9836f81962e742d7cd352) printf '%s\n' combos ;;
+    3dcc3b6a190a3c44c13fd286c24cbd0b69d67871) printf '%s\n' combos ;;
     *) fail 'El esquema no tiene una migración versionada en Lauril CLI.' ;;
   esac
 }

@@ -53,13 +53,13 @@ export default async function StoreLayout({ children }: Readonly<{ children: Rea
         </div>
         <div>
           <strong>Información</strong>
-          <Link href="/envios-y-entregas">Envíos y entregas</Link>
-          <Link href="/cambios-y-devoluciones">Cambios y devoluciones</Link>
           <Link href="/terminos-y-condiciones">Términos y condiciones</Link>
           <Link href="/politica-de-privacidad">Política de privacidad</Link>
+          <Link href="/cambios-y-devoluciones">Cambios y devoluciones</Link>
+          <a href={consumerComplaintUrl}>Defensa del consumidor</a>
+          <Link href="/envios-y-entregas">Envíos y entregas</Link>
           <Link className="withdrawal-link" href="/arrepentimiento">BOTÓN DE ARREPENTIMIENTO</Link>
           <Link href="/informacion-comercial#atencion">Atención al cliente</Link>
-          <a href={consumerComplaintUrl}>Ventanilla Federal Única de Reclamos de Defensa del Consumidor</a>
           <a href={`mailto:${settings.publicEmail}`}>{settings.publicEmail}</a>
           {settings.phone ? <a href={`tel:${settings.phone}`}>{settings.phone}</a> : null}
           {settings.whatsapp ? <a href={`https://wa.me/${settings.whatsapp.replace(/\D/g, "")}`}>WhatsApp</a> : null}

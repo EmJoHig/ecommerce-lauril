@@ -150,6 +150,9 @@ model Customer {
   userId    String            @unique @map("user_id")
   phone     String
   document  String?
+  promotionalEmailAcceptedAt DateTime? @map("promotional_email_accepted_at")
+  promotionalEmailVersion String? @map("promotional_email_version")
+  promotionalEmailRevokedAt DateTime? @map("promotional_email_revoked_at")
   status    CustomerStatus    @default(ACTIVE)
   createdAt DateTime          @default(now()) @map("created_at")
   updatedAt DateTime          @updatedAt @map("updated_at")
