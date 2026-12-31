@@ -2,7 +2,8 @@ import type { CatalogProduct } from "../domain/product";
 
 export type ListCatalogProductsInput = Readonly<{
   categorySlug?: string;
-  fragranceKey?: string;
+  fragranceKeys?: readonly string[];
+  perfuminaDiffuserCombo?: true;
   featured?: boolean;
   limit?: number;
   page?: number;

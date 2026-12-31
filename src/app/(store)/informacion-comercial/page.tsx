@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getCommercialIdentity } from "@/modules/store-settings/infrastructure/commercial-identity";
 import { getPublicStoreSettings } from "@/modules/store-settings/infrastructure/store-settings-composition";
+import { storeWhatsAppHref } from "@/modules/store-settings/presentation/whatsapp-link";
 import { ContactModal } from "../contact-modal";
 import { PrintPageButton } from "../legal-information";
 
@@ -9,6 +10,7 @@ export const metadata: Metadata = { title: "Información comercial y atención a
 
 export default async function CommercialInformationPage() {
   const settings = await getPublicStoreSettings();
+  const whatsappHref = storeWhatsAppHref(settings.whatsapp);
   const identity = getCommercialIdentity(settings);
   return (
     <article className="legal-page section">
@@ -28,7 +30,7 @@ export default async function CommercialInformationPage() {
         <ul>
           {settings.publicEmail ? <li>Correo: <a href={`mailto:${settings.publicEmail}`}>{settings.publicEmail}</a></li> : null}
           {settings.phone ? <li>Teléfono: <a href={`tel:${settings.phone}`}>{settings.phone}</a></li> : null}
-          {settings.whatsapp ? <li><a href={`https://wa.me/${settings.whatsapp.replace(/\D/g, "")}`}>WhatsApp</a></li> : null}
+          {whatsappHref ? <li><a href={whatsappHref}>WhatsApp</a></li> : null}
           <li className="legal-contact-form"><ContactModal /></li>
         </ul>
         <p>Horario de atención: {identity.supportHours}.</p>
