@@ -114,7 +114,7 @@ export function CheckoutForm({
             </div>
             {shippingError ? <p className="field-error" id={shippingErrorId}>{shippingError}</p> : null}
           </>}
-          <p className="checkout-delivery-note">La preparación puede llevar hasta dos días hábiles desde la acreditación del pago. La entrega o disponibilidad para retiro puede llevar hasta un día hábil adicional. Consultá <Link className="text-link" href="/envios-y-entregas" target="_blank" rel="noopener">envíos y entregas</Link>.</p>
+          <p className="checkout-delivery-note">La preparación lleva habitualmente hasta dos días hábiles desde la acreditación del pago y, excepcionalmente, hasta cinco días hábiles. La entrega o disponibilidad para retiro puede llevar hasta un día hábil adicional. Consultá <Link className="text-link" href="/envios-y-entregas" target="_blank" rel="noopener">envíos y entregas</Link>.</p>
         </section>
 
         {quotes.some((item) => item.requiresAddress) ? <section className="checkout-card" hidden={!quote?.requiresAddress}>

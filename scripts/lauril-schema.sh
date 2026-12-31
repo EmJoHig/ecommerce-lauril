@@ -31,6 +31,12 @@ run_migration() {
 ddl_pending() { grep -Eq "^DDL (aditivo )?pendiente\.$" <<<"$1"; }
 cart_replacement() { grep -Fxq "DDL pendiente." <<<"$1"; }
 
+guard_same_schema_plan() {
+  if [[ "${NO_DDL:-no}" = yes || "$FROM_SCHEMA" = "$TO_SCHEMA" ]] && ! grep -Fxq 'Sin DDL pendiente.' <<<"$1"; then
+    fail 'Hay diferencias de índices. No se aplicará DDL; revisar Atlas antes de continuar.'
+  fi
+}
+
 backup_preflight() {
   local tool
   private_file "$BASE/backup.env" || fail "El reemplazo de índice requiere $BASE/backup.env privado (root:600)."

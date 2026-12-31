@@ -164,9 +164,9 @@ describe("checkout", () => {
       ...transaction,
       createOrder: (input) => { create(input); return transaction.createOrder(input); },
     })));
-    const result = await checkout.confirm({ ...customerInput(), acceptedTermsVersion: "lauril-2" }, now);
+    const result = await checkout.confirm({ ...customerInput(), acceptedTermsVersion: "lauril-3" }, now);
     expect(result.order.totalInCents).toBe(1120000n);
-    expect(create).toHaveBeenCalledWith(expect.objectContaining({ termsAcceptedAt: now, termsVersion: "lauril-2" }));
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ termsAcceptedAt: now, termsVersion: "lauril-3" }));
   });
 
   it("registra el consentimiento promocional solo cuando se autoriza", async () => {

@@ -117,6 +117,9 @@ async function migrate() {
     const createPromotion = to >= 1 && !findIndex(priorPromotions, promotions, false);
     const replaceCart = !keep || remove;
 
+    requireCondition(operation !== "apply" || from !== to || (!createPromotion && !replaceCart),
+      "Hay diferencias de índices con el mismo esquema operativo. No se aplicará DDL.");
+
     if (operation === "verify") {
       requireCondition(!createPromotion && !replaceCart, "El esquema activo no coincide con el release.");
       print("LAURIL Esquema compatible.");

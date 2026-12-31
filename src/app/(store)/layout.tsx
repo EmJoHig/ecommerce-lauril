@@ -49,6 +49,7 @@ export default async function StoreLayout({ children }: Readonly<{ children: Rea
         <div>
           <Link className="brand brand--footer" href="/" aria-label={`${settings.storeName}, inicio`}><Image alt={settings.storeName} className="brand__logo brand__logo--footer" height={122} src="/brand/lauril-logo.png" width={128} /></Link>
           {settings.publicDescription ? <p>{settings.publicDescription}</p> : null}
+          {settings.fiscalDataUrl && settings.fiscalDataLogoUrl ? <a href={settings.fiscalDataUrl} rel="noreferrer" target="_blank"><Image alt="Formulario 960/D - Data Fiscal" height={100} src={settings.fiscalDataLogoUrl} style={{ width: 100, height: "auto" }} unoptimized width={100} /></a> : null}
         </div>
         <div>
           <strong>Tienda</strong>
