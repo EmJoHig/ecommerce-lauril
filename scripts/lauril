@@ -1,48 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
-
-pending=/root/lauril-releases/deploy/pending
-case "${1:-}" in
-  __guarded-app)
-    [[ $# -ge 3 ]] || exit 75
-    permit=$2
-    shift 2
-    [[ "$permit" =~ ^/root/lauril-releases/deploy/run\.[A-Za-z0-9]+/app\.[A-Za-z0-9]+$ ]] || exit 75
-    if [[ -e "$pending" || -L "$pending" ]]; then
-      [[ -f "$pending" && ! -L "$pending" && "$(stat -c '%u:%a' "$pending")" = 0:600 ]] || exit 75
-      [[ "$(cat "$pending")" = "${permit%/*}" && ! -L "${permit%/*}" ]] || exit 75
-      [[ -f "$permit" && ! -L "$permit" && "$(stat -c '%u:%a' "$permit")" = 0:600 ]] || exit 75
-      read -r boot owner started <"$permit"
-      [[ "$boot" = "$(cat /proc/sys/kernel/random/boot_id)" && "$owner" =~ ^[0-9]+$ && "$started" =~ ^[0-9]+$ ]] || exit 75
-      kill -0 "$owner" 2>/dev/null || exit 75
-      [[ "$(awk '{print $22}' "/proc/$owner/stat")" = "$started" ]] || exit 75
-      rm -- "$permit" || exit 75
-    fi
-    exec "$@" ;;
-  __guarded-job)
-    shift
-    [[ $# -gt 0 ]] || exit 75
-    if [[ -e "$pending" || -L "$pending" ]]; then
-      printf '%s\n' 'lauril.financial_window_guard' >&2
-      exit 75
-    fi
-    exec "$@" ;;
-esac
-
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin${PATH:+:$PATH}"
-
 launcher=$(readlink -f -- "${BASH_SOURCE[0]}")
 deploy=$(dirname -- "$launcher")/deploy-lauril.sh
-usage() {
-  printf '%s\n' 'Uso: lauril status | deploy [--no-ddl] | habilitar-pagos | resume [--window RUTA --release SHA] | rollback | doctor | logs'
-}
-
 case "${1:-}:$#" in
-  status:1|resume:1|rollback:1|doctor:1|logs:1|habilitar-pagos:1) exec bash "$deploy" "$1" ;;
-  resume:5) exec bash "$deploy" "$@" ;;
-  deploy:1) exec bash "$deploy" deploy ;;
-  deploy:2) [[ "$2" = --no-ddl ]] && exec bash "$deploy" deploy "$2" ;;
-  --help:1|-h:1) usage; exit 0 ;;
+  status:1|abrir:1|cerrar:1|recargar:1|rollback:1|logs:1|deploy:1) exec bash "$deploy" "$@" ;;
+  deploy:2) [[ "$2" = --no-ddl ]] && exec bash "$deploy" "$@" ;;
+  --help:1|-h:1) printf '%s\n' 'Uso: lauril status | abrir | cerrar | recargar | deploy [--no-ddl] | rollback | logs'; exit 0 ;;
 esac
-usage >&2
+printf '%s\n' 'Uso: lauril status | abrir | cerrar | recargar | deploy [--no-ddl] | rollback | logs' >&2
 exit 2

@@ -20,7 +20,6 @@ export async function runReconciliationJob(): Promise<void> {
     }
     const env = z.object({
       MONGODB_URI: z.string().min(1),
-      MERCADO_PAGO_ENABLED: z.literal("true"),
       MERCADO_PAGO_ACCESS_TOKEN: z.string().trim().min(1),
       APP_URL: z.url(),
     }).parse(process.env);

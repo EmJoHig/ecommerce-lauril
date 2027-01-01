@@ -69,11 +69,8 @@ jobs:
       - name: Test
         run: npm test
 
-      - name: Test financial transition
-        run: |
-          bash tests/lauril-financial.test.sh
-          bash tests/lauril-financial-persist.test.sh
-          bash tests/lauril-financial-gate.test.sh
+      - name: Test operational CLI
+        run: bash tests/lauril-site.test.sh
 
       - name: Build
         env:
