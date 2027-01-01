@@ -1054,6 +1054,7 @@ probe_guarded_jobs() {
   for job in "$EXP" "$REC"; do
     [[ "$(systemctl show "$job.service" -p Type --value)" = oneshot ]] || return 1
     [[ "$(systemctl show "$job.service" -p Restart --value)" = no ]] || return 1
+    [[ "$(systemctl show "$job.service" -p RemainAfterExit --value)" = no ]] || return 1
     for property in ExecStartPre ExecStartPost ExecCondition; do
       value=$(systemctl show "$job.service" -p "$property" --value) || return 1
       [[ -z "$value" ]] || return 1
@@ -1073,6 +1074,7 @@ probe_guarded_jobs() {
       sleep 1
     done
     systemctl reset-failed "$job.service" || return 1
+    [[ "$(systemctl show "$job.service" -p ActiveState --value)" = inactive ]] || return 1
   done
 }
 job_cycle_evidence() {

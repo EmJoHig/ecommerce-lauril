@@ -51,6 +51,8 @@ systemctl() {
       case "$4" in
         Type) printf '%s\n' oneshot ;;
         Restart) printf '%s\n' no ;;
+        RemainAfterExit) printf '%s\n' no ;;
+        ActiveState) printf '%s\n' inactive ;;
         ExecStart) printf '%s\n' '{ path=/usr/bin/flock ; argv[]=... }' ;;
         ExecMainStatus) printf '%s\n' 75 ;;
         InvocationID) [[ -f "$tmp/$2.started" ]] && printf '%s\n' aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa || printf '%s\n' bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb ;;
