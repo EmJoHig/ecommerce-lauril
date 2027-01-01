@@ -305,6 +305,11 @@ close_release() {
 }
 
 # La transición usa la misma ventana, barrera de escritores y recuperación del deploy.
+financial_window_committed() {
+  [[ ! -e "$CONTROL/pending" && ! -L "$CONTROL/pending" ]] || return 1
+  private_file "$CONTROL/last" && [[ "$(cat "$CONTROL/last")" = "$RUN" ]] || return 1
+  [[ "$(state)" = active-paused-published ]]
+}
 financial_activate() {
   local relay_listeners
   pause_release

@@ -292,6 +292,11 @@ else
     RESTRICTED=$RUN/nginx-restricted
     financial_activate &
     if wait "$!"; then exit 0; fi
+    if financial_window_committed; then
+      printf '%s\n' 'La ventana ya fue liberada. Comprobá el estado con lauril doctor.' >&2 || true
+      exit 0
+    fi
+    private_file "$CONTROL/pending" || fail 'No se encontró una ventana recuperable; revisar el estado antes de operar.'
     printf '%s\n' 'La transición falló. Intentando restablecer el control financiero restringido.' >&2
     financial_recover &
     if wait "$!"; then fail 'Transición fallida; control restringido restablecido.'; fi

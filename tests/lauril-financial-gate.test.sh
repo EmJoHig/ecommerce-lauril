@@ -91,4 +91,8 @@ sync() { [[ -e "$CONTROL/pending" ]]; }
 close_release synthetic finance >/dev/null 2>"$tmp/sync.err"
 test ! -e "$CONTROL/pending"
 grep -Fq 'no se pudo confirmar su sincronización' "$tmp/sync.err"
+state() { printf '%s\n' active-paused-published; }
+financial_window_committed
+printf '%s\n' "$RUN" >"$CONTROL/pending"
+if financial_window_committed; then exit 1; fi
 printf '%s\n' 'Arranque y jobs bloqueados durante una ventana pendiente.'
