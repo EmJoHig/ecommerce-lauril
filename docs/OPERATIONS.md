@@ -1,9 +1,8 @@
 # Operación de Lauril Ecommerce
 
-El estado productivo restringido vigente, las rutas efectivas, el respaldo A1 y
-el rollback con v2 están documentados en el [cierre técnico del 2 de diciembre de 2026](DEPLOY-PRODUCTIVO-RESTRINGIDO.md#cierre-técnico-del-2-de-diciembre-de-2026).
-Ese procedimiento también registra las autorizaciones requeridas antes de
-retirar el control financiero o abrir el acceso comercial.
+El propietario administra los despliegues y conserva los respaldos y las
+credenciales privadas. La ejecución productiva y la apertura comercial requieren
+su autorización.
 
 ## Antes de desplegar checkout exclusivamente autenticado
 
@@ -1206,133 +1205,60 @@ cerrar esa alerta concreta como **Used in tests**. La alerta de GitHub
 no se modificó. No se probó autenticación ni se registraron valores de
 conexión, nombres de usuario o secretos.
 
-## Despliegue productivo restringido
+## Despliegue y operación
 
-Lauril CLI reutiliza los releases separados, Nginx, PM2, los timers, el relay
-de solo lectura y el entorno privado instalado. El propietario ejecuta la CLI
-en la sesión root que administra PM2. Se conservan el perímetro comercial, el
-confinamiento financiero y el almacenamiento compartido de imágenes.
+La aplicación se comunica directamente con Mercado Pago. Nginx conserva HTTPS,
+Basic Auth y la excepción exacta para el webhook; la autenticación administrativa
+propia sigue vigente. Los timers de expiración y conciliación usan el mismo
+entorno privado que la aplicación. El despliegue no cambia el acceso público.
 
-Instalación inicial desde un checkout dedicado, usando el SHA aprobado de main:
+Actualizar la CLI desde el checkout de herramientas existente, seleccionando el
+SHA de `main` aprobado por CI:
 
 ```bash
-git clone --no-checkout --single-branch --branch main https://github.com/EmJoHig/ecommerce-lauril.git /root/lauril-deploy-tools &&
-  git -C /root/lauril-deploy-tools switch --detach SHA_APROBADO &&
-  bash /root/lauril-deploy-tools/scripts/install-lauril.sh SHA_APROBADO
+git -C /root/lauril-deploy-tools fetch origin main
+git -C /root/lauril-deploy-tools switch --detach SHA_APROBADO
+bash /root/lauril-deploy-tools/scripts/install-lauril.sh SHA_APROBADO
 ```
 
-Para actualizar, obtener main, seleccionar el nuevo SHA aprobado y volver a
-ejecutar el instalador de ese SHA:
+Antes del primer despliegue desde la instalación confinada, guardar
+`MERCADO_PAGO_ENABLED=false` en el `runtime.env` privado. El último inventario
+lo ubica en `/root/lauril-releases/prep-e96929b84753880d737810330fa8b3e999ac1981/runtime.env`.
+Conservar el token y el secreto del webhook. Ejecutar:
 
 ```bash
-git -C /root/lauril-deploy-tools fetch origin main &&
-  git -C /root/lauril-deploy-tools switch --detach NUEVO_SHA_APROBADO &&
-  bash /root/lauril-deploy-tools/scripts/install-lauril.sh NUEVO_SHA_APROBADO
-```
-
-El instalador extrae únicamente los artefactos versionados a
-`/root/lauril-cli/versions/<SHA>` y activa la copia mediante un enlace estable
-en `/usr/local/bin/lauril`. La CLI queda disponible si cambia el release del
-ecommerce o el checkout de herramientas. El instalador toma el bloqueo de
-despliegue y se detiene si hay una ventana pendiente.
-
-```bash
-lauril status
-lauril doctor
-lauril logs
-lauril deploy
 lauril deploy --no-ddl
-lauril habilitar-pagos
-lauril resume
-lauril rollback
+lauril status
 ```
 
-`status` informa el release, health, timers y ventana pendiente. `doctor`
-comprueba herramientas, runtime, confinamiento y esquema activo por lectura.
-`logs` muestra las últimas señales operativas filtradas de Lauril. Los detalles
-completos quedan en los archivos privados del VPS.
+El deploy compila el SHA de main aprobado por CI, detiene solo los timers y la
+aplicación de Lauril, sustituye las definiciones confinadas de PM2 y systemd,
+comprueba el health local, retira el relay y reactiva los timers. Los webhooks
+recibidos durante el reinicio deben ser reintentados por Mercado Pago. No toca
+Nginx ni otros servicios. Si falla, `lauril rollback` inicia el release anterior
+con conexión directa y rearma los timers; consultar `lauril logs`.
 
-El propietario ejecuta lauril deploy desde el VPS. La CLI toma el HEAD de
-main cuando su CI de push terminó con éxito, compila de forma aislada y
-detecta cambios de esquema. Solo aplica migraciones versionadas. Un esquema
-desconocido se detiene antes de la pausa. La publicación conserva el acceso
-restringido y reactiva el webhook y los timers existentes.
-Con `--no-ddl`, cualquier diferencia de índices detiene el despliegue antes de
-aplicar DDL. También se detiene ante diferencias cuando las versiones operativas
-de esquema de origen y destino son iguales. El plan informa la discrepancia para
-su revisión; no ejecuta `db:push`.
+El deploy y el rollback nunca ejecutan DDL, incluso sin `--no-ddl`; si cambia
+el esquema o los índices se detienen antes de activar. El esquema se gestiona por
+separado. Un rollback de código no restaura MongoDB ni modifica datos.
 
-Para habilitar pagos, actualizar primero la CLI al SHA aprobado, ejecutar
-`lauril doctor` y `lauril deploy --no-ddl`, y luego `lauril habilitar-pagos`.
-La última orden conserva Basic Auth, pausa el webhook y los escritores, comprueba
-los casos locales abiertos y pide al propietario cotejar el panel de Mercado Pago,
-incluidos intentos anteriores aún cobrables y notificaciones pendientes, antes de
-autorizar la operación financiera. Si hay casos locales abiertos, se detiene; no
-reembolsar ni reenviar casos pendientes sin su autorización correspondiente.
-La orden cambia los tres consumidores juntos y restaura el control de solo lectura
-si falla. Antes de reabrir, comprueba ambos jobs con una ejecución bloqueada que
-no realiza operaciones de negocio. Si queda una ventana pendiente, mantener la pausa y ejecutar `lauril
-rollback` para recuperar el control anterior. Tras la transición, `lauril doctor`
-verifica el modo financiero; el siguiente deploy conserva ese modo. La respuesta
-401 sin firma y sin desafío Basic comprueba la ruta del webhook, no la autenticidad
-de una notificación ni la validez del token. Las pruebas reales y la apertura de
-la tienda requieren las decisiones posteriores del propietario.
+Para cambiar los nuevos cobros, editar `MERCADO_PAGO_ENABLED` en el mismo
+`runtime.env`: `true` habilita y `false` deshabilita. Ejecutar `lauril recargar`
+y `lauril status`. El token y el secreto siguen siendo necesarios para webhooks,
+conciliación y devoluciones de pagos existentes. `status` informa el valor
+configurado; aplicar `recargar` después de editarlo.
 
-Mientras exista la ventana pendiente, el webhook responde 503 para que Mercado
-Pago reintente y la aplicación bloquea sus solicitudes al proveedor. Al cerrar la
-ventana se libera la guarda; el webhook vuelve a rechazar con 401 las solicitudes
-sin firma.
+La apertura comercial es independiente y exclusiva del propietario:
 
-Si el VPS se reinicia durante la ventana, los consumidores financieros normales
-no arrancan mientras exista la ventana pendiente. La recuperación exige revisar el
-control y el estado del nuevo arranque antes de reanudar; la CLI no lo supone válido.
+```bash
+lauril abrir   # acceso público
+lauril cerrar  # Basic Auth con las credenciales existentes
+lauril status
+```
 
-Cuando hay DDL, conservar /root/lauril-releases/ddl.env como root:600 con
-MONGODB_URI de una identidad separada y limitada a la misma base. Revisar
-el diagnóstico de la fase y de la identidad si Atlas rechaza una operación.
-Un 8000 sin detalle exige comprobar el evento correspondiente en Atlas.
-
-Crear el índice de promociones es aditivo. El reemplazo del índice único
-de carrito retira una restricción y requiere configurar una vez
-/root/lauril-releases/backup.env como root:600, con BACKUP_MONGODB_URI de
-una identidad dedicada de lectura para la misma base y RCLONE_CONFIG_PASS
-para el remoto cifrado lauril_crypt del usuario root. El VPS necesita
-mongodump y rclone además de mongosh. La CLI respalda con los escritores
-pausados, comprueba origen e integridad y recién entonces crea y verifica
-el nuevo índice antes de retirar el anterior. Windows queda fuera del despliegue.
-
-Si falla la activación, se recupera automáticamente el release anterior
-cuando el esquema sigue siendo compatible y no hace falta revertir DDL.
-Para una activación con publicación pendiente usar lauril resume. Si se
-requiere revertir DDL, revisar lauril logs y usar lauril rollback. La CLI
-verifica la compatibilidad antes de tocar índices. Cotejar por lectura las entregas del webhook
-durante el corte. El combo debe seguir sin publicar hasta su aprobación
-comercial.
-
-Una ventana pendiente impide un nuevo deploy. Si el release ya quedó activo y
-falta publicar o cerrar, ejecutar `lauril resume`. Comprueba el proceso y los
-jobs confinados, las plantillas de Nginx y las rutas, sin repetir build, DDL ni
-rollback. Usar `lauril resume --window RUTA --release SHA` para limitar la operación a una ventana y un release concretos bajo el mismo bloqueo. El HTTPS directo usa `--resolve` para conservar el nombre y SNI.
-La comparación con la ruta pública y, ante un 503 no atribuido, la correlación
-con el log de acceso permiten distinguir Nginx del borde cuando hay evidencia.
-Los diagnósticos se ven con `lauril logs`. Los reintentos quedan acotados a un
-503 que coincide con la pausa observada. Sin 401 del webhook y el perímetro
-comercial restringido en ambas rutas, se conserva la ventana y se intenta volver
-a pausa.
-
-El instalador sigue bloqueado durante una ventana pendiente. Si la copia
-instalada no reconoce `resume`, usar un checkout privado del SHA aprobado que
-sí lo incluye y ejecutar `bash /root/lauril-deploy-tools/scripts/lauril resume`
-desde ese checkout. La copia instalada permanece intacta hasta cerrar la ventana.
-
-`lauril rollback` usa el build
-anterior registrado y solicita confirmación. Si necesita revertir el índice,
-acredita A1 durante la pausa, verifica el índice anterior antes de retirar el
-nuevo y conserva promociones. Si ya hay un combo o líneas incompatibles con el
-código anterior, se detiene y conserva los datos. Si el VPS reinició durante una
-ventana pendiente, mantener la pausa y verificar el drenaje antes de recuperar.
-Retirar la identidad temporal después de cerrar la ventana y decidir si se
-necesita una recuperación.
+Ambas operaciones validan Nginx antes de recargar y conservan la excepción del
+webhook. La primera transición no abre la tienda ni habilita nuevos cobros. La
+ejecución productiva y la apertura comercial requieren autorización.
 
 ## Registro operativo y cierre productivo
 

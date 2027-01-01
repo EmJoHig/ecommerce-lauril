@@ -59,9 +59,8 @@ export function getStartPaymentCheckout(): StartPaymentCheckout {
 
 export function getMercadoPagoWebhookProcessor(): ProcessMercadoPagoWebhook {
   const env = getServerEnv();
-  if (!env.MERCADO_PAGO_ENABLED) throw new Error("Mercado Pago está deshabilitado.");
   if (!env.MERCADO_PAGO_ACCESS_TOKEN) {
-    throw new Error("Mercado Pago está habilitado pero el token server-side no está configurado.");
+    throw new Error("El token server-side de Mercado Pago no está configurado.");
   }
   const prisma = getPrisma();
   return new ProcessMercadoPagoWebhook(
@@ -74,7 +73,7 @@ export function getMercadoPagoWebhookProcessor(): ProcessMercadoPagoWebhook {
 
 export function getRequestPaymentRefund(): RequestPaymentRefund {
   const env = getServerEnv();
-  if (!env.MERCADO_PAGO_ENABLED || !env.MERCADO_PAGO_ACCESS_TOKEN) {
+  if (!env.MERCADO_PAGO_ACCESS_TOKEN) {
     throw new Error("Mercado Pago no está disponible.");
   }
   const prisma = getPrisma();
@@ -86,7 +85,7 @@ export function getRequestPaymentRefund(): RequestPaymentRefund {
 }
 
 export async function getAdminPaymentRefundSummary(orderId: string) {
-  if (!isMercadoPagoCheckoutAvailable()) return null;
+  if (!getServerEnv().MERCADO_PAGO_ACCESS_TOKEN) return null;
   const payment = await new PrismaAdminPaymentRefundRepository(getPrisma()).findRefundablePayment(orderId);
   if (!payment || !["PAID", "PARTIALLY_REFUNDED"].includes(payment.orderStatus)) return null;
   return {

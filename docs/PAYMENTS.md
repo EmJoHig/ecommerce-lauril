@@ -2,11 +2,10 @@
 
 F14 está completada y validada con integración real de prueba en staging aislado.
 La implementación utiliza Mercado Pago Checkout Pro mediante Orders API, no
-Preferences. Mercado Pago está habilitado en producción con
-`MERCADO_PAGO_ENABLED=true`. F15 completó la habilitación comercial el 2026-09-22
-al verificar que la configuración ya estaba activa en producción.
-El valor por defecto y la configuración de ejemplo pueden seguir en `false`
-hasta que cada entorno sea habilitado explícitamente; cerrar F14 no activa pagos.
+Preferences. `MERCADO_PAGO_ENABLED` controla únicamente los nuevos cobros y su
+valor por defecto es `false`. Los webhooks, la conciliación y las devoluciones de
+pagos existentes siguen activos con los nuevos cobros deshabilitados. Mantener el
+token y el secreto del webhook configurados mientras existan operaciones pendientes.
 
 ## Contrato y persistencia
 

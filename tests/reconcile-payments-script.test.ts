@@ -106,16 +106,14 @@ describe("reconcile script with isolated database/provider doubles only", () => 
     expect(JSON.parse(vi.mocked(console.info).mock.calls.at(-1)![0])).toMatchObject({ status: "partial", failed: 1 });
   });
 
-  it("configuración deshabilitada no inicia conexiones ni llamadas", async () => {
+  it("concilia pagos existentes aunque los nuevos cobros estén deshabilitados", async () => {
     const { f, disconnect } = await setup();
     vi.stubEnv("MERCADO_PAGO_ENABLED", "false");
     const { runReconciliationJob } = await import("../scripts/reconcile-payments");
     await runReconciliationJob();
-    expect(process.exitCode).toBe(1);
-    expect(disconnect).not.toHaveBeenCalled();
-    expect(f.gateway.getPaymentState).not.toHaveBeenCalled();
-    expect(console.error).toHaveBeenCalledExactlyOnceWith(JSON.stringify({
-      job: "mercado-pago-reconciliation", status: "error", reasonCode: "configuration_failed", category: "application",
-    }));
+    expect(process.exitCode).toBe(0);
+    expect(disconnect).toHaveBeenCalledOnce();
+    expect(f.gateway.getPaymentState).toHaveBeenCalled();
+    expect(f.sales).toHaveLength(1);
   });
 });
