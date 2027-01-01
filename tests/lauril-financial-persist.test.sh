@@ -14,7 +14,7 @@ const cwd = '/var/lib/lauril-build-abcd/release';
 const launcher = '/root/lauril-cli/versions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/scripts/lauril';
 process.stdout.write(JSON.stringify([{name:'lauril-ecommerce', pm2_env:{ name:'lauril-ecommerce',
   status:'online', pm_cwd:cwd, exec_mode:'fork_mode', pm_exec_path:'/usr/bin/bash', exec_interpreter:'none',
-  env:{DOTENV_CONFIG_PATH:run+'/runtime.env'},
+  env:{DOTENV_CONFIG_PATH:run+'/runtime.env',LAURIL_FINANCIAL_GUARD:'/root/lauril-releases/deploy/pending'},
   args:[launcher,'__guarded-app',window+'/app.once',node,'--require',cwd+'/node_modules/dotenv/config.js',cwd+'/node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port','3001'],
 }}]));
 NODE

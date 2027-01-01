@@ -63,4 +63,25 @@ probe_guarded_jobs
 rm "$tmp/expire.service.started" "$tmp/reconcile.service.started"
 suppress_marker=yes
 if probe_guarded_jobs; then exit 1; fi
+
+# Durante la ventana solo se acepta la respuesta 503 de la aplicación,
+# no una página de pausa distinta ni un desafío Basic del proxy.
+source "$ROOT/scripts/lauril-publication.sh"
+FINANCIAL_MODE=normal HOOK=/webhook SITE=https://example.invalid PORT=3001
+publication_probe() {
+  HTTP=503 BASIC=0 EDGE_ERROR=0 CURL_ERROR=0 CACHE=none BODY=guard-body
+  if [[ "${guarded:-yes}" = no ]]; then HTTP=401 BODY=ordinary; return 0; fi
+  [[ "${bad_body:-no}" = yes && "$1" = public ]] && BODY=other-body
+  return 0
+}
+publication_webhook app
+publication_webhook origin
+publication_webhook public
+bad_body=yes
+if publication_webhook public; then exit 1; fi
+guarded=no FINANCIAL_MODE=restricted
+publication_webhook app
+rm "$CONTROL/pending"
+FINANCIAL_MODE=normal
+publication_webhook app
 printf '%s\n' 'Arranque y jobs bloqueados durante una ventana pendiente.'

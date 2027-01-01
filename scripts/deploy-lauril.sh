@@ -78,6 +78,8 @@ discover() {
     const dir = runtime.slice(0, -"/runtime.env".length);
     const cwd = e.pm_cwd;
     const normal = e.exec_interpreter === "none" && e.pm_exec_path === "/usr/bin/bash";
+    if (normal && (e.env?.LAURIL_FINANCIAL_GUARD !== "/root/lauril-releases/deploy/pending" ||
+        (e.LAURIL_FINANCIAL_GUARD ?? e.env?.LAURIL_FINANCIAL_GUARD) !== e.env?.LAURIL_FINANCIAL_GUARD)) process.exit(1);
     const node = e.args?.[3];
     if (!/^\/var\/lib\/lauril-build-[0-9a-f]+\/release$/.test(cwd) ||
         !/^\/var\/lib\/lauril-node-v[0-9.]+\/bin\/node$/.test(node)) process.exit(1);
@@ -208,7 +210,7 @@ activate_release() {
   persist_app "$REL"
   rm -- "$FENCE"
   sync -f "$(dirname "$FENCE")"
-  if [[ "${FINANCIAL_MODE:-restricted}" = normal ]]; then probe_guarded_jobs; fi
+  if [[ "${FINANCIAL_MODE:-restricted}" = normal ]]; then probe_guarded_jobs; verify_payment_config "$REL"; fi
   if test "$mode" = rollback; then mark rollback-paused
   else mark active-paused
   fi
@@ -267,6 +269,7 @@ else
   if [[ "$mode" = habilitar-pagos ]]; then
     [[ "$FINANCIAL_MODE" = restricted ]] || fail 'La aplicación no está bajo el control financiero restringido.'
     [[ "$(approved_main)" = "$current" ]] || fail 'Primero desplegá el main aprobado por CI.'
+    financial_guard_compatible "$OLD" || fail 'El release activo no contiene la guarda financiera requerida.'
     OPERATION=finance
     REL=$OLD
     RECOVERY_SHA=$current
@@ -328,6 +331,9 @@ else
     fi
   fi
 
+  if [[ "$FINANCIAL_MODE" = normal ]]; then
+    financial_guard_compatible "$REL" || fail 'El release seleccionado no contiene la guarda financiera requerida.'
+  fi
   if test "$MIGRATIONS" = yes; then
     FROM_SCHEMA=$(schema_version "$OLD")
     TO_SCHEMA=$(schema_version "$REL")

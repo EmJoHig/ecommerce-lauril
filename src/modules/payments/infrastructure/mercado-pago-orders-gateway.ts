@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { isFinancialWindowPending } from "./financial-window";
 import { z } from "zod";
 import { moneyToDecimalString } from "@/shared/domain/money";
 import type {
@@ -191,6 +192,9 @@ export class MercadoPagoOrdersGateway implements PaymentGateway {
   }
 
   private async request(path: string, init: RequestInit): Promise<unknown> {
+    if (await isFinancialWindowPending()) {
+      throw new PaymentGatewayError("UNAVAILABLE", "Mercado Pago no está disponible temporalmente.");
+    }
     const correlation = {
       event: "payment.provider_http", requestId: randomUUID(), method: init.method,
       operation: path === "/v1/orders" ? "checkout" : path.endsWith("/refund") ? "refund" : "state",

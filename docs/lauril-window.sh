@@ -839,6 +839,8 @@ guarded_app_pid() {
       { printf '%s\n' 'El listener aún está bajo el scope financiero.' >&2; return 1; }
     grep -Eq '^[0-9]+:[^:]*:/system\.slice/pm2-root\.service$' "/proc/$pid/cgroup" ||
       { printf '%s\n' 'El listener no pertenece al servicio PM2 esperado.' >&2; return 1; }
+    grep -zFxq -- 'LAURIL_FINANCIAL_GUARD=/root/lauril-releases/deploy/pending' "/proc/$pid/environ" ||
+      { printf '%s\n' 'El listener no tiene la guarda financiera.' >&2; return 1; }
   fi
   grep -zFxq -- "DOTENV_CONFIG_PATH=${RUNTIME_RUN:-$RUN}/runtime.env" "/proc/$pid/environ" ||
     { printf '%s\n' 'El listener no usa el entorno privado esperado.' >&2; return 1; }
@@ -887,6 +889,10 @@ EOF
   done
   systemctl daemon-reload
 }
+financial_guard_compatible() {
+  git -C "$1" grep -q isFinancialWindowPending HEAD -- src/app/api/payments/mercado-pago/webhook/route.ts || return 1
+  git -C "$1" grep -q isFinancialWindowPending HEAD -- src/modules/payments/infrastructure/mercado-pago-orders-gateway.ts || return 1
+}
 start_app() {
   local dir=$1 config=$2 count
   count=$(pm_id jlist | "$NODE" -e 'const apps=JSON.parse(require("node:fs").readFileSync(0,"utf8")); const found=apps.filter(app=>app.name===process.argv[1]); if(found.some(app=>app.pm2_env.status!=="stopped")) process.exit(1); console.log(found.length)' "$APP") || return 1
@@ -899,10 +905,11 @@ start_app() {
     local permit
     [[ "$FINANCIAL_LAUNCHER" =~ ^/root/lauril-cli/versions/[0-9a-f]{40}/scripts/lauril$ ]] || return 1
     [[ -f "$FINANCIAL_LAUNCHER" && -x "$FINANCIAL_LAUNCHER" && ! -L "$FINANCIAL_LAUNCHER" ]] || return 1
+    financial_guard_compatible "$dir" || return 1
     permit=$(mktemp "$RUN/app.XXXXXXXX") || return 1
     printf '%s %s %s\n' "$(cat /proc/sys/kernel/random/boot_id)" "$$" "$(awk '{print $22}' "/proc/$$/stat")" >"$permit"
     env -i HOME=/root PM2_HOME="$PMROOT" PATH="$NODE_HOME/bin:/usr/local/bin:/usr/bin:/bin" \
-      NODE_ENV=production DOTENV_CONFIG_QUIET=true DOTENV_CONFIG_PATH="$config" \
+      NODE_ENV=production DOTENV_CONFIG_QUIET=true DOTENV_CONFIG_PATH="$config" LAURIL_FINANCIAL_GUARD="$CONTROL/pending" \
       "$PM2" start /usr/bin/bash --name "$APP" --cwd "$dir" --interpreter none --kill-timeout 15000 \
         -- "$FINANCIAL_LAUNCHER" __guarded-app "$permit" "$NODE" --require "$dir/node_modules/dotenv/config.js" "$dir/node_modules/next/dist/bin/next" \
         start --hostname 127.0.0.1 --port "$PORT" >"$RUN/pm2-start.log" 2>&1
@@ -982,6 +989,8 @@ expected = ['app',run+'/mp-allow.txt','--',node,'--require',run+'/mp-read-only.c
             'start','--hostname','127.0.0.1','--port',port]
 executable, interpreter = run+'/mp-scope.py', '/usr/bin/python3'
 if financial_mode == 'normal':
+    if env.get('LAURIL_FINANCIAL_GUARD') != '/root/lauril-releases/deploy/pending' or live.get('LAURIL_FINANCIAL_GUARD', env.get('LAURIL_FINANCIAL_GUARD')) != env.get('LAURIL_FINANCIAL_GUARD'):
+        sys.exit('Falta la guarda financiera de la aplicación.')
     permit = args[2] if len(args) > 2 else ''
     if not permit.startswith(window+'/app.') or '/' in permit[len(window)+1:] or os.path.lexists(permit):
         sys.exit('Permiso de arranque no consumido o inválido.')

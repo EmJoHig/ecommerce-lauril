@@ -1278,6 +1278,11 @@ verifica el modo financiero; el siguiente deploy conserva ese modo. La respuesta
 de una notificación ni la validez del token. Las pruebas reales y la apertura de
 la tienda requieren las decisiones posteriores del propietario.
 
+Mientras exista la ventana pendiente, el webhook responde 503 para que Mercado
+Pago reintente y la aplicación bloquea sus solicitudes al proveedor. Al cerrar la
+ventana se libera la guarda; el webhook vuelve a rechazar con 401 las solicitudes
+sin firma.
+
 Si el VPS se reinicia durante la ventana, los consumidores financieros normales
 no arrancan mientras exista la ventana pendiente. La recuperación exige revisar el
 control y el estado del nuevo arranque antes de reanudar; la CLI no lo supone válido.

@@ -62,8 +62,21 @@ publication_commercial() {
 
 publication_webhook() {
   publication_probe "$1" POST "$HOOK" || return 1
+  if [[ "${FINANCIAL_MODE:-restricted}" = normal && ( -e "$CONTROL/pending" || -L "$CONTROL/pending" ) ]]; then
+    [[ "$HTTP" = 503 && "$BASIC" = 0 && "$EDGE_ERROR" = 0 && "$CURL_ERROR" = 0 && "$BODY" != - ]] || return 1
+    if [[ "$1" = app ]]; then FINANCIAL_GUARD_BODY=$BODY; return 0; fi
+    [[ "$BODY" = "${FINANCIAL_GUARD_BODY:-}" && "$CACHE" != hit && "$CACHE" != stale && "$CACHE" != updating ]]
+    return
+  fi
   if [[ "$HTTP" = 401 && "$BASIC" = 0 ]]; then return 0; fi
   return 1
+}
+
+verify_payment_config() {
+  run_env "$RUNTIME_RUN/runtime.env" "$1" -e '
+    if (process.env.MERCADO_PAGO_ENABLED !== "true" || !process.env.MERCADO_PAGO_ACCESS_TOKEN?.trim() ||
+        !process.env.MERCADO_PAGO_WEBHOOK_SECRET?.trim()) process.exit(1);
+  ' || { printf '%s\n' 'La configuración de Mercado Pago está incompleta.' >&2; return 1; }
 }
 
 publication_retry() {
@@ -190,7 +203,7 @@ publication_restore_pause() {
 publication_cycle() {
   local previous=$1 pause_body=- public_pause=-
   if ! publication_webhook app; then
-    publication_note 'El webhook en loopback debe responder 401 sin firma y sin Basic.'
+    publication_note 'El webhook en loopback no respondió como corresponde durante la ventana.'
     return 1
   fi
   if cmp -s "$VHOST" "$PAUSE"; then
@@ -277,7 +290,13 @@ close_release() {
   sync -f "$CONTROL"
   test "$(cat "$CONTROL/pending")" = "$RUN"
   rm -- "$CONTROL/pending"
-  sync -f "$CONTROL"
+  if ! sync -f "$CONTROL"; then
+    if [[ "${FINANCIAL_MODE:-restricted}" = normal ]]; then
+      printf '%s\n' 'Ventana liberada, pero no se pudo confirmar su sincronización en disco; revisá lauril status después de reiniciar.' >&2
+    else
+      return 1
+    fi
+  fi
   printf 'Release activo: %s. Ventana cerrada con acceso restringido.\n' "$target"
 }
 
@@ -307,6 +326,7 @@ financial_activate() {
   rm -- "$FENCE"
   sync -f "$(dirname "$FENCE")"
   probe_guarded_jobs
+  verify_payment_config "$OLD"
   mark active-paused
   publish_release
   close_release "$RECOVERY_SHA" finance
