@@ -77,23 +77,28 @@ discover() {
         !/^\/root\/lauril-releases\/[A-Za-z0-9._/-]+\/runtime\.env$/.test(runtime)) process.exit(1);
     const dir = runtime.slice(0, -"/runtime.env".length);
     const cwd = e.pm_cwd;
-    const normal = e.exec_interpreter === "none";
-    const node = normal ? e.pm_exec_path : e.args?.[3];
+    const normal = e.exec_interpreter === "none" && e.pm_exec_path === "/usr/bin/bash";
+    const node = e.args?.[3];
     if (!/^\/var\/lib\/lauril-build-[0-9a-f]+\/release$/.test(cwd) ||
         !/^\/var\/lib\/lauril-node-v[0-9.]+\/bin\/node$/.test(node)) process.exit(1);
     if (!normal && (e.exec_interpreter !== "/usr/bin/python3" || e.pm_exec_path !== dir + "/mp-scope.py")) process.exit(1);
-    const expected = [...(normal ? [] : ["app", dir + "/mp-allow.txt", "--", node, "--require", dir + "/mp-read-only.cjs"]),
+    const launcher = normal ? e.args?.[0] : "-";
+    const permit = normal ? e.args?.[2] : "";
+    if (normal && (!/^\/root\/lauril-cli\/versions\/[0-9a-f]{40}\/scripts\/lauril$/.test(launcher) ||
+        !/^\/root\/lauril-releases\/deploy\/run\.[A-Za-z0-9]+\/app\.[A-Za-z0-9]+$/.test(permit))) process.exit(1);
+    const expected = [...(normal ? [launcher, "__guarded-app", permit, node] : ["app", dir + "/mp-allow.txt", "--", node, "--require", dir + "/mp-read-only.cjs"]),
       "--require", cwd + "/node_modules/dotenv/config.js", cwd + "/node_modules/next/dist/bin/next",
       "start", "--hostname", "127.0.0.1", "--port", "3001"];
     if (JSON.stringify(e.args) !== JSON.stringify(expected)) process.exit(1);
-    console.log([cwd, dir, node, normal ? "normal" : "restricted"].join("\n"));
+    console.log([cwd, dir, node, normal ? "normal" : "restricted", launcher].join("\n"));
   ')
   mapfile -t live <<< "$definition"
-  test "${#live[@]}" = 4
+  test "${#live[@]}" = 5
   OLD=${live[0]}
   RUNTIME_RUN=${live[1]}
   NODE=${live[2]}
   FINANCIAL_MODE=${live[3]}
+  FINANCIAL_LAUNCHER=${live[4]}
   NODE_HOME=$(dirname "$(dirname "$NODE")")
   NPM=$NODE_HOME/lib/node_modules/npm/bin/npm-cli.js
   config="/etc/systemd/system/$EXP.service.d/85-lauril-fence.conf"
@@ -113,6 +118,7 @@ runtime_checks() {
     (cd "$RUNTIME_RUN"; sha256sum --status -c mp-proof.sha256)
     systemctl is-active --quiet "$RELAY"
   elif [[ "$FINANCIAL_MODE" = normal ]]; then
+    [[ -f "$FINANCIAL_LAUNCHER" && -x "$FINANCIAL_LAUNCHER" && ! -L "$FINANCIAL_LAUNCHER" ]] || return 1
     check_financial_network
   else
     return 1
@@ -191,6 +197,7 @@ activate_release() {
     if test "$TO_SCHEMA" = combos; then read_legacy_cart; fi
   fi
   verify_db "$REL" target
+  if [[ "${FINANCIAL_MODE:-restricted}" = normal ]]; then FINANCIAL_LAUNCHER="$ROOT/scripts/lauril"; fi
   write_jobs "$REL" "$RUNTIME_RUN/runtime.env"
   check_jobs "$REL"
   start_app "$REL" "$RUNTIME_RUN/runtime.env"
@@ -201,6 +208,7 @@ activate_release() {
   persist_app "$REL"
   rm -- "$FENCE"
   sync -f "$(dirname "$FENCE")"
+  if [[ "${FINANCIAL_MODE:-restricted}" = normal ]]; then probe_guarded_jobs; fi
   if test "$mode" = rollback; then mark rollback-paused
   else mark active-paused
   fi
@@ -273,7 +281,7 @@ else
     CONTEXT_VERSION=1
     cat /proc/sys/kernel/random/boot_id >"$RUN/cut-boot-id"
     declare -p CONTEXT_VERSION OPERATION OLD REL NODE NODE_HOME NPM FENCE RUNTIME_RUN \
-      MIGRATIONS FROM_SCHEMA TO_SCHEMA NO_DDL FINANCIAL_MODE RECOVERY_RELEASE RECOVERY_SHA >"$RUN/context"
+      MIGRATIONS FROM_SCHEMA TO_SCHEMA NO_DDL FINANCIAL_MODE FINANCIAL_LAUNCHER RECOVERY_RELEASE RECOVERY_SHA >"$RUN/context"
     printf '%s\n' "$RUN" >"$CONTROL/pending.new"
     mv -T "$CONTROL/pending.new" "$CONTROL/pending"
     sync -f "$CONTROL"
@@ -347,11 +355,12 @@ else
     systemctl is-enabled --quiet "$timer"
     systemctl is-active --quiet "$timer"
   done
+  if [[ "$FINANCIAL_MODE" = normal ]]; then FINANCIAL_LAUNCHER="$ROOT/scripts/lauril"; fi
   CONTEXT_VERSION=1
   RECOVERY_SHA=$(release_sha "$RECOVERY_RELEASE")
   cat /proc/sys/kernel/random/boot_id >"$RUN/cut-boot-id"
   declare -p CONTEXT_VERSION OLD REL NODE NODE_HOME NPM FENCE RUNTIME_RUN \
-    MIGRATIONS FROM_SCHEMA TO_SCHEMA NO_DDL FINANCIAL_MODE RECOVERY_RELEASE RECOVERY_SHA >"$RUN/context"
+    MIGRATIONS FROM_SCHEMA TO_SCHEMA NO_DDL FINANCIAL_MODE FINANCIAL_LAUNCHER RECOVERY_RELEASE RECOVERY_SHA >"$RUN/context"
   printf '%s\n' "$RUN" >"$CONTROL/pending.new"
   mv -T "$CONTROL/pending.new" "$CONTROL/pending"
   sync -f "$CONTROL"

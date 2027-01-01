@@ -875,7 +875,7 @@ write_jobs() {
     if [[ "${FINANCIAL_MODE:-restricted}" = restricted ]]; then
       command="/usr/bin/python3 ${RUNTIME_RUN:-$RUN}/mp-scope.py $scope_name ${RUNTIME_RUN:-$RUN}/mp-allow.txt -- $NODE --require ${RUNTIME_RUN:-$RUN}/mp-read-only.cjs"
     else
-      command="$NODE"
+      command="/usr/bin/bash $FINANCIAL_LAUNCHER __guarded-job $NODE"
     fi
     cat > "$stage" <<EOF || return 1
 [Service]
@@ -896,10 +896,15 @@ start_app() {
     *) return 1 ;;
   esac
   if [[ "${FINANCIAL_MODE:-restricted}" = normal ]]; then
+    local permit
+    [[ "$FINANCIAL_LAUNCHER" =~ ^/root/lauril-cli/versions/[0-9a-f]{40}/scripts/lauril$ ]] || return 1
+    [[ -f "$FINANCIAL_LAUNCHER" && -x "$FINANCIAL_LAUNCHER" && ! -L "$FINANCIAL_LAUNCHER" ]] || return 1
+    permit=$(mktemp "$RUN/app.XXXXXXXX") || return 1
+    printf '%s %s %s\n' "$(cat /proc/sys/kernel/random/boot_id)" "$$" "$(awk '{print $22}' "/proc/$$/stat")" >"$permit"
     env -i HOME=/root PM2_HOME="$PMROOT" PATH="$NODE_HOME/bin:/usr/local/bin:/usr/bin:/bin" \
       NODE_ENV=production DOTENV_CONFIG_QUIET=true DOTENV_CONFIG_PATH="$config" \
-      "$PM2" start "$NODE" --name "$APP" --cwd "$dir" --interpreter none --kill-timeout 15000 \
-        -- --require "$dir/node_modules/dotenv/config.js" "$dir/node_modules/next/dist/bin/next" \
+      "$PM2" start /usr/bin/bash --name "$APP" --cwd "$dir" --interpreter none --kill-timeout 15000 \
+        -- "$FINANCIAL_LAUNCHER" __guarded-app "$permit" "$NODE" --require "$dir/node_modules/dotenv/config.js" "$dir/node_modules/next/dist/bin/next" \
         start --hostname 127.0.0.1 --port "$PORT" >"$RUN/pm2-start.log" 2>&1
     return
   fi
@@ -964,7 +969,7 @@ persist_app() {
   cat >"$RUN/persist-pm2.py" <<'PERSIST'
 import json, os, stat, sys, tempfile
 from pathlib import Path
-run, pm, node, cwd, port, financial_mode = sys.argv[1:]
+run, pm, node, cwd, port, financial_mode, launcher, window = sys.argv[1:]
 app = 'lauril-ecommerce'
 data = json.load(sys.stdin)
 rows = [r for r in data if r.get('name') == app]
@@ -977,9 +982,12 @@ expected = ['app',run+'/mp-allow.txt','--',node,'--require',run+'/mp-read-only.c
             'start','--hostname','127.0.0.1','--port',port]
 executable, interpreter = run+'/mp-scope.py', '/usr/bin/python3'
 if financial_mode == 'normal':
-    expected = ['--require',cwd+'/node_modules/dotenv/config.js',cwd+'/node_modules/next/dist/bin/next',
+    permit = args[2] if len(args) > 2 else ''
+    if not permit.startswith(window+'/app.') or '/' in permit[len(window)+1:] or os.path.lexists(permit):
+        sys.exit('Permiso de arranque no consumido o inválido.')
+    expected = [launcher, '__guarded-app', permit, node, '--require',cwd+'/node_modules/dotenv/config.js',cwd+'/node_modules/next/dist/bin/next',
                 'start','--hostname','127.0.0.1','--port',port]
-    executable, interpreter = node, 'none'
+    executable, interpreter = '/usr/bin/bash', 'none'
 elif financial_mode != 'restricted': sys.exit('Modo financiero inválido.')
 if (live.get('name')!=app or args != expected or live.get('status')!='online' or live.get('pmx_module') or
     live.get('pm_cwd')!=cwd or live.get('exec_mode')!='fork_mode' or
@@ -1018,7 +1026,7 @@ for p, original, saved, edited in plans:
         sys.exit('Verificación del dump falló.')
 print('Arranque persistido verificado en dump principal y alternativo; otras entradas intactas.')
 PERSIST
-  pm_id jlist | python3 "$RUN/persist-pm2.py" "${RUNTIME_RUN:-$RUN}" "$PMROOT" "$NODE" "$dir" "$PORT" "${FINANCIAL_MODE:-restricted}"
+  pm_id jlist | python3 "$RUN/persist-pm2.py" "${RUNTIME_RUN:-$RUN}" "$PMROOT" "$NODE" "$dir" "$PORT" "${FINANCIAL_MODE:-restricted}" "${FINANCIAL_LAUNCHER:--}" "$RUN"
   systemctl is-enabled --quiet pm2-root.service
 }
 check_jobs() {
@@ -1035,9 +1043,36 @@ check_jobs() {
     if [[ "${FINANCIAL_MODE:-restricted}" = restricted ]]; then
       [[ "$definition" == *"DOTENV_CONFIG_PATH=${RUNTIME_RUN:-$RUN}/runtime.env /usr/bin/python3 ${RUNTIME_RUN:-$RUN}/mp-scope.py $scope ${RUNTIME_RUN:-$RUN}/mp-allow.txt -- $NODE --require ${RUNTIME_RUN:-$RUN}/mp-read-only.cjs --require $dir/node_modules/dotenv/config.js --import tsx $entry"* ]] || return 1
     else
-      [[ "$definition" == *"DOTENV_CONFIG_PATH=${RUNTIME_RUN:-$RUN}/runtime.env $NODE --require $dir/node_modules/dotenv/config.js --import tsx $entry"* ]] || return 1
+      [[ "$definition" == *"DOTENV_CONFIG_PATH=${RUNTIME_RUN:-$RUN}/runtime.env /usr/bin/bash $FINANCIAL_LAUNCHER __guarded-job $NODE --require $dir/node_modules/dotenv/config.js --import tsx $entry"* ]] || return 1
       [[ "$definition" != *mp-scope.py* && "$definition" != *mp-read-only.cjs* ]] || return 1
     fi
+  done
+}
+probe_guarded_jobs() {
+  local job invocation previous result attempt property value definition
+  private_file "$CONTROL/pending" && [[ "$(cat "$CONTROL/pending")" = "$RUN" ]] || return 1
+  for job in "$EXP" "$REC"; do
+    [[ "$(systemctl show "$job.service" -p Type --value)" = oneshot ]] || return 1
+    [[ "$(systemctl show "$job.service" -p Restart --value)" = no ]] || return 1
+    for property in ExecStartPre ExecStartPost ExecCondition; do
+      value=$(systemctl show "$job.service" -p "$property" --value) || return 1
+      [[ -z "$value" ]] || return 1
+    done
+    definition=$(systemctl show "$job.service" -p ExecStart --value) || return 1
+    [[ "$(grep -o 'path=' <<<"$definition" | wc -l)" -eq 1 ]] || return 1
+    flock -n "/run/$job.lock" true || return 1
+    previous=$(systemctl show "$job.service" -p InvocationID --value) || return 1
+    systemctl start "$job.service" >"$RUN/$job-guard-probe.log" 2>&1 || true
+    result=$(systemctl show "$job.service" -p ExecMainStatus --value) || return 1
+    invocation=$(systemctl show "$job.service" -p InvocationID --value) || return 1
+    [[ "$result" = 75 && "$invocation" =~ ^[0-9a-f]{32}$ && "$invocation" != "$previous" ]] || return 1
+    for attempt in 1 2 3 4 5; do
+      if journalctl -b --no-pager -o cat "_SYSTEMD_INVOCATION_ID=$invocation" 2>/dev/null |
+        grep -Fxq 'lauril.financial_window_guard'; then break; fi
+      [[ "$attempt" != 5 ]] || return 1
+      sleep 1
+    done
+    systemctl reset-failed "$job.service" || return 1
   done
 }
 job_cycle_evidence() {

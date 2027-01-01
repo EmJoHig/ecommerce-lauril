@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+tmp=$(mktemp -d)
+trap 'rm -r -- "$tmp"' EXIT
+mkdir "$tmp/window"
+permit="$tmp/window/app.token"
+printf '%s\n' "$tmp/window" >"$tmp/pending"
+chmod 600 "$tmp/pending"
+owner_mode=$(stat -c '%u:%a' "$tmp/pending")
+sed -e "s|^pending=.*|pending='$tmp/pending'|" \
+  -e "s|/proc/sys/kernel/random/boot_id|$tmp/boot|g" \
+  -e 's#^    \[\[ "\$permit" =~ .*#    [[ "$permit" = "$TEST_PERMIT" ]] || exit 75#' \
+  -e "s/0:600/$owner_mode/g" "$ROOT/scripts/lauril" >"$tmp/lauril"
+
+if bash "$tmp/lauril" __guarded-job /usr/bin/true 2>"$tmp/job.err"; then exit 1; fi
+grep -Fxq 'lauril.financial_window_guard' "$tmp/job.err"
+
+if [[ -r /proc/$$/stat ]]; then
+  export TEST_PERMIT=$permit
+  printf '%s\n' 'arranque-actual' >"$tmp/boot"
+  boot=$(cat "$tmp/boot")
+  started=$(awk '{print $22}' "/proc/$$/stat")
+  printf '%s %s %s\n' "$boot" "$$" "$started" >"$permit"
+  chmod 600 "$permit"
+  bash "$tmp/lauril" __guarded-app "$permit" /usr/bin/true
+  test ! -e "$permit"
+  if bash "$tmp/lauril" __guarded-app "$permit" /usr/bin/true; then exit 1; fi
+  printf 'arranque-anterior %s %s\n' "$$" "$started" >"$permit"
+  chmod 600 "$permit"
+  if bash "$tmp/lauril" __guarded-app "$permit" /usr/bin/true; then exit 1; fi
+fi
+
+rm "$tmp/pending"
+bash "$tmp/lauril" __guarded-job /usr/bin/true
+
+# La sonda no acepta una omisión por flock ni una ejecución sin la guarda.
+eval "$(sed -n '/^probe_guarded_jobs() {/,/^}/p' "$ROOT/docs/lauril-window.sh")"
+CONTROL=$tmp/control RUN=$tmp/window EXP=expire REC=reconcile
+mkdir "$CONTROL"
+printf '%s\n' "$RUN" >"$CONTROL/pending"
+private_file() { [[ -f "$1" && ! -L "$1" ]]; }
+flock() { return 0; }
+sleep() { return 0; }
+journalctl() { [[ "${suppress_marker:-no}" = yes ]] || printf '%s\n' 'lauril.financial_window_guard'; }
+systemctl() {
+  case "$1" in
+    start) touch "$tmp/$2.started" ;;
+    reset-failed) return 0 ;;
+    show)
+      case "$4" in
+        Type) printf '%s\n' oneshot ;;
+        Restart) printf '%s\n' no ;;
+        ExecStart) printf '%s\n' '{ path=/usr/bin/flock ; argv[]=... }' ;;
+        ExecMainStatus) printf '%s\n' 75 ;;
+        InvocationID) [[ -f "$tmp/$2.started" ]] && printf '%s\n' aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa || printf '%s\n' bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb ;;
+      esac ;;
+  esac
+}
+probe_guarded_jobs
+rm "$tmp/expire.service.started" "$tmp/reconcile.service.started"
+suppress_marker=yes
+if probe_guarded_jobs; then exit 1; fi
+printf '%s\n' 'Arranque y jobs bloqueados durante una ventana pendiente.'

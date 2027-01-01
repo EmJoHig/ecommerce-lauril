@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
 source "$(dirname "$0")/../scripts/lauril-publication.sh"
 tmp=$(mktemp -d)
 trap 'rm -r -- "$tmp"' EXIT
@@ -20,6 +21,7 @@ check_financial_network() { step 'network-check'; }
 start_app() { step "app-$FINANCIAL_MODE"; }
 wait_guarded_app() { step "check-app-$FINANCIAL_MODE"; }
 persist_app() { step "persist-$FINANCIAL_MODE"; }
+probe_guarded_jobs() { step 'probe-jobs'; }
 systemctl() {
   step "systemctl-$1" || return 1
   case "$1" in
@@ -42,7 +44,7 @@ financial_activate
 grep -qx 'publish-normal' "$tmp/trace"
 grep -qx 'close-finance' "$tmp/trace"
 
-for failure in pending-check jobs-normal network-check app-normal persist-normal publish-normal; do
+for failure in pending-check jobs-normal network-check app-normal probe-jobs publish-normal; do
   : >"$tmp/trace"
   FINANCIAL_MODE=restricted
   financial_activate &
@@ -72,7 +74,8 @@ for expected_mode in restricted normal; do
     executable=/root/lauril-releases/synthetic/mp-scope.py interpreter=/usr/bin/python3
     args='["app","/root/lauril-releases/synthetic/mp-allow.txt","--","/var/lib/lauril-node-v22.23.5/bin/node","--require","/root/lauril-releases/synthetic/mp-read-only.cjs",'
   else
-    executable=/var/lib/lauril-node-v22.23.5/bin/node interpreter=none args='['
+    executable=/usr/bin/bash interpreter=none
+    args='["/root/lauril-cli/versions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/scripts/lauril","__guarded-app","/root/lauril-releases/deploy/run.abc/app.def","/var/lib/lauril-node-v22.23.5/bin/node",'
   fi
   printf '%s\n' '[{"name":"lauril-ecommerce","pm2_env":{"status":"online","exec_mode":"fork_mode","exec_interpreter":"'"$interpreter"'","pm_exec_path":"'"$executable"'","pm_cwd":"/var/lib/lauril-build-abcd/release","env":{"DOTENV_CONFIG_PATH":"/root/lauril-releases/synthetic/runtime.env"},"args":'"$args"'"--require","/var/lib/lauril-build-abcd/release/node_modules/dotenv/config.js","/var/lib/lauril-build-abcd/release/node_modules/next/dist/bin/next","start","--hostname","127.0.0.1","--port","3001"]}}]' >"$tmp/live.json"
   discover

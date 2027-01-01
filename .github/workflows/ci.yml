@@ -73,6 +73,7 @@ jobs:
         run: |
           bash tests/lauril-financial.test.sh
           bash tests/lauril-financial-persist.test.sh
+          bash tests/lauril-financial-gate.test.sh
 
       - name: Build
         env:

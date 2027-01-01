@@ -293,6 +293,7 @@ financial_activate() {
   assert_paused
   test "$(release_sha "$OLD")" = "$RECOVERY_SHA"
   FINANCIAL_MODE=normal
+  FINANCIAL_LAUNCHER="$ROOT/scripts/lauril"
   write_jobs "$OLD" "$RUNTIME_RUN/runtime.env"
   check_jobs "$OLD"
   check_financial_network
@@ -305,6 +306,7 @@ financial_activate() {
   test -z "$relay_listeners" || return 1
   rm -- "$FENCE"
   sync -f "$(dirname "$FENCE")"
+  probe_guarded_jobs
   mark active-paused
   publish_release
   close_release "$RECOVERY_SHA" finance
