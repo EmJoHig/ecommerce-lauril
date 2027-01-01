@@ -1071,7 +1071,7 @@ probe_guard_failure() {
   return 1
 }
 probe_guarded_jobs() {
-  local job invocation previous result attempt property value definition
+  local job invocation previous result attempt property value definition journal_check
   private_file "$CONTROL/pending" && [[ "$(cat "$CONTROL/pending")" = "$RUN" ]] || { probe_guard_failure ventana pending; return 1; }
   for job in "$EXP" "$REC"; do
     [[ "$(systemctl show "$job.service" -p Type --value)" = oneshot ]] || { probe_guard_failure "$job" Type; return 1; }
@@ -1092,9 +1092,12 @@ probe_guarded_jobs() {
     [[ "$result" = 75 ]] || { probe_guard_failure "$job" ExecMainStatus; return 1; }
     [[ "$invocation" =~ ^[0-9a-f]{32}$ && "$invocation" != "$previous" ]] || { probe_guard_failure "$job" InvocationID; return 1; }
     for attempt in 1 2 3 4 5; do
-      if journalctl -b --no-pager -o cat "_SYSTEMD_INVOCATION_ID=$invocation" >"$RUN/$job-guard-journal.log" 2>/dev/null &&
-        grep -Fxq 'lauril.financial_window_guard' "$RUN/$job-guard-journal.log"; then break; fi
-      [[ "$attempt" != 5 ]] || { probe_guard_failure "$job" journal-marca; return 1; }
+      journal_check=journal-lectura
+      if journalctl -b --no-pager -o cat "_SYSTEMD_INVOCATION_ID=$invocation" >"$RUN/$job-guard-journal.log" 2>"$RUN/$job-guard-journal.err"; then
+        journal_check=journal-marca
+        if grep -Fxq 'lauril.financial_window_guard' "$RUN/$job-guard-journal.log"; then break; fi
+      fi
+      [[ "$attempt" != 5 ]] || { probe_guard_failure "$job" "$journal_check"; return 1; }
       sleep 1
     done
     systemctl reset-failed "$job.service" || { probe_guard_failure "$job" reset-failed; return 1; }
