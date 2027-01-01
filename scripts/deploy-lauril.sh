@@ -131,16 +131,27 @@ for name in ("dump.pm2", "dump.pm2.bak"):
 }
 
 prepare_release() {
-  local sha=$1 state=lauril-build-$1 npm="$NODE_HOME/lib/node_modules/npm/bin/npm-cli.js"
+  local sha=$1 state=lauril-build-$1
   REL=/var/lib/$state/release
   if [[ ! -f "$REL/.lauril-build-ready" ]]; then
+    (
+    # The isolated builder cannot traverse /root, where NVM is installed.
+    toolchain=$(mktemp -d /opt/lauril-node.XXXXXXXX)
+    trap 'rm -rf -- "$toolchain"' EXIT
+    install -d -m 755 "$toolchain/bin" "$toolchain/lib/node_modules"
+    install -m 755 "$NODE" "$toolchain/bin/node"
+    cp -a -- "$NODE_HOME/lib/node_modules/npm" "$toolchain/lib/node_modules/"
+    ln -s ../lib/node_modules/npm/bin/npm-cli.js "$toolchain/bin/npm"
+    ln -s ../lib/node_modules/npm/bin/npx-cli.js "$toolchain/bin/npx"
+    chmod -R a+rX "$toolchain"
+    npm="$toolchain/lib/node_modules/npm/bin/npm-cli.js"
     systemd-run --quiet --wait --pipe --collect --unit="lauril-build-$$" \
       -p DynamicUser=yes -p ProtectSystem=strict -p ProtectHome=yes -p PrivateTmp=yes \
       -p NoNewPrivileges=yes -p UMask=0077 -p "StateDirectory=$state" -p StateDirectoryMode=0700 \
       -p 'InaccessiblePaths=/etc/nginx /etc/systemd/system -/run/credentials' \
-      env -i "HOME=/var/lib/$state" "PATH=$NODE_HOME/bin:/usr/bin:/bin" \
+      env -i "HOME=/var/lib/$state" "PATH=$toolchain/bin:/usr/bin:/bin" \
       MONGODB_URI='mongodb://127.0.0.1:1/lauril_build?serverSelectionTimeoutMS=500' \
-      NEXT_TELEMETRY_DISABLED=1 bash -se -- "$REL" "$sha" "$NODE" "$npm" "$REMOTE" <<'BUILD'
+      NEXT_TELEMETRY_DISABLED=1 bash -se -- "$REL" "$sha" "$toolchain/bin/node" "$npm" "$REMOTE" <<'BUILD'
 set -euo pipefail
 test ! -e "$1"
 staging=$(mktemp -d "$HOME/clone.XXXXXXXX")
@@ -155,6 +166,7 @@ test -s .next/BUILD_ID
 printf '%s\n' "$2" > .lauril-build-ready
 mv -T -- "$staging/release" "$1"
 BUILD
+    )
   fi
   [[ $(git -C "$REL" rev-parse HEAD) = "$sha" && $(cat "$REL/.lauril-build-ready") = "$sha" ]] || fail 'Build inválido.'
 }
