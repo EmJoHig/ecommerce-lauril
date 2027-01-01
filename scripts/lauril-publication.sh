@@ -292,10 +292,14 @@ close_release() {
   rm -- "$CONTROL/pending"
   if ! sync -f "$CONTROL"; then
     if [[ "${FINANCIAL_MODE:-restricted}" = normal ]]; then
-      printf '%s\n' 'Ventana liberada, pero no se pudo confirmar su sincronización en disco; revisá lauril status después de reiniciar.' >&2
+      printf '%s\n' 'Ventana liberada, pero no se pudo confirmar su sincronización en disco; revisá lauril status después de reiniciar.' >&2 || true
     else
       return 1
     fi
+  fi
+  if [[ "${FINANCIAL_MODE:-restricted}" = normal ]]; then
+    printf 'Release activo: %s. Ventana cerrada con acceso restringido.\n' "$target" || true
+    return 0
   fi
   printf 'Release activo: %s. Ventana cerrada con acceso restringido.\n' "$target"
 }

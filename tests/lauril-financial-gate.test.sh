@@ -84,4 +84,11 @@ publication_webhook app
 rm "$CONTROL/pending"
 FINANCIAL_MODE=normal
 publication_webhook app
+# Una vez retirada la marca, un fallo posterior de sincronización no debe
+# iniciar una recuperación que volvería a interrumpir operaciones liberadas.
+printf '%s\n' "$RUN" >"$CONTROL/pending"
+sync() { [[ -e "$CONTROL/pending" ]]; }
+close_release synthetic finance >/dev/null 2>"$tmp/sync.err"
+test ! -e "$CONTROL/pending"
+grep -Fq 'no se pudo confirmar su sincronización' "$tmp/sync.err"
 printf '%s\n' 'Arranque y jobs bloqueados durante una ventana pendiente.'
