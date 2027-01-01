@@ -64,7 +64,7 @@ PY
 
 discover() {
   local daemon definition
-  read -r daemon <"$PMROOT/pm2.pid"
+  daemon=$(cat "$PMROOT/pm2.pid")
   NODE=$(readlink -e "/proc/$daemon/exe")
   NODE_HOME=$(dirname "$(dirname "$NODE")")
   PM2="$(dirname "$NODE")/pm2"
