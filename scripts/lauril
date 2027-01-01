@@ -1,6 +1,34 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+pending=/root/lauril-releases/deploy/pending
+case "${1:-}" in
+  __guarded-app)
+    [[ $# -ge 3 ]] || exit 75
+    permit=$2
+    shift 2
+    [[ "$permit" =~ ^/root/lauril-releases/deploy/run\.[A-Za-z0-9]+/app\.[A-Za-z0-9]+$ ]] || exit 75
+    if [[ -e "$pending" || -L "$pending" ]]; then
+      [[ -f "$pending" && ! -L "$pending" && "$(stat -c '%u:%a' "$pending")" = 0:600 ]] || exit 75
+      [[ "$(cat "$pending")" = "${permit%/*}" && ! -L "${permit%/*}" ]] || exit 75
+      [[ -f "$permit" && ! -L "$permit" && "$(stat -c '%u:%a' "$permit")" = 0:600 ]] || exit 75
+      read -r boot owner started <"$permit"
+      [[ "$boot" = "$(cat /proc/sys/kernel/random/boot_id)" && "$owner" =~ ^[0-9]+$ && "$started" =~ ^[0-9]+$ ]] || exit 75
+      kill -0 "$owner" 2>/dev/null || exit 75
+      [[ "$(awk '{print $22}' "/proc/$owner/stat")" = "$started" ]] || exit 75
+      rm -- "$permit" || exit 75
+    fi
+    exec "$@" ;;
+  __guarded-job)
+    shift
+    [[ $# -gt 0 ]] || exit 75
+    if [[ -e "$pending" || -L "$pending" ]]; then
+      printf '%s\n' 'lauril.financial_window_guard' >&2
+      exit 75
+    fi
+    exec "$@" ;;
+esac
+
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin${PATH:+:$PATH}"
 
 launcher=$(readlink -f -- "${BASH_SOURCE[0]}")

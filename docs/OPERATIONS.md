@@ -1270,12 +1270,22 @@ incluidos intentos anteriores aún cobrables y notificaciones pendientes, antes 
 autorizar la operación financiera. Si hay casos locales abiertos, se detiene; no
 reembolsar ni reenviar casos pendientes sin su autorización correspondiente.
 La orden cambia los tres consumidores juntos y restaura el control de solo lectura
-si falla. Si queda una ventana pendiente, mantener la pausa y ejecutar `lauril
+si falla. Antes de reabrir, comprueba ambos jobs con una ejecución bloqueada que
+no realiza operaciones de negocio. Si queda una ventana pendiente, mantener la pausa y ejecutar `lauril
 rollback` para recuperar el control anterior. Tras la transición, `lauril doctor`
 verifica el modo financiero; el siguiente deploy conserva ese modo. La respuesta
 401 sin firma y sin desafío Basic comprueba la ruta del webhook, no la autenticidad
 de una notificación ni la validez del token. Las pruebas reales y la apertura de
 la tienda requieren las decisiones posteriores del propietario.
+
+Mientras exista la ventana pendiente, el webhook responde 503 para que Mercado
+Pago reintente y la aplicación bloquea sus solicitudes al proveedor. Al cerrar la
+ventana se libera la guarda; el webhook vuelve a rechazar con 401 las solicitudes
+sin firma.
+
+Si el VPS se reinicia durante la ventana, los consumidores financieros normales
+no arrancan mientras exista la ventana pendiente. La recuperación exige revisar el
+control y el estado del nuevo arranque antes de reanudar; la CLI no lo supone válido.
 
 Cuando hay DDL, conservar /root/lauril-releases/ddl.env como root:600 con
 MONGODB_URI de una identidad separada y limitada a la misma base. Revisar
