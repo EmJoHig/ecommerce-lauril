@@ -60,6 +60,7 @@ pm() {
   fi
 }
 curl() { return 0; }
+ss() { return 0; }
 persist_app() { printf '%s\n' persisted >"$tmp/persisted"; }
 git() { printf '%s\n' test-sha; }
 activate "$tmp/release"

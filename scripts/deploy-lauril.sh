@@ -171,6 +171,7 @@ activate() {
     pm stop "$APP"
     pm delete "$APP"
   fi
+  [[ -z $(ss -Hln "sport = :$PORT") ]] || fail 'El puerto de Lauril sigue ocupado; verificá el proceso anterior antes del rollback.'
   for job in "$EXP" "$REC"; do
     case "$job" in "$EXP") script=expire-pending-orders.ts ;; *) script=reconcile-payments.ts ;; esac
     entry=$(realpath -e "$dir/scripts/$script")
@@ -200,6 +201,8 @@ EOF
     rm -f -- /etc/systemd/system/lauril-mp-read-relay.service
     systemctl daemon-reload
   fi
+  rm -f -- "${CONFIG%/runtime.env}/mp-scope.py" "${CONFIG%/runtime.env}/mp-read-only.cjs" \
+    "${CONFIG%/runtime.env}/mp-allow.txt" "${CONFIG%/runtime.env}/mp-proof.sha256"
   systemctl enable --now "$EXP.timer" "$REC.timer"
   printf 'Aplicación activa: %s\n' "$(git -C "$dir" rev-parse HEAD)"
 }
