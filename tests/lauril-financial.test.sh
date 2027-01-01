@@ -33,12 +33,36 @@ systemctl() {
 }
 sha256sum() { return 0; }
 ss() { return 0; }
-code() { printf 401; }
+eval "$(sed -n '/^wait_relay() {/,/^}/p' "$ROOT/docs/lauril-window.sh")"
+code() {
+  local count=0
+  if [[ -f "$tmp/relay-probes" ]]; then read -r count <"$tmp/relay-probes"; fi
+  count=$((count + 1))
+  printf '%s\n' "$count" >"$tmp/relay-probes"
+  if (( count <= ${relay_delay:-0} )); then return 7; fi
+  printf '%s' "${relay_http:-401}"
+}
+sleep() { return 0; }
 sync() { return 0; }
 mark() { trace "mark-$1"; }
 publish_release() { step "publish-$FINANCIAL_MODE"; }
 close_release() { trace "close-$2"; }
 PORT=3001
+
+# systemd puede anunciar el servicio activo antes de abrir el puerto.
+relay_delay=3
+financial_recover
+test "$(cat "$tmp/relay-probes")" = 4
+grep -qx 'publish-restricted' "$tmp/trace"
+rm "$tmp/relay-probes"
+: >"$tmp/trace"
+relay_delay=0 relay_http=403
+if (financial_recover); then exit 1; fi
+test "$(cat "$tmp/relay-probes")" = 20
+if grep -qx 'publish-restricted' "$tmp/trace"; then exit 1; fi
+rm "$tmp/relay-probes"
+: >"$tmp/trace"
+relay_http=401
 
 failure=
 financial_activate
