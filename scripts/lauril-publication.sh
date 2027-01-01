@@ -348,8 +348,7 @@ financial_recover() {
   test "$(release_sha "$OLD")" = "$RECOVERY_SHA"
   (cd "$RUNTIME_RUN"; sha256sum --status -c mp-proof.sha256)
   systemctl enable --now "$RELAY"
-  systemctl is-active --quiet "$RELAY"
-  test "$(code 'http://127.0.0.1:43101/v1/orders/SYNTH_PROBE')" = 401
+  wait_relay || return 1
   FINANCIAL_MODE=restricted
   write_jobs "$OLD" "$RUNTIME_RUN/runtime.env"
   check_jobs "$OLD"

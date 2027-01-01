@@ -922,6 +922,18 @@ start_app() {
       --require "$dir/node_modules/dotenv/config.js" "$dir/node_modules/next/dist/bin/next" \
       start --hostname 127.0.0.1 --port "$PORT" >"$RUN/pm2-start.log" 2>&1
 }
+wait_relay() {
+  local attempt
+  for attempt in {1..20}; do
+    if systemctl is-active --quiet "$RELAY" &&
+       test "$(code http://127.0.0.1:43101/v1/orders/SYNTH_PROBE 2>/dev/null || true)" = 401; then
+      return 0
+    fi
+    sleep 1
+  done
+  printf '%s\n' 'El relay no alcanzó el estado de lectura esperado.' >&2
+  return 1
+}
 start_relay() {
   local unit="/etc/systemd/system/$RELAY"
   sha256sum --status -c "$RUN/mp-proof.sha256"
@@ -942,11 +954,7 @@ EOF
   fi
   cmp -s "$RUN/relay.unit" "$unit"
   systemctl enable --now "$RELAY"
-  for i in {1..20}; do
-    systemctl is-active --quiet "$RELAY" && test "$(code http://127.0.0.1:43101/v1/orders/SYNTH_PROBE 2>/dev/null || true)" = 401 && return
-    sleep 1
-  done
-  return 1
+  wait_relay
 }
 probe_rollback() {
 PROBE_PORT=43001
@@ -1057,33 +1065,48 @@ check_jobs() {
     fi
   done
 }
+probe_guard_failure() {
+  printf 'job=%s comprobacion=%s\n' "$1" "$2" >>"$RUN/guard-diagnostics.log"
+  printf 'Falló la comprobación %s de %s. Diagnóstico privado: %s/guard-diagnostics.log\n' "$2" "$1" "$RUN" >&2
+  return 1
+}
 probe_guarded_jobs() {
-  local job invocation previous result attempt property value definition
-  private_file "$CONTROL/pending" && [[ "$(cat "$CONTROL/pending")" = "$RUN" ]] || return 1
+  local job invocation previous result attempt property value definition journal_check
+  private_file "$CONTROL/pending" && [[ "$(cat "$CONTROL/pending")" = "$RUN" ]] || { probe_guard_failure ventana pending; return 1; }
   for job in "$EXP" "$REC"; do
-    [[ "$(systemctl show "$job.service" -p Type --value)" = oneshot ]] || return 1
-    [[ "$(systemctl show "$job.service" -p Restart --value)" = no ]] || return 1
-    [[ "$(systemctl show "$job.service" -p RemainAfterExit --value)" = no ]] || return 1
+    [[ "$(systemctl show "$job.service" -p Type --value)" = oneshot ]] || { probe_guard_failure "$job" Type; return 1; }
+    [[ "$(systemctl show "$job.service" -p Restart --value)" = no ]] || { probe_guard_failure "$job" Restart; return 1; }
+    [[ "$(systemctl show "$job.service" -p RemainAfterExit --value)" = no ]] || { probe_guard_failure "$job" RemainAfterExit; return 1; }
     for property in ExecStartPre ExecStartPost ExecCondition; do
-      value=$(systemctl show "$job.service" -p "$property" --value) || return 1
-      [[ -z "$value" ]] || return 1
+      value=$(systemctl show "$job.service" -p "$property" --value) || { probe_guard_failure "$job" "lectura-$property"; return 1; }
+      [[ -z "$value" ]] || { probe_guard_failure "$job" "$property"; return 1; }
     done
-    definition=$(systemctl show "$job.service" -p ExecStart --value) || return 1
-    [[ "$(grep -o 'path=' <<<"$definition" | wc -l)" -eq 1 ]] || return 1
-    flock -n "/run/$job.lock" true || return 1
-    previous=$(systemctl show "$job.service" -p InvocationID --value) || return 1
+    definition=$(systemctl show "$job.service" -p ExecStart --value) || { probe_guard_failure "$job" lectura-ExecStart; return 1; }
+    [[ "$(grep -o 'path=' <<<"$definition" | wc -l)" -eq 1 ]] || { probe_guard_failure "$job" ExecStart; return 1; }
+    flock -n "/run/$job.lock" true || { probe_guard_failure "$job" flock; return 1; }
+    previous=$(systemctl show "$job.service" -p InvocationID --value) || { probe_guard_failure "$job" lectura-InvocationID-previo; return 1; }
     systemctl start "$job.service" >"$RUN/$job-guard-probe.log" 2>&1 || true
-    result=$(systemctl show "$job.service" -p ExecMainStatus --value) || return 1
-    invocation=$(systemctl show "$job.service" -p InvocationID --value) || return 1
-    [[ "$result" = 75 && "$invocation" =~ ^[0-9a-f]{32}$ && "$invocation" != "$previous" ]] || return 1
+    result=$(systemctl show "$job.service" -p ExecMainStatus --value) || { probe_guard_failure "$job" lectura-ExecMainStatus; return 1; }
+    invocation=$(systemctl show "$job.service" -p InvocationID --value) || { probe_guard_failure "$job" lectura-InvocationID; return 1; }
+    printf 'job=%s estado=%s invocacion=%s previa=%s\n' "$job" "$result" "$invocation" "$previous" >>"$RUN/guard-diagnostics.log"
+    [[ "$result" = 75 ]] || { probe_guard_failure "$job" ExecMainStatus; return 1; }
+    [[ "$invocation" =~ ^[0-9a-f]{32}$ && "$invocation" != "$previous" ]] || { probe_guard_failure "$job" InvocationID; return 1; }
     for attempt in 1 2 3 4 5; do
-      if journalctl -b --no-pager -o cat "_SYSTEMD_INVOCATION_ID=$invocation" 2>/dev/null |
-        grep -Fxq 'lauril.financial_window_guard'; then break; fi
-      [[ "$attempt" != 5 ]] || return 1
+      journal_check=journal-lectura
+      if journalctl -b --no-pager -o cat "_SYSTEMD_INVOCATION_ID=$invocation" >"$RUN/$job-guard-journal.log" 2>"$RUN/$job-guard-journal.err"; then
+        journal_check=journal-marca
+        if grep -Fxq 'lauril.financial_window_guard' "$RUN/$job-guard-journal.log"; then break; fi
+      fi
+      [[ "$attempt" != 5 ]] || { probe_guard_failure "$job" "$journal_check"; return 1; }
       sleep 1
     done
-    systemctl reset-failed "$job.service" || return 1
-    [[ "$(systemctl show "$job.service" -p ActiveState --value)" = inactive ]] || return 1
+    systemctl reset-failed "$job.service" || { probe_guard_failure "$job" reset-failed; return 1; }
+    for attempt in 1 2 3 4 5; do
+      value=$(systemctl show "$job.service" -p ActiveState --value) || { probe_guard_failure "$job" lectura-ActiveState; return 1; }
+      [[ "$value" = inactive ]] && break
+      [[ "$value" = deactivating && "$attempt" != 5 ]] || { probe_guard_failure "$job" "ActiveState-$value"; return 1; }
+      sleep 1
+    done
   done
 }
 job_cycle_evidence() {
