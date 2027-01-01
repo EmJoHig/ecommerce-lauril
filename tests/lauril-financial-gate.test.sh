@@ -36,13 +36,18 @@ bash "$tmp/lauril" __guarded-job /usr/bin/true
 
 # La sonda no acepta una omisión por flock ni una ejecución sin la guarda.
 eval "$(sed -n '/^probe_guarded_jobs() {/,/^}/p' "$ROOT/docs/lauril-window.sh")"
+eval "$(sed -n '/^probe_guard_failure() {/,/^}/p' "$ROOT/docs/lauril-window.sh")"
 CONTROL=$tmp/control RUN=$tmp/window EXP=expire REC=reconcile
 mkdir "$CONTROL"
 printf '%s\n' "$RUN" >"$CONTROL/pending"
 private_file() { [[ -f "$1" && ! -L "$1" ]]; }
 flock() { return 0; }
 sleep() { return 0; }
-journalctl() { [[ "${suppress_marker:-no}" = yes ]] || printf '%s\n' 'lauril.financial_window_guard'; }
+journalctl() {
+  [[ "${suppress_marker:-no}" = yes ]] && return 0
+  printf '%s\n' 'lauril.financial_window_guard'
+  for ((n=0;n<10000;n++)); do printf '%s\n' 'synthetic'; done
+}
 systemctl() {
   case "$1" in
     start) touch "$tmp/$2.started" ;;
@@ -63,6 +68,7 @@ probe_guarded_jobs
 rm "$tmp/expire.service.started" "$tmp/reconcile.service.started"
 suppress_marker=yes
 if probe_guarded_jobs; then exit 1; fi
+grep -Fxq 'job=expire comprobacion=journal-marca' "$RUN/guard-diagnostics.log"
 
 # Durante la ventana solo se acepta la respuesta 503 de la aplicación,
 # no una página de pausa distinta ni un desafío Basic del proxy.
